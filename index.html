@@ -17751,5 +17751,268 @@ else init();
 })();
 </script>
 
+<style id="desktop-practice-compact">
+/* ===== Desktop Practice: fewer visible modes (2026-12-27) =====
+   Primary bar: Recommended, Translate, Listen, Read, Speak, Predict,
+   Mistakes + More. Duplicate entries removed: Review lives only on the
+   Saved screen, Type only inside Translate (both desktop-only buttons;
+   mobile chips unchanged). Everything else stays one click away in a
+   grouped More menu. Selected mode and (on strict-schedule weekdays)
+   today's required modes are promoted into the bar so context and
+   schedule launches stay visible. Mobile chips unchanged: this block
+   only applies at desktop/tablet widths that are not landscape phones. */
+#dpMoreWrap,#dpReviewBtn,#dpTypeBtn{display:none}
+@media (min-width:1024px), (min-width:768px) and (min-height:501px){
+ #practiceCard .tabs{flex-direction:row;flex-wrap:wrap;align-items:center;
+  gap:6px;padding:12px 28px 6px;overflow:visible}
+ #practiceCard .tab-group{display:contents}
+ #practiceCard .tab-group-label{display:none}
+ #practiceCard .tabs .tab{display:none}
+ #practiceCard .tabs .tab.dp-show{display:inline-flex;align-items:center;
+  gap:5px;flex:none;padding:8px 13px;font-size:.92rem;min-height:44px}
+ #practiceCard .tabs .tab.dp-show[hidden]{display:none!important}
+ #dpMoreWrap{display:inline-flex;position:relative;flex:none;order:99}
+ #dpMoreBtn{display:inline-flex;align-items:center;gap:5px;min-height:44px;
+  padding:8px 13px;font-size:.92rem;font-weight:600;border-radius:6px;
+  background:var(--surface);border:1px solid var(--border);
+  color:var(--muted);cursor:pointer}
+ #dpMoreBtn:hover{color:var(--text)}
+ #dpMoreBtn[aria-expanded="true"]{background:var(--surface-3);color:var(--text);
+  border-color:var(--blue)}
+ #dpMoreBtn .badge{margin:0;background:var(--red-fill);color:#fff;
+  border-radius:999px;font-size:.68rem;padding:1px 7px;font-weight:700}
+ #dpMoreMenu{position:absolute;right:0;top:calc(100% + 6px);z-index:90;
+  width:min(540px,calc(100vw - 48px));background:var(--surface);
+  border:1px solid var(--border);border-radius:12px;padding:12px 14px;
+  box-shadow:0 12px 32px rgba(0,0,0,.35)}
+ #dpMoreMenu[hidden]{display:none!important}
+ #dpMoreMenu .dp-group-label{font-size:11px;font-weight:600;
+  color:var(--muted);margin:8px 2px 6px}
+ #dpMoreMenu .dp-group-label:first-child{margin-top:0}
+ #dpMoreMenu .dp-grid{display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #dpMoreMenu .dp-item{display:inline-flex;align-items:center;justify-content:center;
+  gap:5px;min-height:44px;padding:6px 8px;font-size:.9rem;text-align:center;
+  border-radius:6px;background:var(--surface-2);border:1px solid var(--border);
+  color:var(--muted);cursor:pointer}
+ #dpMoreMenu .dp-item:hover{color:var(--text)}
+ #dpMoreMenu .dp-item[aria-selected="true"]{background:var(--surface-3);
+  color:var(--text);font-weight:600;border-color:var(--blue)}
+ #dpMoreMenu .dp-item.sched-locked{opacity:.55}
+ #dpMoreMenu .dp-item .badge{margin:0;background:var(--red-fill);color:#fff;
+  border-radius:999px;font-size:.68rem;padding:1px 7px;font-weight:700}
+ #dpMoreMenu .dp-item .sched-lock{margin:0;font-size:11px;flex:none;
+  display:inline-flex}
+ #dpMoreMenu .dp-item .sched-lock svg{width:12px;height:12px}
+ #dpReviewBtn,#dpTypeBtn{display:inline-flex;align-items:center;gap:5px;
+  min-height:44px;padding:8px 13px;font-size:.92rem;font-weight:600}
+ #dpReviewBtn .badge{margin:0;background:var(--red-fill);color:#fff;
+  border-radius:999px;font-size:.68rem;padding:1px 7px;font-weight:700}
+ /* deduped modes: no second entry in the Recommended hub grid */
+ #practiceHub .modecard[data-mode="review"],
+ #practiceHub .modecard[data-mode="type"]{display:none!important}
+}
+@media (min-width:768px) and (max-width:1023px) and (min-height:501px){
+ #practiceCard .tabs{padding:10px 16px 4px}
+ #dpMoreMenu{width:min(480px,calc(100vw - 32px))}
+}
+</style>
+<script id="desktop-practice-compact-js">
+(function(){
+"use strict";
+/* Desktop Practice declutter. Append-only; proxies clicks to the real
+   tabs so schedule locks, B1 gating, badges and panes are untouched.
+   Mobile chip bar reads the same tabs and is unaffected (More UI is
+   display:none below desktop widths). */
+var PRIMARY=["session","translate","listen","read","speak","predict",
+             "mistakes"];
+/* deduped: single desktop entry elsewhere (Saved / Translate pane) */
+var ELSEWHERE=["review","type"];
+function init(){
+ var card=document.getElementById("practiceCard");if(!card)return;
+ var tabsBox=card.querySelector(".tabs");if(!tabsBox)return;
+ if(document.getElementById("dpMoreWrap"))return;
+ var wrap=document.createElement("span");wrap.id="dpMoreWrap";
+ wrap.innerHTML='<button type="button" id="dpMoreBtn" aria-haspopup="true" '+
+  'aria-expanded="false">More <span aria-hidden="true">▾</span></button>'+
+  '<div id="dpMoreMenu" role="group" aria-label="More practice modes" hidden></div>';
+ tabsBox.appendChild(wrap);
+ var btn=wrap.querySelector("#dpMoreBtn"),menu=wrap.querySelector("#dpMoreMenu");
+ var open=false,arrowNav=false,renders=0,lastSig=null;
+ function allTabs(){
+  return Array.prototype.slice.call(tabsBox.querySelectorAll(".tab"));
+ }
+ function isGated(t){return t.hidden||t.style.display==="none";}
+ function labelOf(tab){
+  var clone=tab.cloneNode(true);
+  clone.querySelectorAll(".badge,.sched-lock,svg").forEach(function(n){n.remove();});
+  return clone.textContent.replace(/\s+/g," ").trim();
+ }
+ function itemHTML(tab){
+  var badge=tab.querySelector(".badge"),lock=tab.querySelector(".sched-lock");
+  var h=labelOf(tab).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  if(badge&&!badge.hidden&&badge.textContent)
+   h+='<span class="badge">'+badge.textContent.replace(/</g,"&lt;")+"</span>";
+  if(lock)h+='<span class="sched-lock" aria-hidden="true">'+lock.innerHTML+"</span>";
+  return h;
+ }
+ function render(){renders++;
+  /* signature guard: other modules react to our menu rebuild, which
+     would otherwise retrigger render in a loop */
+  var sig=allTabs().map(function(t){
+   var b=t.querySelector(".badge");
+   return [t.dataset.tab,t.getAttribute("aria-selected"),
+    t.classList.contains("sched-locked")?1:0,isGated(t)?1:0,
+    b&&!b.hidden?b.textContent:""].join(":");
+  }).join("|");
+  if(sig===lastSig){
+   if(arrowNav){arrowNav=false;
+    var sel0=tabsBox.querySelector('.tab[aria-selected="true"]');
+    if(sel0&&document.activeElement!==sel0&&
+       getComputedStyle(sel0).display!=="none")
+     sel0.focus({preventScroll:true});}
+   return;
+  }
+  lastSig=sig;
+  var tabs=allTabs().filter(function(t){return !isGated(t);});
+  /* strict weekday only: B1-locked tabs alone must not promote all */
+  var anyLocked=tabs.some(function(t){
+   return t.classList.contains("sched-locked")&&
+    ["translate","listen","read","speak","predict"].indexOf(t.dataset.tab)>=0;});
+  var shown={},hiddenCount=0,aggBadge=0;
+  tabs.forEach(function(t){
+   var name=t.dataset.tab;
+   var show=PRIMARY.indexOf(name)>=0||
+    t.getAttribute("aria-selected")==="true"||
+    (anyLocked&&!t.classList.contains("sched-locked")&&
+     ELSEWHERE.indexOf(name)<0&&
+     ["strengths","progress","backup"].indexOf(name)<0);
+   shown[name]=show;
+   t.classList.toggle("dp-show",show);
+   var ord=PRIMARY.indexOf(name)>=0?PRIMARY.indexOf(name):50;
+   if(t.style.order!==String(ord))t.style.order=ord;
+   if(!show&&ELSEWHERE.indexOf(name)<0){
+    hiddenCount++;
+    var b=t.querySelector(".badge");
+    if(b&&!b.hidden){var n=parseInt(b.textContent,10);
+     if(isFinite(n))aggBadge+=n;}
+   }
+  });
+  /* gated (B1/backup) tabs never show in the bar */
+  allTabs().forEach(function(t){
+   if(isGated(t))t.classList.remove("dp-show");});
+  wrap.style.display=hiddenCount?"":"none";
+  var btnHTML='More <span aria-hidden="true">▾</span>'+
+   (aggBadge?'<span class="badge">'+aggBadge+"</span>":"");
+  if(btn.innerHTML!==btnHTML)btn.innerHTML=btnHTML;
+  /* grouped menu: only modes not already in the bar */
+  menu.innerHTML="";
+  tabsBox.querySelectorAll(".tab-group").forEach(function(g){
+   var items=[];
+   g.querySelectorAll(".tab").forEach(function(t){
+    if(!isGated(t)&&!shown[t.dataset.tab]&&
+       ELSEWHERE.indexOf(t.dataset.tab)<0)items.push(t);});
+   if(!items.length)return;
+   var lab=document.createElement("div");lab.className="dp-group-label";
+   lab.textContent=g.getAttribute("aria-label")||"";
+   menu.appendChild(lab);
+   var grid=document.createElement("div");grid.className="dp-grid";
+   items.forEach(function(t){
+    var b=document.createElement("button");b.type="button";
+    b.className="dp-item"+(t.classList.contains("sched-locked")?" sched-locked":"");
+    b.setAttribute("aria-selected",
+     t.getAttribute("aria-selected")==="true"?"true":"false");
+    if(t.classList.contains("sched-locked"))
+     b.setAttribute("aria-label",labelOf(t)+" (locked today)");
+    b.innerHTML=itemHTML(t);
+    b.addEventListener("click",function(){closeMenu();t.click();});
+    grid.appendChild(b);
+   });
+   menu.appendChild(grid);
+  });
+  if(arrowNav){
+   arrowNav=false;
+   var sel=tabsBox.querySelector('.tab[aria-selected="true"]');
+   if(sel&&document.activeElement!==sel&&
+      getComputedStyle(sel).display!=="none")
+    sel.focus({preventScroll:true});
+  }
+ }
+ function openMenu(){
+  render();open=true;menu.hidden=false;
+  btn.setAttribute("aria-expanded","true");
+ }
+ function closeMenu(){
+  open=false;menu.hidden=true;
+  btn.setAttribute("aria-expanded","false");
+ }
+ btn.addEventListener("click",function(){
+  if(open)closeMenu();else openMenu();});
+ document.addEventListener("click",function(e){
+  if(open&&!wrap.contains(e.target))closeMenu();});
+ document.addEventListener("keydown",function(e){
+  if(e.key==="Escape"&&open){closeMenu();btn.focus();}
+  if((e.key==="ArrowRight"||e.key==="ArrowLeft"||
+      e.key==="Home"||e.key==="End")&&
+     tabsBox.contains(document.activeElement)&&
+     document.activeElement.classList.contains("tab"))
+   arrowNav=true;
+ });
+ window.addEventListener("resize",function(){if(open)closeMenu();});
+ /* single desktop entries for deduped modes */
+ function entryBtn(id,label,tabName,beforeShow){
+  var b=document.createElement("button");b.type="button";b.id=id;
+  b.className="btn";b.innerHTML=label;
+  b.addEventListener("click",function(){
+   var t=tabsBox.querySelector('.tab[data-tab="'+tabName+'"]');
+   if(!t)return;
+   if(t.classList.contains("sched-locked")){t.click();return;}
+   if(beforeShow)beforeShow();
+   t.click();
+  });
+  return b;
+ }
+ var savedBar=document.querySelector("#savedCard .pbar");
+ if(savedBar&&!document.getElementById("dpReviewBtn")){
+  var rb=entryBtn("dpReviewBtn","Review flashcards","review",function(){
+   if(window.__ksbApp&&window.__ksbApp.showScreen)
+    window.__ksbApp.showScreen("practice");});
+  savedBar.insertBefore(rb,savedBar.firstChild);
+ }
+ var trBar=document.querySelector("#pane-translate .pbar");
+ if(trBar&&!document.getElementById("dpTypeBtn")){
+  trBar.appendChild(entryBtn("dpTypeBtn","Type instead","type",null));
+ }
+ function syncDue(){
+  var rb=document.getElementById("dpReviewBtn");
+  var due=document.getElementById("dueBadge");
+  if(!rb)return;
+  var h="Review flashcards"+
+   (due&&!due.hidden&&due.textContent?
+    '<span class="badge">'+due.textContent.replace(/</g,"&lt;")+"</span>":"");
+  if(rb.innerHTML!==h)rb.innerHTML=h;
+ }
+ syncDue();
+ var dueBadge=document.getElementById("dueBadge");
+ if(dueBadge)new MutationObserver(syncDue).observe(dueBadge,
+  {childList:true,attributes:true,attributeFilter:["hidden"]});
+ render();
+ var timer=null;
+ new MutationObserver(function(records){
+  /* ignore our own More button/menu mutations inside the tabs box */
+  var relevant=records.some(function(r){return !wrap.contains(r.target);});
+  if(!relevant)return;
+  clearTimeout(timer);timer=setTimeout(render,60);
+ }).observe(tabsBox,{subtree:true,childList:true,attributes:true,
+  attributeFilter:["aria-selected","class","hidden","style"]});
+ window.__ksbDesktopPractice={render:render,
+  get state(){return{open:open,renders:renders,primary:PRIMARY.slice()};}};
+}
+if(document.readyState==="loading")
+ document.addEventListener("DOMContentLoaded",init);
+else init();
+})();
+</script>
+
 </body>
 </html>
