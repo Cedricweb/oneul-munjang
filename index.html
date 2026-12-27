@@ -4251,7 +4251,7 @@ function stripSecrets(x){ /* API keys/tokens never enter a snapshot or backup fi
  if(!x||typeof x!=="object")return x;
  if(Array.isArray(x)){x.forEach(stripSecrets);return x}
  for(const k of Object.keys(x)){
-  if(/^(api[-_]?key|api[-_]?secret|access[-_]?token|refresh[-_]?token|auth[-_]?token|client[-_]?secret|secret|password|token|authorization|bearer|x-api-key)$/i.test(k)||(/[-_]key$/i.test(k)&&typeof x[k]==="string"&&x[k].length>20))delete x[k];else if(k==="key"&&typeof x[k]==="string"&&/^(AIza|AQ\.|sk-)/.test(x[k]))delete x[k];
+  if(/^(api[-_]?key|api[-_]?secret|access[-_]?token|refresh[-_]?token|auth[-_]?token|client[-_]?secret|secret|password|token|authorization|bearer|x-api-key|sync[-_]?code)$/i.test(k)||(/[-_]key$/i.test(k)&&typeof x[k]==="string"&&x[k].length>20))delete x[k];else if(k==="key"&&typeof x[k]==="string"&&/^(AIza|AQ\.|sk-)/.test(x[k]))delete x[k];
   else stripSecrets(x[k]);
  }
  return x;
@@ -4532,6 +4532,9 @@ function merge(a,b){ /* a = current, b = imported */
  const sv=a.saved.slice(),seen=new Set(sv.map(s=>s.ko+"|"+s.en));b.saved.forEach(s=>{const k=s.ko+"|"+s.en;if(!seen.has(k)){seen.add(k);sv.push(s)}});
  return {...a,prog:p,saved:sv};
 }
+
+/* Cloud sync bridge: reuse exact backup collect/merge/write logic. */
+window.__ksbSyncBridge={collect:collect,merge:merge,writeAll:writeAll,valid:valid,stripSecrets:stripSecrets};
 
 /* ---------- snapshots ---------- */
 const SNAP_AUTO_KEEP=5,SNAP_KEEP_KEEP=5,SNAP_BUDGET=1800000,SNAP_MIN_GAP=60000;
@@ -18008,6 +18011,344 @@ function init(){
  window.__ksbDesktopPractice={render:render,
   get state(){return{open:open,renders:renders,primary:PRIMARY.slice()};}};
 }
+if(document.readyState==="loading")
+ document.addEventListener("DOMContentLoaded",init);
+else init();
+})();
+</script>
+
+<style id="cloud-sync-css">
+/* ===== Cloud sync (2026-12-27) ===== */
+#cloudSyncCard .cs-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+ font-size:1rem;letter-spacing:.04em;word-break:break-all;background:var(--surface-2);
+ border:1px solid var(--border);border-radius:6px;padding:10px 12px;margin:8px 0}
+#cloudSyncCard .cs-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+#cloudSyncCard .cs-row .btn{min-height:44px}
+#cloudSyncCard input.cs-input{flex:1 1 220px;min-height:44px;font-size:16px;padding:8px 10px;
+ border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text)}
+#cloudSyncCard .cs-status{margin-top:10px;font-weight:600}
+#cloudSyncCard .cs-status.ok{color:var(--green,#1f883d)}
+#cloudSyncCard .cs-status.bad{color:var(--red,#d1242f)}
+#cloudSyncCard .btn:focus-visible,#cloudSyncCard input:focus-visible{
+ outline:2px solid var(--blue);outline-offset:2px}
+@media (max-width:767px){#cloudSyncCard .cs-row .btn{flex:1 1 auto;min-height:48px}}
+</style>
+<script id="cloud-sync-js">
+(function(){
+"use strict";
+/* Cloud sync via Supabase RPCs (personal use).
+   - Long random sync code generated in-app; only its SHA-256 hash is
+     stored server-side. Anyone with the code can read/overwrite that
+     progress, so it is a password.
+   - Payload is the existing collect() backup (stripSecrets already
+     applied; API keys and the sync code itself never sync).
+   - Manual backup export/import stays exactly as it was.
+   - Publishable key below is public by design; the table is locked
+     down server-side (RLS, no policies, RPC-only). */
+var SB_URL="https://dzgrxqtmoouuztmqjztu.supabase.co";
+var SB_KEY="sb_publishable_-6kSTo0BO5M5rH6UO_G_xw_JYjyfUZO";
+var CODE_KEY="ksb_sync_code",META_KEY="ksb_sync_meta";
+var busy=false,queued=false,timer=null,lastHash=null,showCode=false;
+var status={kind:"",text:""};var lastError=null;
+function $(id){return document.getElementById(id);}
+function bridge(){return window.__ksbSyncBridge||null;}
+function getCode(){try{return localStorage.getItem(CODE_KEY)||"";}catch(e){return "";}}
+function setCode(c){try{if(c)localStorage.setItem(CODE_KEY,c);else localStorage.removeItem(CODE_KEY);}catch(e){}}
+function getMeta(){try{return JSON.parse(localStorage.getItem(META_KEY)||"{}")||{};}catch(e){return {};}}
+function setMeta(m){try{localStorage.setItem(META_KEY,JSON.stringify(m));}catch(e){}}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function stable(x){
+ if(x===null||typeof x!=="object")return JSON.stringify(x);
+ if(Array.isArray(x))return "["+x.map(stable).join(",")+"]";
+ return "{"+Object.keys(x).sort().map(function(k){
+  return JSON.stringify(k)+":"+stable(x[k]);}).join(",")+"}";
+}
+function payloadKey(d){var c=JSON.parse(JSON.stringify(d));delete c.date;return stable(c);}
+function hashOf(s){var h1=0xdeadbeef,h2=0x41c6ce57;
+ for(var i=0;i<s.length;i++){var ch=s.charCodeAt(i);
+  h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677);}
+ h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);
+ h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+ return (h2>>>0).toString(16)+(h1>>>0).toString(16)+":"+s.length;}
+function genCode(){
+ var alpha="ABCDEFGHJKMNPQRSTUVWXYZ23456789"; /* 31 unambiguous chars */
+ var out=[],buf=new Uint8Array(64),i=64;
+ while(out.length<32){
+  if(i>=buf.length){crypto.getRandomValues(buf);i=0;}
+  var b=buf[i++];
+  if(b<248)out.push(alpha[b%31]); /* rejection sampling, no modulo bias */
+ }
+ var groups=[];
+ for(var g=0;g<8;g++)groups.push(out.slice(g*4,g*4+4).join(""));
+ return groups.join("-");
+}
+function normalizeCode(raw){
+ var c=String(raw||"").trim().toUpperCase().replace(/\s+/g,"");
+ if(/^[A-Z0-9]{32}$/.test(c)){
+  var groups=[];for(var g=0;g<8;g++)groups.push(c.slice(g*4,g*4+4));
+  c=groups.join("-");
+ }
+ return c;
+}
+function validCode(c){return /^[A-Za-z0-9-]{32,128}$/.test(c||"");}
+function setStatus(kind,text){status={kind:kind,text:text};paint();}
+function timeStr(ts){try{return new Date(ts).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});}
+ catch(e){return "";}}
+function rpc(name,body){
+ var ctl=("AbortController" in window)?new AbortController():null;
+ var to=ctl?setTimeout(function(){ctl.abort();},20000):null;
+ return fetch(SB_URL+"/rest/v1/rpc/"+name,{
+  method:"POST",keepalive:true,
+  headers:{"apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY,
+   "Content-Type":"application/json"},
+  body:JSON.stringify(body),
+  signal:ctl?ctl.signal:undefined
+ }).then(function(r){
+  if(to)clearTimeout(to);
+  return r.text().then(function(t){
+   var data=null;try{data=t?JSON.parse(t):null;}catch(e){}
+   if(!r.ok){
+    var err=new Error((data&&data.message)||("HTTP "+r.status));
+    err.code=data&&data.code;err.http=r.status;throw err;
+   }
+   return data;
+  });
+ },function(e){if(to)clearTimeout(to);throw e;});
+}
+function friendlyError(e){
+ if(e&&e.code==="22023")return "That sync code was refused. Check it and try again.";
+ if(e&&e.code==="53400")return "Sync limit reached for now. Progress is safe locally; try again later.";
+ if(!navigator.onLine)return "Offline. Progress is safe locally and will sync when you are back online.";
+ return "Sync unavailable right now. Progress is safe locally; it will retry automatically.";
+}
+/* One full sync: pull, merge, push. Conflict -> re-pull/merge/retry.
+   Reloads once if the merge changed local data (same as backup import). */
+function syncNow(reason){
+ var code=getCode(),b=bridge();
+ if(!code||!b)return Promise.resolve(false);
+ if(busy){queued=true;return Promise.resolve(false);}
+ busy=true;
+ if(reason!=="auto")setStatus("","Syncing…");
+ var attempt=0;
+ function run(){
+  attempt++;
+  return rpc("oneul_sync_get",{p_code:code}).then(function(rows){
+   var local=b.collect();
+   if(!rows||!rows.length){
+    return push(code,local,0,local,false);
+   }
+   var row=rows[0],remote=row.payload;
+   if(!remote||!b.valid(remote)){
+    throw new Error("remote-invalid");
+   }
+   var merged=b.merge(local,remote);
+   var localKey=payloadKey(local),mergedKey=payloadKey(merged),
+       remoteKey=payloadKey(remote);
+   var changedLocal=mergedKey!==localKey;
+   if(mergedKey===remoteKey&&!changedLocal){
+    finish(row.version,mergedKey,false);
+    return true;
+   }
+   return push(code,merged,row.version,merged,changedLocal);
+  }).catch(function(e){
+   if(e&&e.code==="40001"&&attempt<3)return run(); /* conflict: merge again */
+   if(e&&e.message==="remote-invalid"){
+    setStatus("bad","Cloud copy could not be read. Nothing was overwritten; local progress is safe.");
+   }else{
+    lastError=String(e&&e.message||e);setStatus("bad",friendlyError(e));
+   }
+   return false;
+  });
+ }
+ function push(code,payload,expected,merged,changedLocal){
+  var text=JSON.stringify(payload);
+  if(text.indexOf(code)!==-1){
+   setStatus("bad","Sync stopped: code found in payload. Nothing was sent.");
+   return Promise.resolve(false);
+  }
+  if(text.length>1000000){
+   setStatus("bad","Progress is too large to sync. Use manual backup export instead.");
+   return Promise.resolve(false);
+  }
+  return rpc("oneul_sync_put",{p_code:code,p_payload:payload,
+   p_expected_version:expected}).then(function(version){
+    if(changedLocal){
+     try{if(window.snap)window.snap("Before cloud sync");}catch(e){}
+     b.writeAll(merged);
+     finish(version,payloadKey(merged),true);
+     window.__reloading=true;
+     setTimeout(function(){location.reload();},350);
+    }else{
+     finish(version,payloadKey(payload),false);
+    }
+    return true;
+   });
+ }
+ function finish(version,key,willReload){
+  var meta=getMeta();
+  meta.version=version;meta.lastSyncAt=Date.now();meta.hash=hashOf(key);
+  setMeta(meta);lastHash=meta.hash;
+  setStatus("ok","Synced "+timeStr(meta.lastSyncAt)+
+   (willReload?" — merged cloud progress, reloading…":""));
+ }
+ return run().then(function(ok){
+  busy=false;
+  if(queued){queued=false;schedule(1500);}
+  return ok;
+ },function(){busy=false;return false;});
+}
+function schedule(ms){
+ if(!getCode())return;
+ if(timer)clearTimeout(timer);
+ timer=setTimeout(function(){timer=null;syncNow("auto");},ms==null?10000:ms);
+}
+function connect(code,isNew){
+ code=normalizeCode(code);
+ if(!validCode(code)){
+  setStatus("bad","That code is too short or has invalid characters. Paste the full code.");
+  return;
+ }
+ setCode(code);showCode=!!isNew;
+ setStatus("","Connecting…");
+ paint();
+ syncNow("connect").then(function(ok){
+  if(!ok&&isNew){/* keep code so retry works; status already explains */}
+  paint();
+ });
+}
+function disconnect(){
+ setCode("");try{localStorage.removeItem(META_KEY);}catch(e){}
+ lastHash=null;showCode=false;
+ setStatus("","Disconnected. Progress stays on this device; manual backup still works.");
+ paint();
+}
+function cardHTML(){
+ var code=getCode(),meta=getMeta();
+ var head='<h2>Cloud sync</h2>';
+ if(!code){
+  return head+
+  '<p class="hint">Sync progress between your devices with a secret code — '+
+  'no account, no manual saving. Anyone with the code can read and '+
+  'overwrite that progress, so keep it private like a password. '+
+  'Manual backup export stays available either way.</p>'+
+  '<div class="cs-row"><button class="btn primary" type="button" id="csGen">'+
+  'Generate code &amp; connect</button></div>'+
+  '<div class="cs-row"><input class="cs-input" id="csPaste" type="text" '+
+  'placeholder="Paste existing sync code" autocomplete="off" '+
+  'autocapitalize="characters" spellcheck="false" aria-label="Existing sync code">'+
+  '<button class="btn" type="button" id="csConnect">Connect</button></div>'+
+  statusHTML();
+ }
+ var shown=showCode?esc(code):"••••-••••-••••-••••-••••-••••-••••-••••";
+ return head+
+ '<p class="hint">Connected. Progress syncs automatically after you study. '+
+ 'Enter this code on your other device to sync there too. '+
+ 'Anyone with the code can read and overwrite that progress.</p>'+
+ '<div class="cs-code" id="csCode">'+shown+'</div>'+
+ '<div class="cs-row">'+
+ '<button class="btn" type="button" id="csToggle">'+(showCode?"Hide code":"Show code")+'</button>'+
+ '<button class="btn" type="button" id="csCopy">Copy code</button>'+
+ '<button class="btn primary" type="button" id="csSync">Sync now</button>'+
+ '<button class="btn" type="button" id="csOff">Disconnect</button></div>'+
+ statusHTML()+
+ (meta.lastSyncAt&&!status.text?
+  '<p class="cs-status ok">Synced '+esc(timeStr(meta.lastSyncAt))+'</p>':"");
+}
+function statusHTML(){
+ if(!status.text)return "";
+ return '<p class="cs-status '+esc(status.kind)+'" role="status" aria-live="polite">'+
+  esc(status.text)+'</p>';
+}
+function paint(){
+ var box=$("settingsBox");if(!box)return;
+ var card=$("cloudSyncCard");
+ if(!card){
+  card=document.createElement("div");
+  card.className="card setgroup";card.id="cloudSyncCard";
+  box.appendChild(card);
+ }
+ var paste=$("csPaste");
+ var pasteVal=paste?paste.value:"";
+ var focused=paste&&document.activeElement===paste;
+ var html=cardHTML();
+ if(card.innerHTML!==html)card.innerHTML=html;
+ if(pasteVal){var p2=$("csPaste");if(p2){p2.value=pasteVal;
+  if(focused)p2.focus({preventScroll:true});}}
+ wire(card);
+}
+function wire(card){
+ function on(id,fn){var el=$(id);if(el&&!el.__csWired){el.__csWired=true;
+  el.addEventListener("click",fn);}}
+ on("csGen",function(){connect(genCode(),true);});
+ on("csConnect",function(){var p=$("csPaste");connect(p?p.value:"",false);});
+ on("csToggle",function(){showCode=!showCode;paint();});
+ on("csSync",function(){syncNow("manual");});
+ on("csOff",function(){
+  if(confirm("Disconnect cloud sync on this device? Progress stays here; "+
+   "the cloud copy stays until you reconnect with the code."))disconnect();
+ });
+ on("csCopy",function(){
+  var code=getCode();
+  function done(){setStatus("ok","Code copied. Save it like a password.");}
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+   navigator.clipboard.writeText(code).then(done,function(){fallback();});
+  }else fallback();
+  function fallback(){
+   showCode=true;paint();
+   var el=$("csCode");
+   if(el&&window.getSelection){
+    var r=document.createRange();r.selectNodeContents(el);
+    var sel=window.getSelection();sel.removeAllRanges();sel.addRange(r);
+   }
+   setStatus("","Code shown and selected — copy it now.");
+  }
+ });
+ var paste=$("csPaste");
+ if(paste&&!paste.__csWired){paste.__csWired=true;
+  paste.addEventListener("keydown",function(e){
+   if(e.key==="Enter"){e.preventDefault();connect(paste.value,false);}
+  });}
+}
+/* Keep the card present across Settings re-renders. */
+function observe(){
+ var box=$("settingsBox");
+ if(!box){setTimeout(observe,500);return;}
+ paint();
+ new MutationObserver(function(){
+  if(!$("cloudSyncCard"))paint();
+ }).observe(box,{childList:true});
+}
+/* Auto-sync hooks: after finished tasks (autoSnap), when leaving the
+   page, when back online, and a slow change-check poll. */
+function hooks(){
+ if(window.autoSnap&&!window.autoSnap.__csWrapped){
+  var orig=window.autoSnap;
+  var wrapped=function(label){var r=orig(label);schedule(10000);return r;};
+  wrapped.__csWrapped=true;window.autoSnap=wrapped;
+ }
+ document.addEventListener("visibilitychange",function(){
+  if(document.hidden&&getCode())syncNow("auto");
+ });
+ window.addEventListener("pagehide",function(){if(getCode())syncNow("auto");});
+ window.addEventListener("online",function(){schedule(1000);});
+ setInterval(function(){
+  var b=bridge();if(!getCode()||!b||busy)return;
+  try{
+   var h=hashOf(payloadKey(b.collect()));
+   if(lastHash===null)lastHash=(getMeta().hash||h);
+   else if(h!==lastHash)schedule(10000);
+  }catch(e){}
+ },30000);
+}
+function init(){
+ observe();hooks();
+ if(getCode())setTimeout(function(){syncNow("open");},1500);
+}
+window.__ksbCloudSync={syncNow:syncNow,genCode:genCode,
+ normalizeCode:normalizeCode,disconnect:disconnect,
+ get state(){return{connected:!!getCode(),busy:busy,status:status,
+  meta:getMeta(),lastError:lastError};}};
 if(document.readyState==="loading")
  document.addEventListener("DOMContentLoaded",init);
 else init();
