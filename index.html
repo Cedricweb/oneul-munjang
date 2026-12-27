@@ -4136,7 +4136,8 @@ window.logMiss=function(o,ok){
   if(!ok){
    if(e){e.n++;e.t=now;e.streak=0;if(o.wrong)e.wrong=o.wrong}
    else{L.push({k,type:o.type,feat:o.feat||"",ko:o.ko,en:o.en||"",ans:o.ans||"",wrong:o.wrong||"",rows:o.rows||null,note:o.note||"",n:1,t:now,streak:0});if(L.length>MAXMISS)L.sort((a,b)=>b.t-a.t).length=MAXMISS}
-  }else if(e){e.streak=(e.streak||0)+1;if(e.streak>=3)L.splice(L.indexOf(e),1)}
+  }else if(e){e.streak=(e.streak||0)+1;if(e.streak>=3){L.splice(L.indexOf(e),1);
+   prog.meta=prog.meta||{};prog.meta.mistakesCleared=(+prog.meta.mistakesCleared||0)+1}}
   saveProg();paintMiss();if(curTab==="mistakes"&&!md)renderMistakes();
  }catch(err){}
 };
@@ -4199,7 +4200,8 @@ function renderDrill(box){
 }
 function drillGrade(ok){
  const e=missList().find(x=>x.k===md.q[md.i]);
- if(e){if(ok){e.streak=(e.streak||0)+1;md.got++;if(e.streak>=3)missList().splice(missList().indexOf(e),1)}else{e.streak=0;e.n++;e.t=Date.now();md.miss++}}
+ if(e){if(ok){e.streak=(e.streak||0)+1;md.got++;if(e.streak>=3){missList().splice(missList().indexOf(e),1);
+  prog.meta=prog.meta||{};prog.meta.mistakesCleared=(+prog.meta.mistakesCleared||0)+1}}else{e.streak=0;e.n++;e.t=Date.now();md.miss++}}
  md.i++;md.rev=false;saveProg();paintMiss();renderMistakes();
  if(window.__ksbApp&&window.__ksbApp.awardXP)window.__ksbApp.awardXP(ok?8:2,null,{mode:"mistakes",kind:"production",feat:e&&e.feat,correct:ok});
 }
@@ -4303,6 +4305,7 @@ function merge(a,b){ /* a = current, b = imported */
  p.time=mergeTime(pa.time,pb.time);
  const ma=pa.meta||{},mb=pb.meta||{};
  p.meta={...mb,...ma,xp:Math.max(ma.xp||0,mb.xp||0),sessionCount:Math.max(ma.sessionCount||0,mb.sessionCount||0),
+  mistakesCleared:Math.max(+ma.mistakesCleared||0,+mb.mistakesCleared||0),
   gameBest:clampGameBest(Math.max(clampGameBest(ma.gameBest),clampGameBest(mb.gameBest))),
   streak:((ma.streak||{}).last||"")>=((mb.streak||{}).last||"")?(ma.streak||mb.streak||null):(mb.streak||null),
   seeded:true};
@@ -16247,7 +16250,8 @@ function renderItem(){const b=document.getElementById("mdBody");if(!b||!session)
   c.attempts++;if(ok)c.correct++;save();
   if(it.kind==="mistake"&&it.miss){
    try{const L=prog().miss||[],e=L.find(x=>x.k===it.key)||L.find(x=>x.ko===it.miss.ko&&x.type===it.miss.type);
-    if(e){if(ok){e.streak=(e.streak||0)+1;if(e.streak>=3)L.splice(L.indexOf(e),1)}
+    if(e){if(ok){e.streak=(e.streak||0)+1;if(e.streak>=3){L.splice(L.indexOf(e),1);
+     var P=prog();P.meta=P.meta||{};P.meta.mistakesCleared=(+P.meta.mistakesCleared||0)+1}}
      else{e.streak=0;e.n=(e.n||1)+1;e.t=Date.now();e.wrong=input.value}save();
      try{if(window.renderMistakes)window.renderMistakes()}catch(e2){}}
     else if(window.logMiss)window.logMiss({type:it.miss.type,feat:it.miss.feat,ko:it.miss.ko,en:it.miss.en,ans:it.miss.ans,wrong:input.value},!!ok);
@@ -16942,6 +16946,549 @@ function init(){
    render();if(!sheet.hidden)renderSheet();},60);
  }).observe(tabsBox,{subtree:true,childList:true,attributes:true,
   attributeFilter:["aria-selected","class","hidden","style"]});
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);
+else init();
+})();
+</script>
+
+<style id="ui-improvements">
+/* ===== UI improvements (2026-12-27) ===== */
+/* ---------- DESKTOP >=1024: Home declutter / Learn compact / labels ---------- */
+@media (min-width:1024px){
+ /* Home: tighter, nothing removed/hidden */
+ #screen-home .pad{padding:16px 24px 20px}
+ #greeting{font-size:1.35rem;margin-bottom:2px}
+ #greetingSub{margin-bottom:12px}
+ #dashGrid{gap:12px}
+ #dashGrid>.card{padding:14px 16px}
+ #dashGrid>.card h2{font-size:1.15rem;margin:2px 0 4px}
+ #dashGrid>.card p{margin:4px 0}
+ #schedToday .sched-week{display:grid;grid-template-columns:1fr;gap:4px;margin:8px 0}
+ #schedToday .sched-row{padding:5px 10px;min-height:40px}
+ #schedToday .sched-row>*{min-width:0}
+ @media (min-width:1400px){#schedToday .sched-week{grid-template-columns:1fr 1fr}}
+ #b1pHomeStudy .b1p-study-row{margin-top:6px}
+ #b1pHomeStudy .b1p-study-meta{margin:4px 0}
+ #abgBenchHome h2{font-size:1.1rem!important}
+ /* Learn = Course + Build, compact */
+ #courseRoot .course-wrap{max-width:920px}
+ #courseRoot .course-grid{gap:12px;margin:12px 0}
+ #courseRoot .course-grid .card{padding:14px 16px}
+ #courseRoot .course-grid .card h2{font-size:1.15rem}
+ #courseRoot .course-lessons{gap:0;margin:10px 0}
+ #courseRoot .lesson-row{padding:10px 12px;min-height:52px}
+ #courseRoot .lesson-row small{display:-webkit-box;-webkit-line-clamp:2;
+  -webkit-box-orient:vertical;overflow:hidden}
+ #courseRoot .course-map{margin-top:14px!important}
+ #courseRoot .course-map summary{padding:6px 0;min-height:44px}
+ #screen-build #stepBody{padding-top:8px}
+ /* Sidebar labels: clear groups, no wrapped badges, aligned B1-B2 row */
+ #side .side-h{margin-top:8px;padding:10px 12px 4px;font-size:12px;
+  font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+ #sidenav .navitem{min-height:40px;padding-left:10px;padding-right:10px;gap:8px;
+  font-size:13px}
+ #sidenav .navitem .lbl,#side .side-link .lbl{white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;min-width:0}
+ #sidenav .badge{font-size:10px;padding:0 5px}
+ #sidenav .badge,#navMissBadge,#navSavedCount{white-space:nowrap;flex:none}
+ #b1pNav{gap:10px}
+ #b1pNav .side-ic{display:inline-flex;flex:none;align-items:center;justify-content:center}
+ /* Progress charts (desktop only; hidden below) */
+ #uiCharts{display:block}
+}
+@media (max-width:1023px){#uiCharts{display:none!important}}
+/* chart internals (both themes via tokens) */
+#uiCharts .ui-chart-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:1150px){#uiCharts .ui-chart-row{grid-template-columns:1fr}}
+#uiCharts h4{margin:0 0 2px;font-size:.95rem}
+#uiCharts .ui-chart-sub{margin:0 0 8px;color:var(--muted);font-size:.85rem}
+#uiCharts .ui-bars{display:flex;align-items:flex-end;gap:3px;height:96px;
+ border-bottom:1px solid var(--border);padding-top:14px}
+#uiCharts .ui-bar{flex:1;min-width:0;background:var(--blue);border-radius:3px 3px 0 0;
+ position:relative;min-height:2px}
+#uiCharts .ui-bar.today{background:var(--green,#238636)}
+#uiCharts .ui-bar span{position:absolute;top:-15px;left:50%;transform:translateX(-50%);
+ font-size:10px;color:var(--muted);white-space:nowrap}
+#uiCharts .ui-xlabels{display:flex;gap:3px;margin-top:4px}
+#uiCharts .ui-xlabels i{flex:1;min-width:0;text-align:center;font-style:normal;
+ font-size:10px;color:var(--muted)}
+#uiCharts .ui-empty{color:var(--muted);margin:6px 0}
+/* ---------- MOBILE: chips / bottom nav / compact cards / sticky actions ---------- */
+@media (max-width:767px), (max-height:500px) and (max-width:1023px){
+ /* chips polish: fade edge hints scroll, selected unmistakable */
+ #mpChipBar{padding:6px 10px 2px;gap:6px}
+ #mpChips{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);
+  mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+ .mp-chip{padding:6px 12px;font-weight:600}
+ .mp-chip[aria-selected="true"]{background:var(--text);color:var(--bg);
+  border-color:var(--text)}
+ .mp-chip .badge{white-space:nowrap;flex:none}
+ #mpMoreBtn{border-color:var(--border-strong,var(--border));font-weight:700}
+ /* bottom nav: clear labels, active pill, badge never covers icon */
+ #bottomnav button{position:relative;font-size:11px;font-weight:600;white-space:nowrap}
+ #bottomnav button[aria-current="page"],#bottomnav button.on,#bottomnav button.active{
+  background:var(--surface-2);color:var(--text);
+  box-shadow:inset 0 2px 0 var(--blue)}
+ /* compact cards everywhere on phones */
+ .pad{padding:12px 12px 18px}
+ h1.scr{font-size:1.25rem}
+ .sub{margin-bottom:12px}
+ .card{padding:12px 14px}
+ .dash{gap:10px}
+ #dashGrid>.card h2{font-size:1.1rem}
+ .qcard,.rvcard{padding:14px;margin:4px auto}
+ .pg-ring-card{padding:12px 14px}
+ #practiceCard [role="tabpanel"]{padding:8px 12px 16px}
+ /* sticky exercise actions: Check/Next stay reachable above bottom nav */
+ #practiceCard [role="tabpanel"] .qcard>.actions,
+ #practiceCard [role="tabpanel"] .rvcard>.actions{
+  position:sticky;bottom:0;z-index:5;margin-top:12px;padding:8px;
+  background:var(--surface);border:1px solid var(--border);border-radius:10px;
+  box-shadow:0 4px 16px rgba(0,0,0,.25)}
+ #practiceCard [role="tabpanel"] .qcard>.actions .btn,
+ #practiceCard [role="tabpanel"] .rvcard>.actions .btn{min-height:48px}
+ #practiceCard [role="tabpanel"]{padding-bottom:84px}
+ .mp-chip.sched-locked{opacity:.82}
+}
+@media (prefers-reduced-motion:reduce){
+ #uiCharts .ui-bar{transition:none!important}
+}
+/* stress-lane fixes */
+#navSavedCount:empty{display:none!important}
+@media (min-width:1024px){
+ #app.rail #sidenav .navitem{position:relative;justify-content:center;
+  padding-left:4px;padding-right:4px}
+ #app.rail #sidenav .badge{position:absolute;top:2px;right:2px;margin:0;
+  font-size:9px;line-height:13px;padding:0 4px;min-width:14px}
+}
+@media (max-width:767px), (max-height:500px) and (max-width:1023px){
+ #practiceCard select{max-width:100%}
+ .mp-chip.sched-locked::after{content:"locked";font-size:10px;font-weight:700;
+  text-transform:uppercase;letter-spacing:.04em}
+ #uiStickyBar{display:none;flex:none;gap:8px;padding:8px 12px;
+  background:var(--surface);border-top:1px solid var(--border);
+  padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+ #uiStickyBar.on{display:flex}
+ #uiStickyBar button{flex:1;min-height:48px;border-radius:999px;
+  border:1px solid var(--border);background:var(--surface-2);color:var(--text);
+  font-weight:700;cursor:pointer;padding:6px 10px}
+ #uiStickyBar button.primary{background:#238636;border-color:#238636;color:#fff}
+}
+@media (max-width:340px){
+ #bottomnav .navbadge{right:2px}
+}
+@media (max-height:500px) and (max-width:1023px){
+ #practiceCard [role="tabpanel"] .hint{display:-webkit-box;-webkit-line-clamp:2;
+  -webkit-box-orient:vertical;overflow:hidden;font-size:13px;margin:4px 0}
+ #practiceCard .pbar{margin:4px 0;gap:6px}
+}
+
+/* Jan 11 anniversary badge (permanent) + Goryeo celadon theme (11 Jan yearly) */
+.anniv-badge{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;
+ padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.anniv-badge .anniv-medal{flex:none;width:34px;height:34px;border-radius:50%;
+ background:conic-gradient(from 200deg,#cd2e3a 0 50%,#2f6fde 50% 100%);
+ display:inline-flex;align-items:center;justify-content:center;color:#fff;
+ font-weight:800;font-size:12px;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--border)}
+.anniv-badge b{font-size:.98rem}
+.anniv-badge small{color:var(--muted)}
+/* 고려청자 celadon — active only on 11 Jan each year (or ?celadon preview).
+   Palette tokens only; --role-* sentence colors are NOT touched. */
+body.celadon{--bg:#0f1714;--surface:#18231f;--surface-2:#1e2b26;--surface-3:#26362f;
+ --border:#2c3d36;--border-strong:#3a4f45;--text:#f5f3ef;--muted:#a9bbb2;--faint:#a9bbb2;
+ --primary:#9cc5b0;--accent:#9cc5b0;--blue:#9cc5b0;--blue-fill:#9cc5b0;
+ --focus:#9cc5b0;--on-fill:#0f1714;--celadon-line:#9cc5b0;--celadon-on:#0f1714}
+html[data-theme="light"] body.celadon{--bg:#eef4ef;--surface:#ffffff;--surface-2:#e6efe8;
+ --surface-3:#dbe8de;--border:#cddcd2;--border-strong:#b3cbb9;--text:#17231e;
+ --muted:#50635a;--faint:#50635a;--primary:#2f6b58;--accent:#2f6b58;--blue:#2f6b58;
+ --blue-fill:#2f6b58;--focus:#2f6b58;--on-fill:#ffffff;--celadon-line:#2f6b58;
+ --celadon-on:#ffffff}
+body.celadon h1,body.celadon h2,body.celadon h3,body.celadon h4,body.celadon h5,
+body.celadon h6,body.celadon .scr{font-family:AppleMyungjo,Batang,var(--font-ui)}
+/* plain celadon lines where the red-and-blue gradient lines were */
+body.celadon #topbar::after,body.celadon #sentenceBar::before,
+body.celadon .continue-card::before,body.celadon .hero-card::before,
+body.celadon .game-scene::before{display:block!important;opacity:1;
+ background:var(--celadon-line)!important}
+body.celadon .lockin-banner{background:var(--surface)}
+body.celadon .btn.primary,body.celadon .btn.speak,body.celadon button.primary,
+body.celadon #uiStickyBar button.primary,body.celadon .anniv-card button.primary{
+ background:var(--primary)!important;border-color:var(--primary)!important;
+ color:var(--celadon-on)!important}
+body.celadon .btn.primary:hover,body.celadon .btn.speak:hover{
+ color:var(--celadon-on)!important}
+.anniv-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 18px;
+ text-align:left}
+.anniv-stats div{background:var(--surface-2);border:1px solid var(--border);
+ border-radius:8px;padding:8px 12px}
+.anniv-stats dt{color:var(--muted);font-size:.78rem;margin:0}
+.anniv-stats dd{margin:2px 0 0;font-weight:750;font-size:1.05rem;
+ font-variant-numeric:tabular-nums}
+body.celadon .anniv-medal{background:var(--celadon-line);color:var(--celadon-on)}
+/* inlaid cranes in the header, one per year of learning */
+.celadon-cranes{display:inline-flex;align-items:center;gap:2px;flex:0 1 auto;
+ min-width:0;max-width:38vw;color:#ffffff}
+html[data-theme="light"] .celadon-cranes{color:#1f5240}
+.celadon-cranes svg{display:block;width:30px;height:auto;min-width:0;flex:1 1 0}
+.celadon-cranes svg:last-child{width:23px}
+@media (max-width:767px){.celadon-cranes svg{width:24px}
+ .celadon-cranes svg:last-child{width:18px}}
+#annivOverlay{position:fixed;inset:0;z-index:200;display:flex;align-items:center;
+ justify-content:center;padding:18px;background:rgba(0,0,0,.55)}
+#annivOverlay[hidden]{display:none!important}
+.anniv-card{position:relative;max-width:440px;width:100%;background:var(--surface);
+ color:var(--text);border:1px solid var(--border);border-radius:14px;padding:26px 24px;
+ text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.4)}
+.anniv-card .anniv-medal{width:64px;height:64px;font-size:20px;margin:0 auto 12px;
+ border-radius:50%;background:conic-gradient(from 200deg,#cd2e3a 0 50%,#2f6fde 50% 100%);
+ display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800}
+.anniv-card h2{margin:0 0 8px;font-size:1.4rem}
+.anniv-card p{color:var(--muted);margin:0 0 18px;line-height:1.55}
+.anniv-card .anniv-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.anniv-card button{min-height:48px;padding:8px 18px;border-radius:999px;
+ border:1px solid var(--border);background:var(--surface-2);color:var(--text);
+ font-weight:700;cursor:pointer}
+.anniv-card button.primary{background:#238636;border-color:#238636;color:#fff}
+.anniv-confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:201}
+.anniv-confetti i{position:absolute;top:-14px;width:8px;height:14px;border-radius:2px;
+ animation:anniv-fall linear forwards}
+@keyframes anniv-fall{to{transform:translateY(110vh) rotate(720deg)}}
+@media (prefers-reduced-motion:reduce){.anniv-confetti{display:none}}
+
+</style>
+
+<script id="ui-improvements-js">
+(function(){
+"use strict";
+/* Progress charts (desktop): last-14-days study minutes + answers,
+   existing prog data only. Injects #uiCharts into #pg after Activity;
+   re-renders only when the data signature changes. No storage writes. */
+function keyOf(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function series(){
+ var prog=(window.__ksbApp&&window.__ksbApp.prog)||{};
+ var study=((prog.meta||{}).b1plus||{}).study||{};
+ var days=study.days||{},target=[20,60,120].indexOf(study.target)>=0?study.target:60;
+ var hist=Array.isArray(prog.hist)?prog.hist:[];
+ var out=[];
+ for(var i=13;i>=0;i--){
+  var d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-i);
+  var k=keyOf(d),sd=days[k]||{};
+  var mins=Math.round((+sd.auto||0)/60+(+sd.manual||0));
+  if(!isFinite(mins)||mins<0)mins=0; if(mins>1440)mins=1440;
+  var ans=0,ok=0;
+  for(var j=0;j<hist.length;j++){var h=hist[j];
+   if(h&&keyOf(new Date(h[0]))===k){ans++;if(h[2])ok++;}}
+  out.push({k:k,label:"SMTWTFS"[d.getDay()],mins:mins,ans:ans,ok:ok,today:i===0});
+ }
+ return {rows:out,target:target};
+}
+function bars(rows,field,unit,name){
+ var max=0;rows.forEach(function(r){if(r[field]>max)max=r[field];});
+ if(!max)return '<p class="ui-empty">No data yet — this fills in as you study.</p>';
+ var tot=0;rows.forEach(function(r){tot+=r[field];});
+ var today=rows[rows.length-1][field];
+ var h='<div class="ui-bars" role="img" aria-label="'+name+', last 14 days: total '+
+  tot+' '+unit+', highest day '+max+' '+unit+', today '+today+' '+unit+'">';
+ rows.forEach(function(r){
+  var pct=Math.max(2,Math.round(r[field]/max*100));
+  h+='<div class="ui-bar'+(r.today?" today":"")+'" style="height:'+pct+'%" title="'+
+   r.k+(r.today?" (today)":"")+": "+r[field]+" "+unit+'">'+(r[field]?'<span>'+r[field]+"</span>":"")+"</div>";
+ });
+ h+='</div><div class="ui-xlabels" aria-hidden="true">';
+ rows.forEach(function(r){h+="<i>"+r.label+"</i>";});
+ return h+"</div>";
+}
+function render(){
+ var pg=document.getElementById("pg");if(!pg)return;
+ var s=series(),rows=s.rows;
+ var totMin=0,totAns=0,totOk=0;
+ rows.forEach(function(r){totMin+=r.mins;totAns+=r.ans;totOk+=r.ok;});
+ var sig=rows.map(function(r){return r.mins+"/"+r.ans+"/"+r.ok;}).join(",")+"|"+s.target;
+ var el=document.getElementById("uiCharts");
+ if(el&&el.dataset.sig===sig)return;
+ var acc=totAns?Math.round(totOk/totAns*100)+"% correct":"no answers yet";
+ var html='<h3 style="margin-top:0">Last 14 days</h3><div class="ui-chart-row">'+
+  '<div><h4>Study minutes</h4><p class="ui-chart-sub">'+totMin+
+  " min total · target "+s.target+" min/day</p>"+bars(rows,"mins","minutes","Study minutes")+"</div>"+
+  '<div><h4>Answers</h4><p class="ui-chart-sub">'+totAns+" answers · "+acc+"</p>"+
+  bars(rows,"ans","answers","Answers")+"</div></div>";
+ if(!el){
+  el=document.createElement("div");
+  el.id="uiCharts";el.className="pg-ring-card";el.style.display="block";
+  var cards=pg.querySelectorAll(".pg-ring-card");
+  var anchor=cards.length>1?cards[1]:cards[0];
+  if(anchor&&anchor.nextSibling)pg.insertBefore(el,anchor.nextSibling);
+  else pg.appendChild(el);
+ }
+ el.dataset.sig=sig;el.innerHTML=html;
+}
+/* B1-B2 sidebar row: give it the same icon slot as other side-links */
+function alignB1Nav(){
+ var b=document.getElementById("b1pNav");
+ if(b&&!b.querySelector(".side-ic")){
+  var ic=document.createElement("span");ic.className="side-ic";ic.setAttribute("aria-hidden","true");
+  ic.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>';
+  b.insertBefore(ic,b.firstChild);
+ }
+}
+
+/* ---- Jan 11 anniversary badge + celadon theme (started 11 Jan 2025).
+   Celadon applies ONLY on 11 Jan each year (device local date); the
+   original theme returns the next day. ?celadon previews it any time.
+   Badge is permanent and counts years; cranes match the year count. ---- */
+var ANNIV="2027-01-11";
+function annivToday(){
+ var m=/[?&]anniv=([0-9]{4}-[0-9]{2}-[0-9]{2})/.exec(location.search||"");
+ if(m)return m[1];
+ return keyOf(new Date());
+}
+function annivEarned(){return annivToday()>=ANNIV;}
+function annivDay(){return annivEarned()&&annivToday().slice(5)==="01-11";}
+function annivYears(){var t=annivToday(),y=+t.slice(0,4),yrs=y-2025;
+ if(t<y+"-01-11")yrs--;return Math.max(2,yrs);}
+function celadonPreview(){return /[?&]celadon(?=&|#|$|=)/.test(location.search||"");}
+function celadonActive(){return celadonPreview()||annivDay();}
+var CRANE='<svg viewBox="0 0 64 40" aria-hidden="true" focusable="false">'+
+ '<path fill="currentColor" d="M3 25 L19 20 Q13 7 4 3 Q17 5 26 15 Q33 6 45 4 '+
+ 'Q38 12 40 17 L51 12 L61 14 L52 18 Q55 23 48 26 Q36 31 24 28 L9 35 L16 27 '+
+ 'Q7 28 3 25 Z"/></svg>';
+function celadonApply(){
+ var on=celadonActive();
+ document.body.classList.toggle("celadon",on);
+ var cranes=document.getElementById("celadonCranes");
+ if(on&&cranes&&+cranes.dataset.count!==annivYears()){cranes.remove();cranes=null;}
+ if(on&&!cranes){
+  var bar=document.getElementById("topbar");
+  if(bar){cranes=document.createElement("span");
+   cranes.id="celadonCranes";cranes.className="celadon-cranes";
+   cranes.setAttribute("aria-hidden","true");
+   cranes.dataset.count=annivYears();
+   cranes.innerHTML=CRANE.repeat(annivYears());
+   var anchor=document.getElementById("settingsBtn");
+   if(anchor&&anchor.parentNode===bar)bar.insertBefore(cranes,anchor);
+   else bar.appendChild(cranes);}
+ }else if(!on&&cranes){cranes.remove();}
+ /* badge wording flips on the day; keep it fresh across midnight */
+ ["annivBadgeHome","annivBadgeProgress"].forEach(function(id){
+  var el=document.getElementById(id),sig=annivYears()+"/"+annivEarned();
+  if(el&&el.dataset.sig!==sig){el.dataset.sig=sig;
+   el.innerHTML=annivBadgeHTML();}});
+ /* popup belongs to 11 Jan only */
+ if(!annivDay()){
+  var ov=document.getElementById("annivOverlay");if(ov)ov.remove();}
+ return on;
+}
+function annivBadgeHTML(){
+ var earned=annivEarned(),yrs=annivYears();
+ return '<span class="anniv-medal" aria-hidden="true">'+yrs+'년</span><span><b>'+
+  yrs+" years of Korean"+(earned?"":" — 11 Jan 2027")+"</b><br><small>"+
+  (earned?"한국어 공부 "+yrs+"년 · since 11 Jan 2025":"한국어 공부 · since 11 Jan 2025")+
+  '</small></span>';
+}
+function annivStatsHTML(yrs){
+ if(yrs<3)return ""; /* stats from the 3rd year onward only */
+ try{
+  var prog=(window.__ksbApp&&window.__ksbApp.prog)||{},meta=prog.meta||{};
+  var quiz=prog.quiz||{},ans=0,ok=0;
+  Object.keys(quiz).forEach(function(k){var q=quiz[k];
+   if(Array.isArray(q)){ok+=+q[0]||0;ans+=+q[1]||0;}});
+  var acc=ans?Math.round(ok/ans*100)+"%":"—";
+  var days=(prog.time&&prog.time.days)||{},ms=0;
+  Object.keys(days).forEach(function(k){ms+=+days[k]||0;});
+  var sdays=(((meta.b1plus||{}).study||{}).days)||{},manual=0;
+  Object.keys(sdays).forEach(function(k){manual+=(sdays[k]&&+sdays[k].manual)||0;});
+  var mins=Math.max(0,Math.round(ms/60000+manual));
+  var study=mins>=60?Math.floor(mins/60)+"h "+(mins%60)+"m":mins+"m";
+  var streak=meta.streak||{};
+  var items=((meta.assignments||{}).items)||{};
+  var asg=Object.keys(items).filter(function(k){
+   return items[k]&&items[k].passedAt;}).length;
+  var cleared=Math.max(0,Math.floor(+meta.mistakesCleared)||0);
+  var rows=[["Study time",study],["Answers",ans.toLocaleString()],
+   ["Accuracy",acc],
+   ["Streak",(streak.cur||0)+" days · best "+(streak.longest||0)],
+   ["과제 done",asg],["Mistakes cleared",cleared]];
+  return '<dl class="anniv-stats">'+rows.map(function(r){
+   return "<div><dt>"+r[0]+"</dt><dd>"+r[1]+"</dd></div>";}).join("")+"</dl>";
+ }catch(e){return "";}
+}
+function annivInjectBadges(){
+ var home=document.getElementById("annivBadgeHome");
+ if(!home){
+  var sub=document.getElementById("greetingSub");
+  if(sub){home=document.createElement("div");home.id="annivBadgeHome";
+   home.className="anniv-badge";home.innerHTML=annivBadgeHTML();
+   home.dataset.sig=annivYears()+"/"+annivEarned();
+   sub.parentNode.insertBefore(home,sub.nextSibling);}
+ }
+ var pg=document.getElementById("pg");
+ if(pg&&pg.children.length&&!document.getElementById("annivBadgeProgress")){
+  var p=document.createElement("div");p.id="annivBadgeProgress";
+  p.className="anniv-badge";p.innerHTML=annivBadgeHTML();
+  p.dataset.sig=annivYears()+"/"+annivEarned();
+  pg.insertBefore(p,pg.firstChild);
+ }
+ celadonApply();
+}
+function annivConfetti(){
+ if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+ var wrap=document.createElement("div");wrap.className="anniv-confetti";
+ wrap.setAttribute("aria-hidden","true");
+ var colors=["#9cc5b0","#ffffff","#2f6b58","#cddcd2","#5e8f78"];
+ for(var i=0;i<90;i++){var p=document.createElement("i");
+  p.style.left=(Math.random()*100)+"%";
+  p.style.background=colors[i%colors.length];
+  p.style.animationDuration=(2.2+Math.random()*1.8)+"s";
+  p.style.animationDelay=(Math.random()*0.7)+"s";
+  p.style.transform="rotate("+(Math.random()*360)+"deg)";
+  wrap.appendChild(p);}
+ document.body.appendChild(wrap);
+ setTimeout(function(){wrap.remove();},5200);
+}
+var annivRetries=0;
+function annivMaybePopup(){
+ if(!annivDay())return false; /* 11 Jan only, every year */
+ var seen=false;
+ try{var sv=localStorage.getItem("ksb_anniv2_seen");
+  /* dismiss hides until next 11 Jan; legacy "1" meant the 2027 popup */
+  seen=sv===annivToday()||(sv==="1"&&annivToday()===ANNIV);}catch(e){}
+ if(seen||document.getElementById("annivOverlay"))return false;
+ var busy=document.querySelector("#schedConfirmModal:not([hidden]),#schedSkipModal:not([hidden]),dialog[open]");
+ if(busy){annivRetries=(annivRetries||0)+1;
+  if(annivRetries<60)setTimeout(annivMaybePopup,1000);
+  return false;}
+ var ov=document.createElement("div");ov.id="annivOverlay";
+ var yrs=annivYears();
+ ov.innerHTML='<div class="anniv-card" role="dialog" aria-modal="true" aria-labelledby="annivTitle">'+
+  '<div class="anniv-medal" aria-hidden="true">'+yrs+'년</div>'+
+  '<h2 id="annivTitle">'+yrs+' years of Korean</h2>'+
+  '<p>한국어 공부 '+yrs+'년 — you started on 11 Jan 2025. '+
+  yrs+' years of sentences, 과제 and streaks. 잘했어요!</p>'+
+  annivStatsHTML(yrs)+
+  '<div class="anniv-actions"><button type="button" class="primary" id="annivClose">Keep going</button>'+
+  '</div></div>';
+ document.body.appendChild(ov);
+ annivConfetti();
+ var close=function(){
+  try{localStorage.setItem("ksb_anniv2_seen",annivToday());}catch(e){}
+  ov.remove();};
+ ov.querySelector("#annivClose").onclick=close;
+ ov.addEventListener("keydown",function(e){if(e.key==="Escape")close();});
+ var btn=ov.querySelector("#annivClose");if(btn)btn.focus();
+ return true;
+}
+window.__ksbAnniv={date:ANNIV,today:annivToday,earned:annivEarned,years:annivYears,
+ celadonActive:celadonActive,celadonPreview:celadonPreview,
+ applyTheme:celadonApply,maybePopup:annivMaybePopup,
+ injectBadges:annivInjectBadges};
+
+
+/* ---- sticky proxy bar + chip/sheet focus (stress-lane fixes) ---- */
+function uiStickyInit(){
+ var card=document.getElementById("practiceCard");if(!card)return;
+ if(document.getElementById("uiStickyBar"))return;
+ var bar=document.createElement("div");bar.id="uiStickyBar";
+ bar.setAttribute("aria-label","Exercise actions");
+ card.appendChild(bar);
+ var current=[];
+ function collect(){
+  var pane=card.querySelector('[role="tabpanel"]:not([hidden])');
+  if(!pane)return[];
+  var out=[],seen={};
+  pane.querySelectorAll(".qcard>.actions button,.rvcard>.actions button,.qcard .fb .actions button")
+   .forEach(function(b){
+    if(b.hidden||b.disabled)return;
+    var t=b.textContent.replace(/\s+/g," ").trim();
+    if(!t||seen[t])return;seen[t]=1;out.push(b);});
+  return out.slice(0,4);
+ }
+ function refresh(){
+  var mobile=window.matchMedia("(max-width:767px), (max-height:500px) and (max-width:1023px)").matches;
+  current=mobile?collect():[];
+  var sig=current.map(function(b){return b.textContent.trim();}).join("|");
+  if(bar.dataset.sig!==sig){
+   bar.dataset.sig=sig;bar.innerHTML="";
+   current.forEach(function(orig){
+    var b=document.createElement("button");b.type="button";
+    b.textContent=orig.textContent.replace(/\s+/g," ").trim();
+    if(orig.classList.contains("primary")||orig.classList.contains("speak"))b.className="primary";
+    b.onclick=function(){orig.click();setTimeout(refresh,350);};
+    bar.appendChild(b);});
+  }
+  /* show only when original actions are off-screen */
+  var show=false;
+  if(current.length){
+   var pane=card.querySelector('[role="tabpanel"]:not([hidden])');
+   var pr=pane?pane.getBoundingClientRect():null;
+   show=current.every(function(b){var r=b.getBoundingClientRect();
+    return !pr||r.bottom<pr.top+4||r.top>pr.bottom-4;});
+  }
+  bar.classList.toggle("on",show);
+ }
+ var tick=null;
+ function queue(){clearTimeout(tick);tick=setTimeout(refresh,80);}
+ new MutationObserver(queue).observe(card,{subtree:true,childList:true,attributes:true,
+  attributeFilter:["hidden","class","disabled"]});
+ card.addEventListener("scroll",queue,true);
+ window.addEventListener("resize",queue);
+ setInterval(refresh,1200);
+ refresh();
+}
+function uiChipA11y(){
+ var chips=document.getElementById("mpChips");
+ var sheet=document.getElementById("mpMoreSheet");
+ var lastChipLabel=null,lastFocus=null;
+ document.addEventListener("focusin",function(e){
+  if(e.target.classList&&e.target.classList.contains("mp-chip"))
+   lastChipLabel=e.target.textContent.replace(/\s+/g," ").trim();
+ });
+ function fixChips(){
+  if(!chips)return;
+  chips.querySelectorAll(".mp-chip").forEach(function(c){
+   if(c.classList.contains("sched-locked")){
+    c.setAttribute("aria-disabled","true");
+    if(!/locked$/.test(c.getAttribute("aria-label")||""))
+     c.setAttribute("aria-label",c.textContent.replace(/\s+/g," ").trim()+" locked");
+   }});
+  if(lastChipLabel&&document.activeElement===document.body){
+   var match=[].find.call(chips.querySelectorAll(".mp-chip"),function(c){
+    return c.textContent.replace(/\s+/g," ").trim()===lastChipLabel;});
+   if(match&&match.getAttribute("aria-selected")==="true")match.focus({preventScroll:true});
+  }
+ }
+ if(chips)new MutationObserver(function(){setTimeout(fixChips,30);})
+  .observe(chips,{childList:true,subtree:true});
+ if(sheet){
+  new MutationObserver(function(){
+   if(!sheet.hidden){lastFocus=document.activeElement;
+    var close=sheet.querySelector(".mp-close");if(close)close.focus();}
+   else if(lastFocus&&lastFocus.focus)lastFocus.focus({preventScroll:true});
+  }).observe(sheet,{attributes:true,attributeFilter:["hidden"]});
+  sheet.addEventListener("keydown",function(e){
+   if(e.key!=="Tab"||sheet.hidden)return;
+   var f=[].filter.call(sheet.querySelectorAll("button"),function(b){
+    return b.offsetParent!==null;});
+   if(!f.length)return;
+   var first=f[0],last=f[f.length-1];
+   if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+   else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+  });
+ }
+}
+function init(){
+ uiStickyInit();uiChipA11y();
+ alignB1Nav();render();annivInjectBadges();celadonApply();
+ setTimeout(annivMaybePopup,600);
+ /* re-check the date when the app comes back into view (midnight rollover) */
+ document.addEventListener("visibilitychange",function(){
+  if(!document.hidden){celadonApply();annivMaybePopup();}});
+ window.addEventListener("pageshow",function(){
+  celadonApply();annivMaybePopup();});
+ var pg=document.getElementById("pg");
+ if(pg)new MutationObserver(function(){render();annivInjectBadges();}).observe(pg,{childList:true});
+ var side=document.getElementById("side");
+ if(side)new MutationObserver(function(){alignB1Nav();}).observe(side,{childList:true,subtree:true});
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);
 else init();
