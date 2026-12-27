@@ -18029,6 +18029,9 @@ else init();
 #cloudSyncCard .cs-status{margin-top:10px;font-weight:600}
 #cloudSyncCard .cs-status.ok{color:var(--green,#1f883d)}
 #cloudSyncCard .cs-status.bad{color:var(--red,#d1242f)}
+#cloudSyncCard .cs-detail{margin-top:4px;font-size:.8rem;color:var(--muted);
+ font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+ word-break:break-word}
 #cloudSyncCard .btn:focus-visible,#cloudSyncCard input:focus-visible{
  outline:2px solid var(--blue);outline-offset:2px}
 @media (max-width:767px){#cloudSyncCard .cs-row .btn{flex:1 1 auto;min-height:48px}}
@@ -18049,7 +18052,7 @@ var SB_URL="https://dzgrxqtmoouuztmqjztu.supabase.co";
 var SB_KEY="sb_publishable_-6kSTo0BO5M5rH6UO_G_xw_JYjyfUZO";
 var CODE_KEY="ksb_sync_code",META_KEY="ksb_sync_meta";
 var busy=false,queued=false,timer=null,lastHash=null,showCode=false;
-var status={kind:"",text:""};var lastError=null;
+var status={kind:"",text:"",detail:""};var lastError=null;
 function $(id){return document.getElementById(id);}
 function bridge(){return window.__ksbSyncBridge||null;}
 function getCode(){try{return localStorage.getItem(CODE_KEY)||"";}catch(e){return "";}}
@@ -18092,29 +18095,71 @@ function normalizeCode(raw){
  return c;
 }
 function validCode(c){return /^[A-Za-z0-9-]{32,128}$/.test(c||"");}
-function setStatus(kind,text){status={kind:kind,text:text};paint();}
+function setStatus(kind,text,detail){
+ status={kind:kind,text:text,detail:detail||""};paint();}
+/* Safe, exact error detail for the status line: stage, error name and
+   message, HTTP status/code, payload size. The sync code, publishable
+   key and any long token-like string are scrubbed out first. */
+function safeDetail(e){
+ var msg=String((e&&e.message)||e||"unknown error");
+ var code=getCode();
+ if(code)msg=msg.split(code).join("[code]");
+ msg=msg.split(SB_KEY).join("[key]");
+ msg=msg.replace(/[A-Za-z0-9_-]{32,}/g,"[redacted]");
+ if(msg.length>180)msg=msg.slice(0,180)+"…";
+ var parts=[];
+ parts.push((e&&e.stage)||"sync");
+ parts.push(((e&&e.name)||"Error")+": "+msg);
+ if(e&&e.http)parts.push("HTTP "+e.http);
+ if(e&&e.code)parts.push("code "+e.code);
+ if(e&&e.bytes)parts.push(Math.round(e.bytes/102.4)/10+" KB sent");
+ parts.push(navigator.onLine?"online":"offline");
+ return parts.join(" · ");
+}
 function timeStr(ts){try{return new Date(ts).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});}
  catch(e){return "";}}
 function rpc(name,body){
- var ctl=("AbortController" in window)?new AbortController():null;
- var to=ctl?setTimeout(function(){ctl.abort();},20000):null;
- return fetch(SB_URL+"/rest/v1/rpc/"+name,{
-  method:"POST",keepalive:true,
-  headers:{"apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY,
-   "Content-Type":"application/json"},
-  body:JSON.stringify(body),
-  signal:ctl?ctl.signal:undefined
- }).then(function(r){
-  if(to)clearTimeout(to);
-  return r.text().then(function(t){
-   var data=null;try{data=t?JSON.parse(t):null;}catch(e){}
-   if(!r.ok){
-    var err=new Error((data&&data.message)||("HTTP "+r.status));
-    err.code=data&&data.code;err.http=r.status;throw err;
-   }
-   return data;
+ var text=JSON.stringify(body);
+ var bytes=0;
+ try{bytes=new TextEncoder().encode(text).length;}
+ catch(e){bytes=text.length;}
+ /* keepalive is capped at 64 KiB total by spec; Firefox rejects larger
+    keepalive bodies outright (real progress is ~140 KB). Only use it
+    for small bodies while hidden, so pagehide syncs can finish. */
+ var useKeepalive=!!document.hidden&&bytes<60000;
+ function attempt(keepalive){
+  var ctl=("AbortController" in window)?new AbortController():null;
+  var to=ctl?setTimeout(function(){ctl.abort();},20000):null;
+  return fetch(SB_URL+"/rest/v1/rpc/"+name,{
+   method:"POST",keepalive:keepalive,
+   headers:{"apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY,
+    "Content-Type":"application/json"},
+   body:text,
+   signal:ctl?ctl.signal:undefined
+  }).then(function(r){
+   if(to)clearTimeout(to);
+   return r.text().then(function(t){
+    var data=null;try{data=t?JSON.parse(t):null;}catch(e){}
+    if(!r.ok){
+     var err=new Error((data&&data.message)||("HTTP "+r.status));
+     err.code=data&&data.code;err.http=r.status;
+     err.stage=name;err.bytes=bytes;throw err;
+    }
+    return data;
+   });
+  },function(e){
+   if(to)clearTimeout(to);
+   if(e&&typeof e==="object"){e.stage=name;e.bytes=bytes;}
+   throw e;
   });
- },function(e){if(to)clearTimeout(to);throw e;});
+ }
+ return attempt(useKeepalive).catch(function(e){
+  /* Belt and braces: if a keepalive request rejects (size/quota),
+     retry once as a normal request. A put that secretly landed just
+     conflicts (40001) and the merge-retry above handles it. */
+  if(useKeepalive&&!(e&&e.name==="AbortError"))return attempt(false);
+  throw e;
+ });
 }
 function friendlyError(e){
  if(e&&e.code==="22023")return "That sync code was refused. Check it and try again.";
@@ -18156,7 +18201,8 @@ function syncNow(reason){
    if(e&&e.message==="remote-invalid"){
     setStatus("bad","Cloud copy could not be read. Nothing was overwritten; local progress is safe.");
    }else{
-    lastError=String(e&&e.message||e);setStatus("bad",friendlyError(e));
+    lastError=safeDetail(e);
+    setStatus("bad",friendlyError(e),lastError);
    }
    return false;
   });
@@ -18258,7 +18304,8 @@ function cardHTML(){
 function statusHTML(){
  if(!status.text)return "";
  return '<p class="cs-status '+esc(status.kind)+'" role="status" aria-live="polite">'+
-  esc(status.text)+'</p>';
+  esc(status.text)+'</p>'+
+  (status.detail?'<p class="cs-detail">Detail: '+esc(status.detail)+'</p>':"");
 }
 function paint(){
  var box=$("settingsBox");if(!box)return;
