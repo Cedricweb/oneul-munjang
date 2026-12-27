@@ -5662,22 +5662,25 @@ function contribGrid(weeks,homeRecorded){
   for(let w=0;w<weeks;w++)cells+=weekHTML(w).html;
   return `<div class="contrib" role="group" aria-label="Activity, last ${weeks} weeks">${cells}</div>${legend}`;
  }
- /* Home only: start one week before the first recorded activity in
-    range, then recorded weeks only (later empty weeks hidden).
-    Empty days inside shown weeks stay visible with tooltips. */
+ /* Home only: contiguous weeks from one week before the first recorded
+    activity in range through the current week. Empty weeks between
+    recorded weeks are NOT skipped; empty days stay visible with
+    tooltips. Compact normal column spacing (see .contrib CSS). */
  const rendered=[];
  for(let w=0;w<weeks;w++)rendered.push(weekHTML(w));
  const first=rendered.findIndex(r=>r.recordedDays>0);
  if(first<0){
-  return `<div class="contrib" role="group" aria-label="Recorded activity, none in the last ${weeks} weeks" data-active-weeks="0" data-recorded-days="0"></div><p class="hint" style="margin:4px 0">No recorded activity in the last ${weeks} weeks yet.</p>${legend}`;
+  return `<div class="contrib" role="group" aria-label="Recorded activity, none in the last ${weeks} weeks" data-active-weeks="0" data-recorded-days="0" data-shown-weeks="0"></div><p class="hint" style="margin:4px 0">No recorded activity in the last ${weeks} weeks yet.</p>${legend}`;
  }
  let cells=weekHTML(first-1).html; /* the one pre-first week */
  let activeWeeks=0,recordedDays=0;
- rendered.forEach(r=>{
-  if(r.recordedDays>0){cells+=r.html;activeWeeks++;recordedDays+=r.recordedDays}
- });
- const label=`Recorded activity, ${recordedDays} day${recordedDays===1?"":"s"} across ${activeWeeks} week${activeWeeks===1?"":"s"} in the last ${weeks} weeks, starting one week before the first recorded activity`;
- return `<div class="contrib" role="group" aria-label="${label}" data-active-weeks="${activeWeeks}" data-recorded-days="${recordedDays}">${cells}</div>${legend}`;
+ for(let w=first;w<weeks;w++){
+  cells+=rendered[w].html;
+  if(rendered[w].recordedDays>0){activeWeeks++;recordedDays+=rendered[w].recordedDays}
+ }
+ const shownWeeks=weeks-first+1;
+ const label=`Recorded activity, ${recordedDays} day${recordedDays===1?"":"s"} across ${activeWeeks} week${activeWeeks===1?"":"s"} in the last ${weeks} weeks, starting one week before the first recorded activity through the current week`;
+ return `<div class="contrib" role="group" aria-label="${label}" data-active-weeks="${activeWeeks}" data-recorded-days="${recordedDays}" data-shown-weeks="${shownWeeks}">${cells}</div>${legend}`;
 }
 /* Contribution grid hover/tap/focus tooltip: date · minutes only. */
 (function(){
@@ -14498,7 +14501,7 @@ mark.ok,.fword.hit{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,tr
 .lesson-row.done .lesson-num{background:var(--purple);color:#fff}
 .feat .fdot{color:var(--purple)}
 .asg-status.is-pass,.asg-tag.passed{color:var(--ok);border:1px solid var(--ok)}
-.contrib{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,11px);gap:3px;overflow-x:auto;padding:4px 0}
+.contrib{display:grid;grid-auto-flow:column;grid-auto-columns:11px;grid-template-rows:repeat(7,11px);gap:3px;justify-content:start;overflow-x:auto;padding:4px 0}
 .contrib .cg,.contrib-legend .cg{width:11px;height:11px;border-radius:2px;display:inline-block;background:var(--surface-3);border:1px solid var(--border)}
 .contrib .future,.contrib .blank{visibility:hidden}
 .contrib .cg[data-tip]{cursor:pointer;position:relative}
