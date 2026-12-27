@@ -17609,5 +17609,147 @@ else init();
 })();
 </script>
 
+<style id="home-declutter-css">
+/* ===== Home declutter (2026-12-27) =====
+   Visible by default: Continue (one primary), today's schedule only,
+   Study time (summary; controls behind Adjust), Streak & XP,
+   Monthly benchmark, A2 -> B1 progress. Game is off Home
+   (Practice tab). */
+#dashGrid>.hd-hidden{display:none!important}
+.hd-toggle:focus-visible,.hd-toggle:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.hd-toggle{min-height:44px;border:0;background:transparent;color:var(--blue);
+ font:inherit;font-weight:600;cursor:pointer;padding:6px 2px}
+#schedToday .sched-week.hd-collapsed{display:none!important}
+#schedToday .hd-sched-note.hd-collapsed{display:none!important}
+#b1pHomeStudy .b1p-study-row.hd-collapsed{display:none!important}
+#dashGrid>.continue-card .btn.speak{font-size:1.05rem;padding:12px 26px}
+#dashGrid>.continue-card .resume-btns .btn{min-height:44px}
+@media (max-width:767px){
+ .hd-toggle{min-height:48px}
+ #dashGrid>.continue-card .actions .btn{flex:1 1 auto;min-height:48px}
+}
+@media (prefers-reduced-motion:reduce){
+ .hd-toggle{transition:none!important}
+}
+</style>
+<script id="home-declutter-js">
+(function(){
+"use strict";
+/* Home declutter: append-only rearrangement of existing Home cards.
+   No data/storage/feature changes; every card stays reachable.
+   - Continue first, one primary action (resume rows demoted to ghost)
+   - Schedule shows current day only; week + notes behind "Show week"
+     (debt, required modes, skip stay visible)
+   - Study time summary stays; target/outside controls behind "Adjust"
+   - Streak & XP and Monthly benchmark stay on Home
+   - Game removed from Home; accessible in Practice tab
+   - A2 -> B1 progress card stays on Home */
+var weekOpen=false,studyOpen=false,applying=false;
+function $(id){return document.getElementById(id);}
+function setHidden(el,hide){
+ if(!el)return;
+ var has=el.classList.contains("hd-hidden");
+ if(hide&&!has)el.classList.add("hd-hidden");
+ if(!hide&&has)el.classList.remove("hd-hidden");
+ if(hide&&!el.hidden)el.hidden=true;
+ if(!hide&&el.hidden)el.hidden=false;
+}
+function toggleBtn(id,label,open,onClick){
+ var b=$(id);
+ if(!b){
+  b=document.createElement("button");
+  b.type="button";b.id=id;b.className="hd-toggle";
+  b.addEventListener("click",onClick);
+ }
+ var txt=label+(open?" ▴":" ▾");
+ if(b.textContent!==txt)b.textContent=txt;
+ var exp=open?"true":"false";
+ if(b.getAttribute("aria-expanded")!==exp)b.setAttribute("aria-expanded",exp);
+ return b;
+}
+function applySchedule(card){
+ if(!card)return;
+ var week=card.querySelector(".sched-week");
+ if(week){
+  week.classList.toggle("hd-collapsed",!weekOpen);
+  var btn=toggleBtn("hdWeekBtn",weekOpen?"Hide week":"Show week",weekOpen,
+   function(){weekOpen=!weekOpen;apply();});
+  if(btn.parentNode!==card||btn.nextSibling!==week)
+   card.insertBefore(btn,week);
+ }
+ /* benchmark pointer + date-source notes: only with the week expanded */
+ card.querySelectorAll(":scope > p.abg-note").forEach(function(p){
+  p.classList.add("hd-sched-note");
+  p.classList.toggle("hd-collapsed",!weekOpen);
+ });
+}
+function applyStudy(card){
+ if(!card)return;
+ card.querySelectorAll(".b1p-study-row").forEach(function(r){
+  r.classList.toggle("hd-collapsed",!studyOpen);
+ });
+ var btn=toggleBtn("hdStudyBtn",studyOpen?"Hide controls":"Adjust",studyOpen,
+  function(){studyOpen=!studyOpen;apply();});
+ if(btn.parentNode!==card)card.appendChild(btn);
+}
+function applyContinue(card){
+ if(!card)return;
+ /* one primary Continue: resume rows become ghost actions */
+ card.querySelectorAll(".resume-btns .btn.primary").forEach(function(b){
+  b.classList.remove("primary");b.classList.add("ghost");
+ });
+}
+function apply(){
+ if(applying)return;
+ var grid=$("dashGrid");if(!grid)return;
+ applying=true;
+ try{
+  var cont=grid.querySelector(".continue-card");
+  var sched=$("schedToday"),study=$("b1pHomeStudy"),
+      game=$("homeGameCard"),bench=$("abgBenchHome"),
+      stats=$("homeProgress");
+  var streak=null;
+  grid.querySelectorAll(":scope > .card").forEach(function(c){
+   if(!streak&&/Streak & XP/.test(c.textContent||""))streak=c;
+  });
+  applyContinue(cont);
+  applySchedule(sched);
+  applyStudy(study);
+  /* Game lives in Practice, not on Home */
+  if(game)game.remove();
+  var strayMore=$("hdMoreBtn");if(strayMore)strayMore.remove();
+  /* desired order; only touch DOM when it differs */
+  var want=[cont,sched,study,stats,streak,bench].filter(Boolean);
+  var cur=[].slice.call(grid.children).filter(function(c){
+   return want.indexOf(c)>=0;});
+  var same=cur.length===want.length&&
+   cur.every(function(c,i){return c===want[i];});
+  if(!same)want.forEach(function(c){grid.appendChild(c);});
+ }catch(e){}
+ applying=false;
+}
+var queued=false;
+function queue(){
+ if(queued)return;queued=true;
+ setTimeout(function(){queued=false;apply();},60);
+}
+function init(){
+ apply();
+ var grid=$("dashGrid");
+ if(grid&&window.MutationObserver)
+  new MutationObserver(queue).observe(grid,{childList:true});
+ document.addEventListener("visibilitychange",function(){
+  if(!document.hidden)queue();});
+ window.addEventListener("pageshow",queue);
+ setTimeout(apply,400);setTimeout(apply,1500);
+}
+window.__ksbHomeDeclutter={apply:apply,
+ get state(){return{weekOpen:weekOpen,studyOpen:studyOpen};}};
+if(document.readyState==="loading")
+ document.addEventListener("DOMContentLoaded",init);
+else init();
+})();
+</script>
+
 </body>
 </html>
