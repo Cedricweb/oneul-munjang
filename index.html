@@ -912,7 +912,7 @@ input[type="range"]{min-height:40px;min-width:min(160px,100%)}
  <aside id="side" aria-label="Main">
   <div class="logo">
    <svg width="34" height="34" viewBox="0 0 48 48" aria-hidden="true"><path d="M6 10a6 6 0 0 1 6-6h16a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6H18l-8 7v-7H12a6 6 0 0 1-6-6z" fill="#cd2e3a"/><path d="M20 24a6 6 0 0 1 6-6h10a6 6 0 0 1 6 6v10a6 6 0 0 1-6 6h-3v6l-7-6h-6z" fill="#2f6fde" transform="translate(0,2)"/><path d="M27 27v6M32 25v10M37 27v6" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>
-   <span>오늘의 문장<small>Today's sentence · cached audio</small></span>
+   <span>오늘의 문장<small>Today's sentence · built-in voice</small></span>
   </div>
   <nav id="sidenav" aria-label="Sections"></nav>
   <div class="side-h">Your data</div>
@@ -1159,7 +1159,7 @@ input[type="range"]{min-height:40px;min-width:min(160px,100%)}
    <section class="screen" id="screen-settings" aria-label="Settings" tabindex="-1">
     <div class="scroll"><div class="pad">
      <h1 class="scr">Settings</h1>
-     <p class="sub">Simple, but yours. Everything applies instantly; cached audio works offline; new audio needs a Gemini key for conversation.</p>
+     <p class="sub">Simple, but yours. Everything applies instantly; the built-in Korean voice works offline with no key.</p>
      <div id="settingsBox"></div>
     </div></div>
    </section>
@@ -4795,6 +4795,7 @@ if(!store.get("ksb_tour_done"))setTimeout(startTour,500);
  "use strict";
  var MODEL="gemini-3.8-flash-tts", FALLBACK_MODEL="gemini-3.8-flash-lite-tts";
  var KEY_LS="ksb_gemini_tts_key", VOICE_LS="ksb_gemini_tts_voice";
+ var ENGINE_LS="ksb_audio_engine", BVOICE_LS="ksb_builtin_voice";
  var VOICES=["Kore","Puck","Aoede","Charon","Fenrir","Leda","Orus","Zephyr","Achernar","Achird","Algenib","Algieba","Alnilam","Autonoe","Callirrhoe","Despina","Enceladus","Erinome","Gacrux","Iapetus","Laomedeia","Pulcherrima","Rasalgethi","Sadachbia","Sadaltager","Schedar","Sulafat","Umbriel","Vindemiatrix","Zubenelgenubi"];
  var audio=null, token=0, settle=null, queue=[], busy=false, lastReq=0;
  var cachedKeys=new Set(), failed=new Map(), inFlight=new Map(), status={state:"idle",done:0,total:0,failed:0,lastError:""};
@@ -4804,7 +4805,38 @@ if(!store.get("ksb_tour_done"))setTimeout(startTour,500);
  function getVoice(){var v=lsGet(VOICE_LS);return VOICES.indexOf(v)>=0?v:"Kore"}
  function clean(t){return String(t||"").replace(/\s+/g," ").trim()}
  function cacheKey(text){return MODEL+"|"+getVoice()+"|"+clean(text)}
- function has(text){return !!clean(text)&&(cachedKeys.has(cacheKey(text))||(!!getKey()&&navigator.onLine!==false))}
+ /* Built-in speechSynthesis is the default engine (Gemini free tier is
+    only ~10 generations/day). Gemini + cache stay as optional fallback. */
+ function getEngine(){return lsGet(ENGINE_LS)==="gemini"?"gemini":"builtin"}
+ function setEngine(v){lsSet(ENGINE_LS,v==="gemini"?"gemini":"builtin");failed.clear();lastPrepSig="";setStatus("idle")}
+ var voicesCache=[];
+ function refreshVoices(){try{voicesCache=(global.speechSynthesis?speechSynthesis.getVoices():[])||[]}catch(e){voicesCache=[]}return voicesCache}
+ if(global.speechSynthesis){refreshVoices();
+  var onVoices=function(){refreshVoices();
+   try{global.dispatchEvent(new CustomEvent("ksb-voices-changed"))}catch(e){}};
+  try{if(speechSynthesis.addEventListener)speechSynthesis.addEventListener("voiceschanged",onVoices);
+  else speechSynthesis.onvoiceschanged=onVoices}catch(e){}}
+ function koVoices(){return refreshVoices().filter(function(v){return /^ko([-_]|$)/i.test(v.lang||"")})}
+ function voiceRank(v){
+  var n=String(v.name||""),lang=String(v.lang||"");
+  var score=/^ko[-_]KR/i.test(lang)?100:50;
+  if(/heami/i.test(n))score+=60;               /* Windows Korean voice */
+  else if(/microsoft/i.test(n))score+=50;      /* desktop Firefox/Windows */
+  else if(/samsung/i.test(n))score+=45;        /* Galaxy S24 */
+  else if(/google/i.test(n))score+=40;
+  if(v.localService)score+=5;
+  if(v.default)score+=2;
+  return score;
+ }
+ function builtinVoice(){
+  var vs=koVoices();if(!vs.length)return null;
+  var saved=lsGet(BVOICE_LS);
+  var picked=vs.filter(function(v){return v.voiceURI===saved||v.name===saved})[0];
+  if(picked)return picked;
+  return vs.slice().sort(function(a,b){return voiceRank(b)-voiceRank(a)})[0];
+ }
+ function builtinAvailable(){return !!(global.speechSynthesis&&global.SpeechSynthesisUtterance&&builtinVoice())}
+ function has(text){return !!clean(text)&&(builtinAvailable()||cachedKeys.has(cacheKey(text))||(!!getKey()&&navigator.onLine!==false))}
  function ensureAudio(){if(!audio){audio=new Audio();audio.preload="auto"}return audio}
  function setStatus(state){status.state=state;try{global.dispatchEvent(new CustomEvent("ksb-tts-status",{detail:Object.assign({},status)}))}catch(e){} paintStatus()}
  function paintStatus(){
@@ -4835,6 +4867,34 @@ if(!store.get("ksb_tour_done"))setTimeout(startTour,500);
  function idbPut(k,v){return db().then(function(d){return new Promise(function(res,rej){
   var rq=d.transaction("clips","readwrite").objectStore("clips").put(v,k);
   rq.onsuccess=function(){res()};rq.onerror=function(){rej(rq.error)}})})}
+ function idbDelete(k){return db().then(function(d){return new Promise(function(res,rej){
+  var rq=d.transaction("clips","readwrite").objectStore("clips").delete(k);
+  rq.onsuccess=function(){cachedKeys.delete(k);res()};rq.onerror=function(){rej(rq.error)}})})}
+ function idbClear(){return db().then(function(d){return new Promise(function(res,rej){
+  var rq=d.transaction("clips","readwrite").objectStore("clips").clear();
+  rq.onsuccess=function(){cachedKeys=new Set();res()};rq.onerror=function(){rej(rq.error)}})})}
+ function parseCacheKey(k){var a=String(k||"").split("|");if(a.length<3)return null;
+  return{model:a[0],voice:a[1],text:a.slice(2).join("|")}}
+ function clipBytes(v){if(!v||typeof v!=="object")return null;var b=v.bytes;
+  if(b instanceof Uint8Array)return b;
+  if(b&&typeof ArrayBuffer!=="undefined"&&b instanceof ArrayBuffer)return new Uint8Array(b);
+  if(Array.isArray(b)&&b.length&&b.every(function(x){return Number.isInteger(x)&&x>=0&&x<=255}))return new Uint8Array(b);
+  return null}
+ function validClip(v){var b=clipBytes(v);return !!(b&&b.length>0&&b.length<=8388608)}
+ function idbList(){return db().then(function(d){return new Promise(function(res,rej){
+  var out=[],rq=d.transaction("clips","readonly").objectStore("clips").openCursor();
+  rq.onsuccess=function(){var c=rq.result;if(!c){res(out);return}
+   var v=c.value,b=clipBytes(v),pk=parseCacheKey(c.key);
+   out.push({key:String(c.key),model:pk?pk.model:"",voice:pk?pk.voice:"",
+    text:pk?pk.text:String(c.key),mime:(v&&typeof v.mime==="string")?v.mime:"",
+    size:b?b.length:0,at:(v&&isFinite(+v.at))?+v.at:0,valid:validClip(v)&&!!pk});
+   c.continue()};
+  rq.onerror=function(){rej(rq.error)}})})}
+ function idbPutMany(entries){return db().then(function(d){return new Promise(function(res,rej){
+  var tx=d.transaction("clips","readwrite"),store=tx.objectStore("clips");
+  entries.forEach(function(e){store.put({bytes:e.bytes,mime:e.mime,at:e.at||Date.now()},e.key)});
+  tx.oncomplete=function(){entries.forEach(function(e){cachedKeys.add(e.key)});res(entries.length)};
+  tx.onerror=function(){rej(tx.error)};tx.onabort=function(){rej(tx.error||new Error("import aborted"))}})})}
  function refreshCached(){return db().then(function(d){return new Promise(function(res){
   var rq=d.transaction("clips","readonly").objectStore("clips").getAllKeys();
   rq.onsuccess=function(){cachedKeys=new Set(rq.result||[]);res()};rq.onerror=function(){res()}})}).catch(function(){})}
@@ -4873,15 +4933,25 @@ if(!store.get("ksb_tour_done"))setTimeout(startTour,500);
   var err=new Error("Gemini TTS HTTP "+statusCode+(code&&String(code)!==String(statusCode)?" "+code:"")+(msg?": "+msg:""));
   err.httpStatus=statusCode;err.fatal=[400,401,403,404].indexOf(statusCode)>=0;err.message=err.message.replace(/AIza[0-9A-Za-z_-]+/g,"[key]").replace(/AQ\.[0-9A-Za-z_-]+/g,"[key]");return err;
  }
- function requestOnce(text,model,spacingMs){
+ function requestOnce(text,model,spacingMs,opts){
+  opts=opts||{};
   var key=getKey();if(!key){var e=new Error("no-key");e.friendly="No Gemini API key saved in Settings";return Promise.reject(e)}
   /* Free-tier TTS is only a few requests/minute: space calls ~21s apart
-     instead of the old 3.2s, which burned the quota and failed every line. */
+     instead of the old 3.2s, which burned the quota and failed every line.
+     The wait is cancellable (pause/cancel pre-download) before any quota
+     is spent; an abort signal can also stop an in-flight fetch. */
   var wait=Math.max(0,(spacingMs||0)-(Date.now()-lastReq));
-  return sleep(wait).then(function(){
+  function waitStep(left){
+   if(opts.cancelled&&opts.cancelled()){var ce=new Error("cancelled");ce.cancelled=true;return Promise.reject(ce)}
+   if(left<=0)return Promise.resolve();
+   var step=Math.min(left,200),t0=Date.now();
+   return sleep(step).then(function(){return waitStep(left-(Date.now()-t0))});
+  }
+  return waitStep(wait).then(function(){
+   if(opts.cancelled&&opts.cancelled()){var ce=new Error("cancelled");ce.cancelled=true;throw ce}
    lastReq=Date.now();
    return fetch("https://generativelanguage.googleapis.com/v1beta/interactions",{
-    method:"POST",
+    method:"POST",signal:opts.signal||undefined,
     headers:{"Content-Type":"application/json","x-goog-api-key":key},
     body:JSON.stringify({model:model,
      input:[{type:"user_input",content:[{type:"text",text:clean(text),
@@ -4889,6 +4959,7 @@ if(!store.get("ksb_tour_done"))setTimeout(startTour,500);
      response_format:{type:"audio"},
      generation_config:{speech_config:[{voice:getVoice()}]}})
    }).catch(function(e){
+     if(e&&(e.name==="AbortError"||e.cancelled)){var ce=new Error("cancelled");ce.cancelled=true;throw ce}
      var err=new Error("Gemini TTS network/CORS error: "+(e&&e.message||e));err.network=true;throw err;
    });
   }).then(function(res){
@@ -4901,14 +4972,17 @@ if(!store.get("ksb_tour_done"))setTimeout(startTour,500);
    });
   });
  }
- function generate(text,priority){
-  return requestOnce(text,MODEL,priority?0:21000).catch(function(err){
+ function generate(text,priority,opts){
+  opts=opts||{};
+  return requestOnce(text,MODEL,opts.spacingMs!=null?opts.spacingMs:(priority?0:21000),opts).catch(function(err){
    var st=err&&err.httpStatus;
    /* Quota/overload on Flash: one try on Flash-Lite TTS (same schema,
-      separate model quota) instead of hammering Flash with retries. */
-   if(st===429||st===500||st===503){
+      separate model quota) instead of hammering Flash with retries.
+      Pre-download passes noFallback so 429/503 pauses the queue instead
+      of spending more quota. */
+   if(!opts.noFallback&&(st===429||st===500||st===503)){
     status.lastError=String(err.message||err)+" — trying "+FALLBACK_MODEL;
-    return requestOnce(text,FALLBACK_MODEL,0);
+    return requestOnce(text,FALLBACK_MODEL,0,opts);
    }
    throw err;
   }).then(function(p){
@@ -4916,18 +4990,18 @@ if(!store.get("ksb_tour_done"))setTimeout(startTour,500);
     cachedKeys.add(cacheKey(text));failed.delete(clean(text));status.lastError="";return p});
   });
  }
- function getClip(text,priority){
+ function getClip(text,priority,opts){
   var t=clean(text),k=cacheKey(t);
   return idbGet(k).then(function(hit){
-   if(hit&&hit.bytes){cachedKeys.add(k);return hit}
-   return generate(t,priority);
-  },function(){return generate(t,priority)}); /* only cache-read failure falls through; generation errors no longer double-fire */
+   if(validClip(hit)){cachedKeys.add(k);return{bytes:clipBytes(hit),mime:hit.mime||"audio/wav",at:hit.at}}
+   return generate(t,priority,opts);
+  },function(){return generate(t,priority,opts)}); /* only cache-read failure falls through; generation errors no longer double-fire */
  }
- function enqueue(text,priority){
+ function enqueue(text,priority,opts){
   var t=clean(text);if(!t)return Promise.reject(new Error("empty"));
   if(inFlight.has(t))return inFlight.get(t);
   for(var i=0;i<queue.length;i++)if(queue[i].text===t)return queue[i].promise;
-  var job={text:t,priority:!!priority};job.promise=new Promise(function(res,rej){job.res=res;job.rej=rej});
+  var job={text:t,priority:!!priority,opts:opts||{}};job.promise=new Promise(function(res,rej){job.res=res;job.rej=rej});
   if(priority)queue.unshift(job);else queue.push(job);
   pump();return job.promise;
  }
@@ -4935,13 +5009,14 @@ if(!store.get("ksb_tour_done"))setTimeout(startTour,500);
   if(busy||!queue.length)return;busy=true;
   var job=queue.shift();
   inFlight.set(job.text,job.promise);
-  getClip(job.text,job.priority).then(function(clip){job.res(clip)},
-   function(err){failed.set(job.text,true);status.lastError=String(err&&err.message||err||"");job.rej(err)})
+  getClip(job.text,job.priority,job.opts).then(function(clip){job.res(clip)},
+   function(err){if(!(err&&err.cancelled)){failed.set(job.text,true);status.lastError=String(err&&err.message||err||"")}job.rej(err)})
   .then(function(){inFlight.delete(job.text);busy=false;pump()});
  }
  function prepare(texts){
   var uniq=[],seen={};
   (texts||[]).forEach(function(t){t=clean(t);if(t&&/[가-힣]/.test(t)&&!seen[t]){seen[t]=1;uniq.push(t)}});
+  if(getEngine()==="builtin"&&builtinAvailable())return Promise.resolve({ready:uniq.length,failed:0});
   if(!uniq.length||!getKey())return Promise.resolve({ready:0,failed:0});
   uniq=uniq.slice(0,3);status={state:"preparing",done:0,total:uniq.length,failed:0,lastError:""};setStatus("preparing");
   var chain=Promise.resolve();
@@ -4963,14 +5038,12 @@ if(!store.get("ksb_tour_done"))setTimeout(startTour,500);
  }
  function stop(){
   token++;
+  if(global.speechSynthesis)try{speechSynthesis.cancel()}catch(e){}
   if(audio){try{audio.pause();audio.removeAttribute("src");audio.load()}catch(e){}}
   if(settle){var s=settle;settle=null;s({ok:false,stopped:true})}
  }
- function playText(text,rate,opts){
-  opts=opts||{};stop();var my=++token,t=clean(text);
-  if(!t){if(opts.onMissing)opts.onMissing([],text);return Promise.resolve({ok:false,missing:[]})}
-  return enqueue(t,true).then(function(clip){
-   if(my!==token)return{ok:false,stopped:true};
+ function playBytes(clip,t,rate,opts,my){
+   if(my!==token)return Promise.resolve({ok:false,stopped:true});
    var el=ensureAudio();
    var url=URL.createObjectURL(new Blob([clip.bytes],{type:clip.mime||"audio/wav"}));
    el.src=url;el.dataset.clipId=t;
@@ -4987,17 +5060,86 @@ if(!store.get("ksb_tour_done"))setTimeout(startTour,500);
      if(settle===resolve)settle=null;if(opts.onError)opts.onError(new Error("playback"));
      resolve({ok:false,error:"playback"})});
    });
-  }).catch(function(err){
-   var missing=err&&err.message==="no-key";
-   if(missing&&opts.onMissing)opts.onMissing([t],text);
-   if(!missing&&opts.onError)opts.onError(err);
-   status.lastError=String(err&&err.message||err||"");setStatus("failed");status.failed=Math.max(1,failed.size);paintStatus();
-   return{ok:false,missing:missing?[t]:[],error:String(err&&err.message||err)};
+ }
+ function speakBuiltin(t,rate,opts,my){
+  return new Promise(function(resolve,reject){
+   var v=builtinVoice();
+   if(!v||!global.speechSynthesis){var e=new Error("no-builtin-korean-voice");e.missing=true;reject(e);return}
+   /* chunk long text (sentence, then ~70 chars): Chrome can cut off
+      long utterances; a watchdog catches silent no-event failures so
+      fallback fires instead of hanging a graded listening item. */
+   var chunks=[];
+   (t.match(/[^.!?…]+[.!?…]*/g)||[t]).map(clean).filter(Boolean).forEach(function(sent){
+    while(sent.length>70){var cut=sent.lastIndexOf(" ",70);if(cut<20)cut=70;
+     chunks.push(sent.slice(0,cut).trim());sent=sent.slice(cut).trim()}
+    if(sent)chunks.push(sent)});
+   var i=0,done=false,refs=new Set();
+   function next(){
+    if(done)return;
+    if(my!==token){done=true;resolve({ok:false,stopped:true});return}
+    if(i>=chunks.length){done=true;resolve({ok:true,engine:"builtin"});return}
+    var text=chunks[i++];
+    var u=new SpeechSynthesisUtterance(text);refs.add(u);
+    u.lang=String(v.lang||"ko-KR").replace("_","-");u.voice=v;
+    var r=(rate==null?0.9:rate)*(global.__ksbAudioSpeed?global.__ksbAudioSpeed():1);
+    u.rate=Math.min(1.3,Math.max(0.5,opts.rawRate?r:r/0.9));u.pitch=1;
+    var watchdog=setTimeout(function(){
+     if(done)return;done=true;refs.delete(u);
+     try{speechSynthesis.cancel()}catch(e){}
+     reject(new Error("built-in voice timed out"));
+    },Math.min(25000,Math.max(6000,4000+text.length*260/Math.max(0.5,u.rate))));
+    u.onend=function(){clearTimeout(watchdog);refs.delete(u);next()};
+    u.onerror=function(ev){
+     clearTimeout(watchdog);refs.delete(u);
+     if(done)return;
+     if(ev&&(ev.error==="interrupted"||ev.error==="canceled")&&my!==token){
+      done=true;resolve({ok:false,stopped:true});return}
+     done=true;reject(new Error("built-in voice error: "+(ev&&ev.error||"unknown")))};
+    try{speechSynthesis.speak(u)}catch(e){clearTimeout(watchdog);if(!done){done=true;reject(e)}}
+   }
+   /* defer first speak: cancel-then-speak same tick can drop in Chrome */
+   setTimeout(next,60);
   });
+ }
+ function playText(text,rate,opts){
+  opts=opts||{};stop();var my=++token,t=clean(text);
+  if(!t){if(opts.onMissing)opts.onMissing([],text);return Promise.resolve({ok:false,missing:[]})}
+  var attemptOpts={rawRate:opts.rawRate};
+  var viaBuiltin=function(){return speakBuiltin(t,rate,attemptOpts,my)};
+  var viaGemini=function(){return enqueue(t,true).then(function(clip){return playBytes(clip,t,rate,attemptOpts,my)})};
+  var first=getEngine()==="gemini"?viaGemini:viaBuiltin;
+  var second=getEngine()==="gemini"?viaBuiltin:viaGemini;
+  function succeed(res){
+   if(res&&res.ok){if(opts.onEnd)opts.onEnd();return res}
+   if(res&&res.stopped)return res;
+   throw new Error((res&&res.error)||"playback");
+  }
+  return first().then(succeed).catch(function(err){
+   if(my!==token||(err&&err.cancelled))return{ok:false,stopped:true};
+   return second().then(succeed).catch(function(err2){
+    if(my!==token||(err2&&err2.cancelled))return{ok:false,stopped:true};
+    /* Audio truly unavailable: onMissing so listening never counts wrong. */
+    var missing=!builtinAvailable()&&!getKey()&&!cachedKeys.has(cacheKey(t));
+    if(opts.onMissing)opts.onMissing([t],text);
+    else if(opts.onError)opts.onError(err2);
+    if(!missing){status.lastError=String(err2&&err2.message||err2||"");setStatus("failed");
+     status.failed=Math.max(1,failed.size);paintStatus()}
+    return{ok:false,missing:[t],error:String(err2&&err2.message||err2)};
+   });
+  });
+ }
+ function playClip(key,rate,opts){
+  opts=opts||{};stop();var my=++token;
+  return idbGet(key).then(function(hit){
+   if(!validClip(hit)){var e=new Error("clip missing or corrupt");if(opts.onError)opts.onError(e);return{ok:false,error:e.message}}
+   var pk=parseCacheKey(key);
+   return playBytes({bytes:clipBytes(hit),mime:hit.mime||"audio/wav"},pk?pk.text:key,rate,opts,my);
+  },function(err){if(opts.onError)opts.onError(err);return{ok:false,error:String(err&&err.message||err)}});
  }
  /* Prepare visible Korean when a lesson/assignment screen opens. */
  var prepTimer=null,lastPrepSig="";
  function collectVisible(){
+  if(getEngine()==="builtin"&&builtinAvailable())return;
   if(!getKey()||!global.document)return;
   if(!document.querySelector(".course-wrap,.asg-wrap"))return; /* lesson/assignment open only */
   var texts=[];
@@ -5014,12 +5156,26 @@ if(!store.get("ksb_tour_done"))setTimeout(startTour,500);
   if(document.body)mo.observe(document.body,{childList:true,subtree:true});
   else document.addEventListener("DOMContentLoaded",function(){mo.observe(document.body,{childList:true,subtree:true})});
  }
- global.KoreanAudio={playText:playText,stop:stop,has:has,prepare:prepare,retryFailed:retryFailed,
+ global.KoreanAudio={playText:playText,playClip:playClip,stop:stop,has:has,prepare:prepare,retryFailed:retryFailed,
+  enqueue:enqueue,cacheKeyFor:function(t){return cacheKey(t)},isCached:function(t){return cachedKeys.has(cacheKey(t))},
+  cacheList:idbList,cacheDelete:idbDelete,cacheClear:idbClear,cachePutMany:idbPutMany,
+  cacheGet:function(k){return idbGet(k).then(function(v){return validClip(v)?{bytes:clipBytes(v),mime:v.mime||"audio/wav",at:v.at}:null})},
+  refreshCached:refreshCached,parseCacheKey:parseCacheKey,validClip:validClip,
+  lastRequestAt:function(){return lastReq},spacingMs:21000,
   plan:function(text){return{clips:has(text)?[clean(text)]:[],missing:has(text)?[]:[clean(text)]}},
   manifest:{},clipCount:0,medialCount:0,medial:{},model:MODEL,voices:VOICES.slice(),
   getKey:getKey,setKey:function(k){lsSet(KEY_LS,String(k||"").trim());failed.clear();lastPrepSig="";status.lastError="";setStatus("idle");refreshCached()},
   getVoice:getVoice,setVoice:function(v){if(VOICES.indexOf(v)>=0){lsSet(VOICE_LS,v);failed.clear();lastPrepSig="";refreshCached()}},
-  status:function(){return Object.assign({},status)},test:function(){return enqueue("안녕하세요",true)},
+  status:function(){return Object.assign({},status)},
+  test:function(){return getEngine()==="gemini"?enqueue("안녕하세요",true):speakBuiltin("안녕하세요",0.9,{},++token)},
+  testBuiltin:function(){stop();return speakBuiltin("안녕하세요",0.9,{},++token)},
+  testGemini:function(){return enqueue("안녕하세요",true)},
+  getEngine:getEngine,setEngine:setEngine,builtinAvailable:builtinAvailable,
+  builtinVoice:function(){var v=builtinVoice();return v?{name:v.name,lang:v.lang,voiceURI:v.voiceURI}:null},
+  builtinVoices:function(){return koVoices().map(function(v){return{name:v.name,lang:v.lang,voiceURI:v.voiceURI,localService:!!v.localService}})},
+  getBuiltinVoice:function(){return lsGet(BVOICE_LS)},
+  setBuiltinVoice:function(id){lsSet(BVOICE_LS,String(id||""))},
+  refreshVoices:refreshVoices,
   get element(){return ensureAudio()}};
 })(typeof window!=="undefined"?window:globalThis);
 </script>
@@ -5817,11 +5973,22 @@ function renderSettings(){
    ${segCtl("level",[["polite","Polite 해요"],["casual","Casual 반말"],["formal","Formal 합니다"]],st.level)}</div>
  </div>
  <div class="card setgroup"><h2>Sound & motion</h2>
-  <div class="setrow"><div class="sl"><b>Korean voice speed</b><small>Gemini TTS, generated when needed and cached. Slow buttons stay slower. 과제 YouTube speed is separate.</small></div>
+  <div class="setrow"><div class="sl"><b>Korean voice</b><small>Built-in uses your device's Korean voice — free, unlimited, works offline, no key. Gemini is an optional fallback (free tier is only about 10 generations a day); cached Gemini clips still play.</small></div>
+   <div class="seg" role="group" aria-label="Korean voice engine">
+    <button type="button" data-engine="builtin" aria-pressed="${window.KoreanAudio&&KoreanAudio.getEngine()==="builtin"}">Built-in</button>
+    <button type="button" data-engine="gemini" aria-pressed="${window.KoreanAudio&&KoreanAudio.getEngine()==="gemini"}">Gemini</button></div></div>
+  <div class="setrow"><div class="sl"><b>Built-in Korean voice</b><small>${window.KoreanAudio&&KoreanAudio.builtinAvailable()
+    ?"Found: "+esc(KoreanAudio.builtinVoice().name)+" ("+esc(KoreanAudio.builtinVoice().lang)+"). On Windows/Firefox the Microsoft Korean voice (Heami) is preferred automatically."
+    :"No Korean voice found on this device yet. Windows: Settings → Time &amp; language → Language &amp; region → add 한국어, then Speech → add Korean text-to-speech (Heami), and restart Firefox. Galaxy: Settings → General management → Text-to-speech → install Korean. Until then, Gemini/cached clips are used if available, and listening never counts as wrong."}</small></div>
+   <select id="builtinVoice" aria-label="Built-in Korean voice" ${window.KoreanAudio&&KoreanAudio.builtinVoices().length?"":"disabled"}>
+    <option value="">Auto (best Korean voice)</option>
+    ${(window.KoreanAudio?KoreanAudio.builtinVoices():[]).map(v=>`<option value="${esc(v.voiceURI||v.name)}"${window.KoreanAudio.getBuiltinVoice()===(v.voiceURI||v.name)?" selected":""}>${esc(v.name)} (${esc(v.lang)})</option>`).join("")}
+   </select></div>
+  <div class="setrow"><div class="sl"><b>Korean voice speed</b><small>Applies to the built-in voice and Gemini clips. Slow buttons stay slower. 과제 YouTube speed is separate.</small></div>
    ${segCtl("audioSpeed",[[0.75,"0.75×"],[1,"1×"],[1.25,"1.25×"]],window.__ksbAudioSpeed())}</div>
-  <div class="setrow"><div class="sl"><b>Gemini TTS voice</b><small>Model gemini-3.8-flash-tts. Audio is generated when needed and cached in this browser. Existing cached clips keep working offline.</small></div>
+  <div class="setrow"><div class="sl"><b>Gemini TTS voice (optional)</b><small>Model gemini-3.8-flash-tts. Only used in Gemini mode or as fallback. Generated clips are cached in this browser and keep working offline.</small></div>
    <select id="ttsVoice" aria-label="Gemini TTS voice">${(window.KoreanAudio?KoreanAudio.voices:["Kore"]).map(v=>`<option value="${v}"${window.KoreanAudio&&KoreanAudio.getVoice()===v?" selected":""}>${v}</option>`).join("")}</select></div>
-  <div class="setrow"><div class="sl"><b>Gemini API key</b><small>Stored only in this browser. Never included in backups, snapshots or this file. Without a key, uncached listening questions do not count as wrong.</small></div>
+  <div class="setrow"><div class="sl"><b>Gemini API key (optional)</b><small>Stored only in this browser. Never included in backups, snapshots or this file. Not needed for the built-in voice. Without any available audio, listening questions do not count as wrong.</small></div>
    <input type="password" id="ttsKey" autocomplete="off" placeholder="${window.KoreanAudio&&KoreanAudio.getKey()?"Key saved":"Paste key"}" aria-label="Gemini API key">
    <button class="btn sm" id="ttsKeySave" type="button">Save key</button>
    <button class="btn sm ghost" id="ttsKeyClear" type="button">Clear</button><button class="btn sm" id="ttsTest" type="button">Test audio</button><small id="ttsTestOut" role="status"></small></div>
@@ -5848,18 +6015,30 @@ function renderSettings(){
   <div class="setrow"><div class="sl"><b>Tour & shortcuts</b><small>Quick refresher, any time.</small></div>
    <button class="btn sm" id="setTour" type="button">Tour</button>
    <button class="btn sm" id="setHelp" type="button">Shortcuts</button></div>
-  <p class="hint">오늘의 문장 · one file · cached audio and your data stay in this browser; new audio is generated by Gemini TTS when you add a key. Listening uses an AI-generated voice — not a human recording. Optional voice typing (🎤 Say it in Korean) uses your browser's speech service: in Chrome/Edge/Safari your audio is sent to Google/Microsoft/Apple to recognise, unless on-device Korean recognition is already available; it needs internet and the launcher (localhost), not the file opened directly. This app records and stores nothing; typing stays offline.</p><details class="all"><summary>About the Korean voice (AI-generated)</summary>
-  <p class="hint">Korean pronunciation audio is AI-generated with Gemini TTS (gemini-3.8-flash-tts) when needed and cached in this browser (IndexedDB). Cached clips play offline; new lines need your Gemini API key and a connection.</p>
+  <p class="hint">오늘의 문장 · one file · your data stays in this browser; Korean audio uses your device's built-in voice by default (free, offline), with optional Gemini TTS as fallback. Listening uses a synthetic voice — not a human recording. Optional voice typing (🎤 Say it in Korean) uses your browser's speech service: in Chrome/Edge/Safari your audio is sent to Google/Microsoft/Apple to recognise, unless on-device Korean recognition is already available; it needs internet and the launcher (localhost), not the file opened directly. This app records and stores nothing; typing stays offline.</p><details class="all"><summary>About the Korean voice</summary>
+  <p class="hint">By default Korean audio uses your device's built-in text-to-speech Korean voice (for example Microsoft Heami on Windows, Samsung/Google Korean on Galaxy) — unlimited and offline. Optional Gemini TTS (gemini-3.8-flash-tts) can be enabled in Settings as a fallback; its clips are cached in this browser (IndexedDB) and play offline.</p>
   
-  <p class="hint">Voice: Gemini TTS, chosen in Settings (AI-generated).</p></details>
+  <p class="hint">Voice: built-in device voice by default, chosen in Settings; Gemini TTS optional.</p></details>
    <details class="all"><summary>Sound effects credits</summary>
    <p class="hint">Correct tick: “Score tick, synth (Dice and Board Game UI Sounds)” by packsmithy (freesound.org/people/packsmithy/sounds/879252), CC BY 4.0. Level-up: “Level Up 03” by mokasza (freesound.org/people/mokasza/sounds/810755), CC BY 4.0. Wrong: “ui-mistake.wav” by StavSounds (Freesound 701703), CC0. XP bubble pop + tap keyboard click by Qvantor (Freesound 878245 / 878241), CC0. Combo points tick by BaggoNotes (Freesound 721514), CC0. Clips trimmed for UI use.</p></details>
  </div>`;
  $id("themeBtn").onclick=cycleTheme;
  const _tv=$id("ttsVoice");if(_tv)_tv.onchange=()=>{if(window.KoreanAudio)KoreanAudio.setVoice(_tv.value);toast("Gemini voice saved")};
+ $id("settingsBox").querySelectorAll("[data-engine]").forEach(b=>b.onclick=()=>{
+  if(window.KoreanAudio)KoreanAudio.setEngine(b.dataset.engine);
+  toast(b.dataset.engine==="gemini"?"Gemini voice (built-in stays as fallback)":"Built-in Korean voice");
+  renderSettings();});
+ const _bv=$id("builtinVoice");if(_bv)_bv.onchange=()=>{
+  if(window.KoreanAudio)KoreanAudio.setBuiltinVoice(_bv.value);
+  toast("Built-in voice saved");if(window.KoreanAudio)KoreanAudio.testBuiltin().catch(()=>{});};
  const _tk=$id("ttsKeySave");if(_tk)_tk.onclick=()=>{const v=$id("ttsKey").value.trim();if(v&&window.KoreanAudio){KoreanAudio.setKey(v);$id("ttsKey").value="";toast("Gemini key saved in this browser");renderSettings()}};
  const _tc=$id("ttsKeyClear");if(_tc)_tc.onclick=()=>{if(window.KoreanAudio)KoreanAudio.setKey("");toast("Gemini key cleared");renderSettings()};
- const _tt=$id("ttsTest");if(_tt)_tt.onclick=async()=>{const o=$id("ttsTestOut");o.textContent="Testing…";try{await KoreanAudio.test();o.textContent="Audio OK — clip generated and cached.";KoreanAudio.playText("안녕하세요",0.9,{})}catch(e){o.textContent=String(e&&e.message||e)}};
+ const _tt=$id("ttsTest");if(_tt)_tt.onclick=async()=>{const o=$id("ttsTestOut");o.textContent="Testing…";
+  try{const r=await KoreanAudio.test();
+   o.textContent=KoreanAudio.getEngine()==="gemini"?"Audio OK — Gemini clip generated and cached."
+    :(r&&r.ok?"Audio OK — built-in Korean voice.":"No Korean voice found on this device — see the install hint above.");
+   if(KoreanAudio.getEngine()==="gemini")KoreanAudio.playText("안녕하세요",0.9,{});
+  }catch(e){o.textContent=String(e&&e.message||e)}};
  $id("fs").addEventListener("input",e=>setFs(parseFloat(e.target.value)));
  $id("setBackup").onclick=()=>{backupData();toast("Backup downloaded");renderSettings();checkBackupBanner()};
  $id("setImport").onclick=()=>{restoreData()};
@@ -5895,6 +6074,7 @@ function renderSettings(){
   if(target)target.focus({preventScroll:true});
  }
 }
+window.__ksbRenderSettings=renderSettings;
 
 /* ---------- Hangul composer (2-set) ---------- */
 const L19=["ㄱ","ㄲ","ㄴ","ㄷ","ㄸ","ㄹ","ㅁ","ㅂ","ㅃ","ㅅ","ㅆ","ㅇ","ㅈ","ㅉ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
@@ -14981,10 +15161,8 @@ window.__ksbB1PlusSanitize=function(m){
  if(s.mastery&&window.__ksbMasterySanitize)window.__ksbMasterySanitize(s.mastery);
 };
 /* audio: browser voice slightly slowed (library spec) */
-function speakBrowser(text,rate){try{const u=new SpeechSynthesisUtterance(text);u.lang="ko-KR";u.rate=rate||0.85;
- const v=speechSynthesis.getVoices().find(v=>/^ko/i.test(v.lang));if(v)u.voice=v;
- speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
-function speakAny(text){if(window.KoreanAudio&&window.KoreanAudio.playText){try{window.KoreanAudio.playText(text,0.9,{onMissing:()=>speakBrowser(text,0.9),onError:()=>speakBrowser(text,0.9)});return}catch(e){}}speakBrowser(text,0.9)}
+function speakBrowser(text,rate){if(window.KoreanAudio)window.KoreanAudio.playText(text,rate||0.85,{})}
+function speakAny(text){if(window.KoreanAudio)window.KoreanAudio.playText(text,0.9,{})}
 /* overlay UI */
 let tab="home",state={};
 function ensureUI(){
@@ -14994,7 +15172,7 @@ function ensureUI(){
   <div class="b1p-head"><b>B1–B2 study</b><span id="b1pStudyToday"></span><button class="btn sm ghost" id="b1pClose" type="button">Close</button></div>
   <nav class="b1p-tabs" id="b1pTabs"></nav><div id="b1pBody"></div></div>`;
  document.body.appendChild(d);
- $("b1pClose").onclick=()=>{d.hidden=true;try{speechSynthesis.cancel()}catch(e){}};
+ $("b1pClose").onclick=()=>{d.hidden=true;try{if(window.KoreanAudio)KoreanAudio.stop()}catch(e){}};
  const aside=document.querySelector("aside");
  if(aside){const b=document.createElement("button");b.className="side-link";b.type="button";b.id="b1pNav";
   b.innerHTML=`<span class="lbl">B1–B2 study</span>`;b.onclick=open;b.title="Spaced review, study time, B1 entry test and more";
@@ -16129,6 +16307,423 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
  document.addEventListener("focusin",function(e){
   if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))
    setTimeout(function(){try{e.target.scrollIntoView({block:"center",behavior:"smooth"})}catch(err){}},350)});
+})();
+</script>
+
+<style id="audio-cache-style">
+/* Audio cache manager (Settings) — GitHub tokens, S24-friendly */
+.acm-sum{font-variant-numeric:tabular-nums;font-weight:600}
+.acm-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.acm-row .btn{min-height:44px}
+.acm-search{flex:1 1 180px;min-height:44px;padding:10px 12px;border:1px solid var(--border);border-radius:6px;background:var(--surface-2);color:var(--text);font:inherit}
+.acm-list{list-style:none;margin:8px 0;padding:0;border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.acm-list li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:8px 12px;border-top:1px solid var(--border);background:var(--surface)}
+.acm-list li:first-child{border-top:0}
+.acm-ko{flex:1 1 200px;min-width:0;overflow-wrap:anywhere;word-break:keep-all;font-size:1.02rem}
+.acm-meta{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.acm-list .btn{min-height:44px;min-width:44px}
+.acm-bad{color:var(--bad);font-weight:600}
+.acm-meter{height:6px;background:var(--surface-3);border-radius:3px;overflow:hidden;margin:8px 0}
+.acm-meter>i{display:block;height:100%;background:var(--ok);transition:width 200ms ease}
+.acm-status{overflow-wrap:anywhere}
+@media(max-width:640px){.acm-row .btn{flex:1 1 auto}.acm-list .btn{flex:1 1 40%}}
+@media(prefers-reduced-motion:reduce){.acm-meter>i{transition:none}}
+</style>
+<script>
+/* Audio cache manager (2026-12-27): Settings panel for cached Gemini TTS
+   clips — list/play/delete/clear, export/import (no API key ever), and
+   pre-download of today's schedule lines, throttled to the existing 21s
+   spacing, pausing on quota/overload/offline instead of burning quota. */
+(function(){
+"use strict";
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const KA=()=>window.KoreanAudio;
+const fmtBytes=n=>{n=+n||0;if(n<1024)return n+" B";if(n<1048576)return (n/1024).toFixed(1)+" KB";return (n/1048576).toFixed(2)+" MB"};
+let clips=[],loaded=false,loading=false,search="",showN=50,playingKey=null,msg="";
+/* pre-download state survives Settings re-renders */
+const pre={state:"idle",queue:[],total:0,done:0,cached:0,failed:0,modes:[],label:"",error:"",stopMode:null,abort:null,lines:[]};
+
+function prog(){try{return window.__ksbApp.prog||{}}catch(e){return{}}}
+function savedLines(){try{const s=JSON.parse(localStorage.getItem("ksb_saved")||"[]");return Array.isArray(s)?s.filter(x=>x&&x.ko).map(x=>x.ko):[]}catch(e){return[]}}
+function missLines(){const m=prog().miss;return Array.isArray(m)?m.filter(x=>x&&x.ko).map(x=>x.ko):[]}
+function b1Open(){try{return !!(window.__ksbB1&&window.__ksbB1.unlocked())}catch(e){return false}}
+const cleanLine=t=>String(t||"").replace(/\s+/g," ").trim();
+const okLine=t=>{t=cleanLine(t);return t.length>=1&&t.length<=160&&/[가-힣]/.test(t)&&!/https?:|___/.test(t)};
+const hearText=t=>cleanLine(t).replace(/[.?!]+$/,"");
+function missHearLines(){const m=prog().miss;if(!Array.isArray(m))return[];
+ return m.filter(x=>x&&x.ko).slice().sort((a,b)=>((b.n||0)-(a.n||0))||((b.t||0)-(a.t||0)))
+  .map(x=>hearText(String(x.ko).replace(/___/g,x.ans||""))).filter(okLine)}
+
+function courseLines(){
+ const out=[];try{
+  const info=window.__ksbCourse&&window.__ksbCourse.nextInfo();
+  const lessons=(window.__COURSE_DATA__&&window.__COURSE_DATA__.lessons)||[];
+  if(info&&info.kind==="entry")return out;
+  const l=lessons.find(x=>info&&x.n===info.n)||lessons.find(x=>x.n<34||b1Open());
+  if(l){(l.coreVocab||[]).forEach(e=>out.push(e&&e.ko));(l.examples||[]).forEach(e=>out.push(e&&e.ko))}
+ }catch(e){}
+ return out.slice(0,16);
+}
+function assignmentLines(longOnly){
+ const out=[];try{
+  const data=Array.isArray(window.__KSB_ASSIGNMENTS)?window.__KSB_ASSIGNMENTS:[];
+  const items=((prog().meta||{}).assignments||{}).items||{};
+  const locked=a=>{try{return !!(window.__ksbB1&&window.__ksbB1.lockedAssignment(a))}catch(e){return !b1Open()}};
+  const cand=data.filter(a=>a&&!!(a.section==="long")===!!longOnly&&!locked(a)&&!(items[a.id]&&items[a.id].passedAt));
+  const a=cand[0]||data.find(x=>x&&!!(x.section==="long")===!!longOnly&&!locked(x));
+  if(a){if(!longOnly)(a.preVocab||[]).forEach(v=>out.push(v&&v.ko));
+   if(a.shadow&&a.shadow.ko)out.push(a.shadow.ko);
+   (a.dictation||[]).forEach(d=>out.push(d&&d.ko));}
+ }catch(e){}
+ return out.slice(0,14);
+}
+function storyLines(){
+ const out=[];try{
+  if(!b1Open())return out; /* story mode is B1-gated; read substitutes */
+  const stories=(window.__ksbStory&&window.__ksbStory.stories)||[];
+  const s=stories.find(x=>x&&(!x.level||b1Open()));
+  if(s)out.push((s.sentences||[]).map(x=>x&&x.ko).filter(Boolean).join(" "));
+ }catch(e){}
+ return out.slice(0,1);
+}
+function readingLines(){
+ const out=[];try{
+  const data=Array.isArray(window.__KSB_READING)?window.__KSB_READING:[];
+  const st=data.find(s=>s&&(!/B1|B2/.test(String(s.level||""))||b1Open()))||data[0];
+  if(st){(st.sentences||[]).slice(0,6).forEach(x=>out.push(x&&x.ko));
+   (st.newWords||[]).slice(0,4).forEach(x=>out.push(x&&x.ko));}
+ }catch(e){}
+ return out.slice(0,10);
+}
+function gameLines(){
+ const out=[];try{
+  const data=Array.isArray(window.__KSB_CONVERSATION)?window.__KSB_CONVERSATION:[];
+  data.slice(0,2).forEach(sc=>{(sc.summaryPhrases||[]).forEach(p=>out.push(p&&p.ko))});
+ }catch(e){}
+ return out.slice(0,10);
+}
+const MODE_LINES={
+ course:courseLines,clause:()=>[],modifier:()=>[],
+ predict:()=>missHearLines().slice(0,8),
+ read:()=>missHearLines().slice(0,8),speak:()=>missHearLines().slice(0,8),
+ story:storyLines,assignments:()=>assignmentLines(false),longform:()=>assignmentLines(true),
+ diary:()=>savedLines().map(hearText).slice(0,6),
+ game:()=>gameLines().map(hearText),mistakes:()=>missHearLines().slice(0,8),
+ conversation:gameLines,reading:readingLines
+};
+function todayPlan(){
+ let modes=[],label="";
+ try{
+  const sch=window.__ksbSchedule;
+  if(sch)modes=sch.requiredToday().filter(m=>!sch.doneToday(m));
+ }catch(e){}
+ if(!modes.length){modes=["mistakes","course"];label="Free day — review lines (mistakes + next lesson)";}
+ else{
+  const names=modes.map(m=>{try{return window.__ksbSchedule.MODES[m].label}catch(e){return m}});
+  label="Today: "+names.join(" + ");
+ }
+ const seen=new Set(),lines=[];
+ modes.forEach(m=>{const fn=MODE_LINES[m];if(!fn)return;
+  let got=[];try{got=fn()||[]}catch(e){}
+  got.forEach(t=>{t=cleanLine(t);if(okLine(t)&&!seen.has(t)){seen.add(t);lines.push(t)}});});
+ return{modes,label,lines:lines.slice(0,24)};
+}
+
+/* ---------- export / import (never includes any API key) ---------- */
+function bytesToB64(bytes){
+ let bin="";const CH=32768;
+ for(let i=0;i<bytes.length;i+=CH)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+CH));
+ return btoa(bin);
+}
+function b64ToBytes(b64){
+ if(typeof b64!=="string"||b64.length>12000000||!/^[A-Za-z0-9+/=\s]+$/.test(b64))return null;
+ try{const bin=atob(b64.replace(/\s/g,""));const out=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);
+  return out.length&&out.length<=8388608?out:null}catch(e){return null}
+}
+async function exportCache(){
+ const ka=KA();if(!ka)return;
+ msg="Preparing export…";paint();
+ try{
+  const list=(await ka.cacheList()).filter(c=>c.valid);
+  const out=[];
+  for(const c of list){
+   const clip=await ka.cacheGet(c.key);if(!clip)continue;
+   out.push({key:c.key,model:c.model,voice:c.voice,text:c.text,mime:clip.mime||"audio/wav",at:c.at||0,data:bytesToB64(clip.bytes)});
+  }
+  const payload={app:"oneul-munjang-audio-cache",v:1,exportedAt:new Date().toISOString(),clips:out};
+  const blob=new Blob([JSON.stringify(payload)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+  a.download="oneul-audio-cache-"+new Date().toISOString().slice(0,10)+".json";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  msg="Exported "+out.length+" clip"+(out.length===1?"":"s")+" ("+fmtBytes(blob.size)+"). No API key included.";
+ }catch(e){msg="Export failed: "+String(e&&e.message||e)}
+ paint();
+}
+const MIME_OK=/^audio\/(wav|x-wav|mpeg|ogg|opus|mp4)$/;
+function validateImportEntry(e){
+ if(!e||typeof e!=="object"||Array.isArray(e))return null;
+ const ka=KA();const pk=ka.parseCacheKey(e.key);
+ if(!pk||!pk.model||!pk.voice||!okLine(pk.text))return null;
+ if(pk.model.length>60||pk.voice.length>40||/[|]/.test(pk.model+pk.voice))return null;
+ /* text field, if present, must match the key — no smuggled mismatches */
+ if(e.text!=null&&cleanLine(e.text)!==cleanLine(pk.text))return null;
+ const mime=typeof e.mime==="string"&&MIME_OK.test(e.mime)?e.mime:"audio/wav";
+ const bytes=b64ToBytes(e.data);if(!bytes)return null;
+ return{key:String(e.key),bytes,mime,at:isFinite(+e.at)?Math.min(+e.at,Date.now()):Date.now()};
+}
+async function importCache(file){
+ const ka=KA();if(!ka||!file)return;
+ if(file.size>200*1048576){msg="Import file too large (over 200 MB).";paint();return}
+ msg="Reading import…";paint();
+ let data;
+ try{data=JSON.parse(await file.text())}
+ catch(e){msg="Import failed: not a valid JSON file.";paint();return}
+ if(!data||typeof data!=="object"||Array.isArray(data)||data.app!=="oneul-munjang-audio-cache"||!Array.isArray(data.clips)){
+  msg="Import failed: not an 오늘의 문장 audio-cache export.";paint();return}
+ if(data.clips.length>5000){msg="Import failed: over 5,000 clips in one file.";paint();return}
+ const existing=new Set((await ka.cacheList().catch(()=>[])).map(c=>c.key));
+ const seen=new Set();let added=0,skipped=0,corrupt=0,dupes=0;
+ const batch=[];
+ const flush=async()=>{
+  if(!batch.length)return true;
+  const items=batch.splice(0,batch.length);
+  try{await ka.cachePutMany(items);added+=items.length;return true}
+  catch(e){msg="Import stopped after "+added+" clips: "+String(e&&e.message||e)+
+    (/quota/i.test(String(e&&e.name||e&&e.message||""))?" (browser storage quota)":"");return false}
+ };
+ for(const raw of data.clips){
+  const e=validateImportEntry(raw);
+  if(!e){corrupt++;continue}
+  if(seen.has(e.key)){dupes++;continue}
+  seen.add(e.key);
+  if(existing.has(e.key)){skipped++;continue}
+  batch.push(e);
+  if(batch.length>=50){if(!await flush()){await refresh();return}
+   msg="Importing… "+added+" added";paint()}
+ }
+ if(!await flush()){await refresh();return}
+ msg="Import done: "+added+" added, "+skipped+" already cached, "+dupes+" duplicates, "+corrupt+" corrupt/skipped. No API key was read or stored.";
+ await refresh();
+}
+
+/* ---------- pre-download queue ---------- */
+function preStatusText(){
+ const remain=pre.queue.length;
+ if(pre.state==="running")return "Downloading "+(pre.done+1)+" of "+pre.total+"… (21s between lines, quota-safe)";
+ if(pre.state==="paused")return "Paused — "+remain+" line"+(remain===1?"":"s")+" left. "+pre.error;
+ if(pre.state==="done")return "Done: "+pre.done+" downloaded, "+pre.cached+" already cached"+(pre.failed?", "+pre.failed+" failed":"")+".";
+ if(pre.state==="cancelled")return "Cancelled. "+pre.done+" downloaded before stopping; cached clips stay.";
+ return "";
+}
+async function runPre(){
+ const ka=KA();if(!ka)return;
+ pre.state="running";pre.stopMode=null;paint();
+ while(pre.queue.length){
+  if(pre.stopMode==="pause"){pre.state="paused";pre.error=pre.error||"Resume any time.";paint();return}
+  if(pre.stopMode==="cancel"){pre.state="cancelled";pre.queue=[];paint();return}
+  if(navigator.onLine===false){
+   pre.state="paused";pre.error="Offline — resume when back online.";paint();return}
+  if(!ka.getKey()){
+   pre.state="paused";pre.error="No Gemini API key saved in Settings above.";paint();return}
+  const text=pre.queue[0];
+  if(ka.isCached(text)){pre.queue.shift();pre.cached++;paint();continue}
+  pre.abort=("AbortController" in window)?new AbortController():null;
+  try{
+   await ka.enqueue(text,false,{noFallback:true,spacingMs:ka.spacingMs||21000,
+    signal:pre.abort?pre.abort.signal:undefined,
+    cancelled:()=>pre.stopMode!==null});
+   pre.queue.shift();pre.done++;pre.error="";
+  }catch(err){
+   const st=err&&err.httpStatus;
+   if(err&&err.cancelled){
+    if(pre.stopMode==="cancel"){pre.state="cancelled";pre.queue=[]}
+    else{pre.state="paused";pre.error="Resume any time."}
+    paint();return;
+   }
+   if(st===429||st===500||st===503){
+    pre.state="paused";
+    pre.error="Gemini quota/overload (HTTP "+st+") — paused so no more quota is spent. Resume later; "+pre.queue.length+" lines kept.";
+    paint();return;
+   }
+   if(err&&err.network){
+    pre.state="paused";pre.error="Network error — paused. Resume when the connection is back.";paint();return;
+   }
+   if(err&&err.fatal){
+    pre.state="paused";pre.error=String(err.message||err)+" — fix the key/model, then resume.";paint();return;
+   }
+   /* one bad line should not block the rest */
+   pre.queue.shift();pre.failed++;pre.error=String(err&&err.message||err);
+  }
+  paint();
+ }
+ pre.state="done";paint();refresh();
+}
+function startPre(resume){
+ const ka=KA();if(!ka)return;msg="";
+ if(pre.state==="running")return;
+ if(!resume||!pre.queue.length){
+  const plan=todayPlan();
+  pre.modes=plan.modes;pre.label=plan.label;pre.lines=plan.lines;
+  pre.queue=plan.lines.slice();pre.total=plan.lines.length;
+  pre.done=0;pre.cached=0;pre.failed=0;pre.error="";
+  if(!pre.queue.length){pre.state="done";paint();return}
+ }
+ runPre();
+}
+window.addEventListener("online",()=>{
+ if(pre.state==="paused"&&/Offline|Network/.test(pre.error))startPre(true);
+});
+
+/* ---------- panel ---------- */
+let refreshPromise=null;
+function refresh(){
+ const ka=KA();if(!ka)return Promise.resolve();
+ if(loading)return refreshPromise;
+ loading=true;
+ refreshPromise=(async()=>{
+  try{await ka.refreshCached();clips=await ka.cacheList();loaded=true}
+  catch(e){clips=[];loaded=true;msg="Could not read the audio cache: "+String(e&&e.message||e)}
+  loading=false;paint();
+ })();
+ return refreshPromise;
+}
+function filtered(){
+ const q=search.trim().toLowerCase();
+ const list=clips.slice().sort((a,b)=>(b.at||0)-(a.at||0));
+ return q?list.filter(c=>c.text.toLowerCase().includes(q)||c.voice.toLowerCase().includes(q)):list;
+}
+function panelHTML(){
+ const total=clips.reduce((s,c)=>s+(c.size||0),0);
+ const bad=clips.filter(c=>!c.valid).length;
+ const list=filtered(),shown=list.slice(0,showN);
+ const plan=pre.state==="idle"||pre.state==="done"||pre.state==="cancelled"?todayPlan():null;
+ const uncached=plan?plan.lines.filter(t=>!(KA()&&KA().isCached(t))).length:0;
+ const estMin=uncached?Math.max(1,Math.round(uncached*21/60)):0;
+ const pct=pre.total?Math.round((pre.done+pre.cached+pre.failed)/pre.total*100):0;
+ return `<div class="card setgroup" id="acmPanel"><h2>Audio cache</h2>
+  <div class="setrow"><div class="sl"><b>Cached Gemini clips</b>
+   <small>Gemini fallback clips, stored in this browser only. The built-in voice needs no cache. Export moves clips to another device/origin (for example localhost to GitHub Pages). The API key is never exported.</small></div>
+   <span class="acm-sum" id="acmSum">${loaded?clips.length+" clips · "+fmtBytes(total)+(bad?" · "+bad+" corrupt":""):"Loading…"}</span></div>
+  <div class="acm-row">
+   <input class="acm-search" id="acmSearch" type="search" placeholder="Search cached lines" aria-label="Search cached lines" value="${esc(search)}">
+   <button class="btn sm" id="acmRefresh" type="button">Refresh</button>
+   <button class="btn sm" id="acmExport" type="button" ${clips.length?"":"disabled"}>Export cache</button>
+   <button class="btn sm" id="acmImportBtn" type="button">Import cache</button>
+   <input id="acmImport" type="file" accept="application/json,.json" hidden aria-label="Import audio cache file">
+   <button class="btn sm ghost danger" id="acmClear" type="button" ${clips.length?"":"disabled"}>Clear all</button>
+  </div>
+  ${msg?`<p class="hint acm-status" role="status">${esc(msg)}</p>`:""}
+  ${list.length?`<ul class="acm-list">${shown.map(c=>`<li>
+    <span class="acm-ko" lang="ko">${esc(c.text)}</span>
+    <span class="acm-meta">${c.valid?esc(c.voice)+" · "+fmtBytes(c.size)+(c.at?" · "+new Date(c.at).toLocaleDateString():""):'<span class="acm-bad">corrupt entry</span>'}</span>
+    ${c.valid?`<button class="btn sm" type="button" data-acm-play="${esc(c.key)}">${playingKey===c.key?"Stop":"Play"}</button>`:""}
+    <button class="btn sm ghost" type="button" data-acm-del="${esc(c.key)}">Delete</button>
+   </li>`).join("")}</ul>
+   ${list.length>shown.length?`<div class="acm-row"><span class="acm-meta">Showing ${shown.length} of ${list.length}</span>
+    <button class="btn sm" id="acmMore" type="button">Show more</button></div>`:""}`
+  :`<p class="hint">${loaded?(search?"No cached lines match that search.":"No cached clips yet. Lines cache automatically when audio is generated."):""}</p>`}
+  <div class="setrow"><div class="sl"><b>Pre-download today's lines (Gemini fallback cache)</b>
+   <small>${plan?esc(plan.label)+". "+plan.lines.length+" lines, "+uncached+" not cached yet"+(uncached?" — about "+estMin+" min at 21s per line. Pauses itself on quota (429) or overload (503); resume any time.":" — everything is already cached."):""}</small></div></div>
+  ${pre.state!=="idle"?`<div class="acm-meter" aria-hidden="true"><i style="width:${pct}%"></i></div>
+   <p class="hint acm-status" role="status" aria-live="polite">${esc(preStatusText())}</p>`:""}
+  <div class="acm-row">
+   ${pre.state==="running"
+     ?`<button class="btn sm" id="acmPause" type="button">Pause</button>
+       <button class="btn sm ghost" id="acmCancel" type="button">Cancel</button>`
+     :pre.state==="paused"
+     ?`<button class="btn sm primary" id="acmResume" type="button">Resume (${pre.queue.length} left)</button>
+       <button class="btn sm ghost" id="acmCancel" type="button">Cancel</button>`
+     :`<button class="btn sm primary" id="acmPre" type="button" ${plan&&uncached?"":"disabled"}>Pre-download${uncached?" ("+uncached+")":""}</button>`}
+  </div>
+ </div>`;
+}
+function wire(panel){
+ const q=id=>panel.querySelector("#"+id);
+ const s=q("acmSearch");
+ if(s)s.oninput=()=>{search=s.value;showN=50;paint(true)};
+ const r=q("acmRefresh");if(r)r.onclick=()=>{msg="";refresh()};
+ const ex=q("acmExport");if(ex)ex.onclick=exportCache;
+ const ib=q("acmImportBtn"),fi=q("acmImport");
+ if(ib&&fi)ib.onclick=()=>fi.click();
+ if(fi)fi.onchange=()=>{if(fi.files&&fi.files[0])importCache(fi.files[0]);fi.value=""};
+ const cl=q("acmClear");
+ if(cl)cl.onclick=async()=>{
+  if(!confirm("Delete all "+clips.length+" cached audio clips? Progress is not affected. Lines will need the Gemini key to regenerate."))return;
+  try{await KA().cacheClear();msg="Audio cache cleared."}catch(e){msg="Clear failed: "+String(e&&e.message||e)}
+  await refresh();
+ };
+ const more=q("acmMore");if(more)more.onclick=()=>{showN+=50;paint()};
+ panel.querySelectorAll("[data-acm-del]").forEach(b=>b.onclick=async()=>{
+  try{await KA().cacheDelete(b.dataset.acmDel);msg="Clip deleted."}
+  catch(e){msg="Delete failed: "+String(e&&e.message||e)}
+  await refresh();
+ });
+ panel.querySelectorAll("[data-acm-play]").forEach(b=>b.onclick=async()=>{
+  const key=b.dataset.acmPlay;
+  if(playingKey===key){KA().stop();playingKey=null;paint();return}
+  playingKey=key;paint();
+  const res=await KA().playClip(key,0.9,{});
+  if(playingKey===key)playingKey=null;
+  if(res&&!res.ok&&!res.stopped)msg="Could not play that clip: "+(res.error||"playback error");
+  paint();
+ });
+ const preBtn=q("acmPre");if(preBtn)preBtn.onclick=()=>startPre(false);
+ const res=q("acmResume");if(res)res.onclick=()=>startPre(true);
+ const pau=q("acmPause");if(pau)pau.onclick=()=>{pre.stopMode="pause";msg="";paint()};
+ const can=q("acmCancel");if(can)can.onclick=()=>{
+  pre.stopMode="cancel";
+  if(pre.abort)try{pre.abort.abort()}catch(e){}
+  if(pre.state==="paused"){pre.state="cancelled";pre.queue=[]}
+  paint();
+ };
+}
+function paint(keepFocus){
+ const panel=document.getElementById("acmPanel");if(!panel)return;
+ const active=document.activeElement;
+ const focusSearch=keepFocus&&active&&active.id==="acmSearch";
+ const sel=focusSearch?[active.selectionStart,active.selectionEnd]:null;
+ const wrap=document.createElement("div");wrap.innerHTML=panelHTML();
+ const fresh=wrap.firstChild;
+ panel.replaceWith(fresh);wire(fresh);
+ if(focusSearch){const s=fresh.querySelector("#acmSearch");
+  if(s){s.focus({preventScroll:true});try{s.setSelectionRange(sel[0],sel[1])}catch(e){}}}
+}
+function inject(){
+ const box=document.getElementById("settingsBox");if(!box)return;
+ if(document.getElementById("acmPanel"))return;
+ const wrap=document.createElement("div");wrap.innerHTML=panelHTML();
+ const panel=wrap.firstChild;
+ /* after the Sound & motion card, else at the end */
+ let anchor=null;
+ box.querySelectorAll(".card.setgroup").forEach(c=>{
+  const h=c.querySelector("h2");if(h&&/Sound/.test(h.textContent))anchor=c});
+ if(anchor&&anchor.nextSibling)box.insertBefore(panel,anchor.nextSibling);
+ else box.appendChild(panel);
+ wire(panel);
+ if(!loaded&&!loading)refresh();
+}
+function init(){
+ inject();
+ let voiceTimer=null;
+ window.addEventListener("ksb-voices-changed",()=>{
+  clearTimeout(voiceTimer);
+  voiceTimer=setTimeout(()=>{
+   const sel=document.getElementById("builtinVoice");
+   const screen=document.getElementById("screen-settings");
+   if(sel&&screen&&!screen.hidden&&window.__ksbRenderSettings&&
+      document.activeElement!==sel)window.__ksbRenderSettings();
+  },300);
+ });
+ const box=document.getElementById("settingsBox");
+ if(box&&window.MutationObserver)new MutationObserver(()=>{try{inject()}catch(e){}}).observe(box,{childList:true});
+ setInterval(()=>{try{inject()}catch(e){}},3000);
+}
+window.__ksbAudioCache={todayPlan,refresh,startPre,importCache,exportCache,
+ get state(){return{clips:clips.length,pre:{state:pre.state,queue:pre.queue.length,total:pre.total,done:pre.done,cached:pre.cached,failed:pre.failed,error:pre.error}}},
+ _pre:pre};
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 })();
 </script>
 

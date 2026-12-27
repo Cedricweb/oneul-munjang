@@ -9,7 +9,10 @@ build-manifest.json is just file hashes, not the PWA manifest.
 Progress note: browser storage is per-origin. Progress on 127.0.0.1:8765
 does NOT appear on github.io automatically. Export a backup in the local
 app (Backup tab), then import it on the Pages site once. Same for the
-Gemini API key (Settings) and cached TTS audio (regenerates/caches again).
+Korean audio uses the device's built-in voice by default (no key needed).
+Cached Gemini fallback clips can be exported from Settings > Audio cache
+in the local app and imported on the Pages site; the Gemini API key is
+never in any backup/export — enter it again in Settings if you want it.
 
 Local fallback: the single-file korean_sentence_builder_rebuilt.html in
 the launcher folder keeps working unchanged.
