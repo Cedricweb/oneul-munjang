@@ -5635,19 +5635,78 @@ function weekDots(){
  return `<div class="weekdots" aria-label="Last 7 days">${out.join("")}</div>`;
 }
 
-function contribGrid(weeks){
+function contribGrid(weeks,homeRecorded){
  weeks=weeks||26;const days=(prog.time&&prog.time.days)||{},hist={};
  (prog.hist||[]).forEach(h=>{const k=todayKey(h[0]);hist[k]=(hist[k]||0)+1});
  const now=new Date();now.setHours(12,0,0,0);
  const dow=(now.getDay()+6)%7;const start=new Date(now);start.setDate(now.getDate()-dow-(weeks-1)*7);
- let cells="";
- for(let w=0;w<weeks;w++)for(let d=0;d<7;d++){const t=new Date(start);t.setDate(start.getDate()+w*7+d);
-  if(t>now){cells+='<i class="cg future" aria-hidden="true"></i>';continue}
-  const k=todayKey(t.getTime()),ms=days[k]||0,ans=hist[k]||0;
+ const legend=`<div class="contrib-legend" aria-hidden="true"><span>Less</span><i class="cg l0"></i><i class="cg l1"></i><i class="cg l2"></i><i class="cg l3"></i><i class="cg l4"></i><span>More</span></div>`;
+ const cell=(t)=>{
+  if(t>now)return{html:'<i class="cg future" aria-hidden="true"></i>',recorded:false};
+  const k=todayKey(t.getTime());
+  const ms=Number.isFinite(+days[k])&&+days[k]>0?+days[k]:0,ans=hist[k]||0;
   const lv=ms>=1200000||ans>=40?4:ms>=600000||ans>=20?3:ms>=180000||ans>=10?2:(ms>30000||ans>=1)?1:0;
-  cells+=`<i class="cg l${lv}" title="${k} · ${Math.round(ms/60000)} min · ${ans} answers" aria-hidden="true"></i>`}
- return `<div class="contrib" role="img" aria-label="Activity, last ${weeks} weeks">${cells}</div><div class="contrib-legend" aria-hidden="true"><span>Less</span><i class="cg l0"></i><i class="cg l1"></i><i class="cg l2"></i><i class="cg l3"></i><i class="cg l4"></i><span>More</span></div>`;
+  const tip=`${k} · ${Math.round(ms/60000)} min`;
+  return{html:`<i class="cg l${lv}" data-tip="${tip}" aria-label="${tip}" tabindex="-1"></i>`,
+   recorded:ms>0||ans>0};
+ };
+ const weekHTML=(w)=>{
+  let html="",recordedDays=0;
+  for(let d=0;d<7;d++){const t=new Date(start);t.setDate(start.getDate()+w*7+d);
+   const c=cell(t);html+=c.html;if(c.recorded)recordedDays++}
+  return{html,recordedDays};
+ };
+ if(!homeRecorded){
+  /* Progress: unchanged full grid, every week and day in range. */
+  let cells="";
+  for(let w=0;w<weeks;w++)cells+=weekHTML(w).html;
+  return `<div class="contrib" role="group" aria-label="Activity, last ${weeks} weeks">${cells}</div>${legend}`;
+ }
+ /* Home only: start one week before the first recorded activity in
+    range, then recorded weeks only (later empty weeks hidden).
+    Empty days inside shown weeks stay visible with tooltips. */
+ const rendered=[];
+ for(let w=0;w<weeks;w++)rendered.push(weekHTML(w));
+ const first=rendered.findIndex(r=>r.recordedDays>0);
+ if(first<0){
+  return `<div class="contrib" role="group" aria-label="Recorded activity, none in the last ${weeks} weeks" data-active-weeks="0" data-recorded-days="0"></div><p class="hint" style="margin:4px 0">No recorded activity in the last ${weeks} weeks yet.</p>${legend}`;
+ }
+ let cells=weekHTML(first-1).html; /* the one pre-first week */
+ let activeWeeks=0,recordedDays=0;
+ rendered.forEach(r=>{
+  if(r.recordedDays>0){cells+=r.html;activeWeeks++;recordedDays+=r.recordedDays}
+ });
+ const label=`Recorded activity, ${recordedDays} day${recordedDays===1?"":"s"} across ${activeWeeks} week${activeWeeks===1?"":"s"} in the last ${weeks} weeks, starting one week before the first recorded activity`;
+ return `<div class="contrib" role="group" aria-label="${label}" data-active-weeks="${activeWeeks}" data-recorded-days="${recordedDays}">${cells}</div>${legend}`;
 }
+/* Contribution grid hover/tap/focus tooltip: date · minutes only. */
+(function(){
+ if(window.__contribTip)return;window.__contribTip=true;
+ let tip=null,current=null;
+ const hide=()=>{if(tip)tip.remove();tip=null;current=null};
+ const show=(el)=>{
+  if(!el||!el.dataset||!el.dataset.tip)return;
+  if(current===el&&tip)return;
+  hide();current=el;
+  tip=document.createElement("div");tip.className="contrib-tip";
+  tip.setAttribute("role","tooltip");tip.textContent=el.dataset.tip;
+  document.body.appendChild(tip);
+  const r=el.getBoundingClientRect(),tw=tip.offsetWidth,th=tip.offsetHeight;
+  let x=r.left+r.width/2-tw/2,y=r.top-th-8;
+  x=Math.max(8,Math.min(x,innerWidth-tw-8));
+  if(y<8)y=r.bottom+8;
+  tip.style.left=x+"px";tip.style.top=y+"px";
+ };
+ const cellOf=e=>e.target&&e.target.closest?e.target.closest(".contrib .cg[data-tip]"):null;
+ document.addEventListener("pointerover",e=>{const c=cellOf(e);if(c)show(c)});
+ document.addEventListener("pointerout",e=>{const c=cellOf(e);
+  if(c&&current===c&&!(e.relatedTarget&&c.contains(e.relatedTarget)))hide()});
+ document.addEventListener("click",e=>{const c=cellOf(e);if(c){show(c);c.focus({preventScroll:true})}else hide()});
+ document.addEventListener("focusin",e=>{const c=cellOf(e);if(c)show(c)});
+ document.addEventListener("focusout",e=>{if(current&&e.target===current)hide()});
+ document.addEventListener("keydown",e=>{if(e.key==="Escape")hide()});
+ addEventListener("scroll",hide,true);addEventListener("resize",hide);
+})();
 function currentSentenceKo(){
  try{const a=activeSel();return isComplete(a)?plain(buildTokens(tense,a),true):""}catch(e){return""}
 }
@@ -5724,7 +5783,7 @@ function renderDashboard(){
   <p>${lv.need-lv.into} XP to Level ${lv.level+1} · ${m.streak.cur}-day streak (best ${m.streak.longest||m.streak.cur})</p>
   
   <p class="hint">A little of everything pays best. Production full · weak spots ×2 · repeats fade.</p>
-  ${contribGrid(26)}</div>
+  ${contribGrid(26,true)}</div>
  <div class="card"><span class="eyebrow">Saved & mistakes</span>
   <div style="display:flex;gap:26px;margin:8px 0"><div><span class="bignum">${saved.length}</span><div class="hint">saved</div></div>
   <div><span class="bignum">${miss}</span><div class="hint">mistakes</div></div>
@@ -14441,7 +14500,13 @@ mark.ok,.fword.hit{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,tr
 .asg-status.is-pass,.asg-tag.passed{color:var(--ok);border:1px solid var(--ok)}
 .contrib{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,11px);gap:3px;overflow-x:auto;padding:4px 0}
 .contrib .cg,.contrib-legend .cg{width:11px;height:11px;border-radius:2px;display:inline-block;background:var(--surface-3);border:1px solid var(--border)}
-.contrib .future{visibility:hidden}
+.contrib .future,.contrib .blank{visibility:hidden}
+.contrib .cg[data-tip]{cursor:pointer;position:relative}
+.contrib .cg[data-tip]::after{content:"";position:absolute;inset:-6px}
+.contrib .cg[data-tip]:focus{outline:2px solid var(--blue);outline-offset:1px}
+.contrib-tip{position:fixed;z-index:300;pointer-events:none;max-width:min(260px,calc(100vw - 16px));
+ padding:6px 9px;border:1px solid var(--border);border-radius:6px;background:var(--surface);
+ color:var(--text);font-size:12px;line-height:1.4;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 .cg.l0{background:var(--surface-3)} .cg.l1{background:#0e4429}.cg.l2{background:#006d32}.cg.l3{background:#26a641}.cg.l4{background:#39d353}
 [data-theme="light"] .cg.l0{background:#ebedf0}[data-theme="light"] .cg.l1{background:#9be9a8}[data-theme="light"] .cg.l2{background:#40c463}[data-theme="light"] .cg.l3{background:#30a14e}[data-theme="light"] .cg.l4{background:#216e39}
 .contrib-legend{display:flex;gap:3px;align-items:center;justify-content:flex-end;color:var(--muted);font-size:12px}
@@ -17092,7 +17157,8 @@ else init();
  display:inline-flex;align-items:center;justify-content:center;color:#fff;
  font-weight:800;font-size:12px;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--border)}
 .anniv-badge b{font-size:.98rem}
-.anniv-badge small{color:var(--muted)}
+.anniv-badge>span:last-child{min-width:0}
+.anniv-badge small{color:var(--muted);line-height:1.45}
 /* 고려청자 celadon — active only on 11 Jan each year (or ?celadon preview).
    Palette tokens only; --role-* sentence colors are NOT touched. */
 body.celadon{--bg:#0f1714;--surface:#18231f;--surface-2:#1e2b26;--surface-3:#26362f;
@@ -17236,17 +17302,47 @@ function alignB1Nav(){
 /* ---- Jan 11 anniversary badge + celadon theme (started 11 Jan 2025).
    Celadon applies ONLY on 11 Jan each year (device local date); the
    original theme returns the next day. ?celadon previews it any time.
-   Badge is permanent and counts years; cranes match the year count. ---- */
+   Before the first anniversary the badge stays hidden until 10 days
+   or fewer remain; after that it is permanent. In each later 10-day
+   window it previews the coming year count, then flips on 11 Jan.
+   Cranes match the earned year count. ---- */
 var ANNIV="2027-01-11";
 function annivToday(){
- var m=/[?&]anniv=([0-9]{4}-[0-9]{2}-[0-9]{2})/.exec(location.search||"");
- if(m)return m[1];
+ var m=/[?&]anniv=([0-9]{4})-([0-9]{2})-([0-9]{2})/.exec(location.search||"");
+ if(m){var d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3]));
+  if(d.getUTCFullYear()===+m[1]&&d.getUTCMonth()===+m[2]-1&&
+   d.getUTCDate()===+m[3])return m[1]+"-"+m[2]+"-"+m[3];}
  return keyOf(new Date());
 }
 function annivEarned(){return annivToday()>=ANNIV;}
 function annivDay(){return annivEarned()&&annivToday().slice(5)==="01-11";}
 function annivYears(){var t=annivToday(),y=+t.slice(0,4),yrs=y-2025;
  if(t<y+"-01-11")yrs--;return Math.max(2,yrs);}
+/* Whole days until the next 11 Jan (0 on the day itself). UTC date
+   maths, so DST and leap years cannot shift the boundary. */
+function annivNext(){
+ var t=annivToday(),y=+t.slice(0,4);
+ if(t>y+"-01-11")y++;
+ if(y<2027)y=2027;
+ return y;
+}
+function annivDaysUntil(){
+ var t=annivToday(),y=annivNext();
+ var a=Date.UTC(+t.slice(0,4),+t.slice(5,7)-1,+t.slice(8,10));
+ return Math.round((Date.UTC(y,0,11)-a)/86400000);
+}
+function annivBadgeVisible(){
+ return annivEarned()||annivDaysUntil()<=10;
+}
+/* In the 10 days before an anniversary (not on the day) the badge
+   previews the coming count; otherwise it shows the earned count. */
+function annivBadgeState(){
+ var days=annivDaysUntil(),upcoming=days>0&&days<=10;
+ var yrs=upcoming?Math.max(2,annivNext()-2025):annivYears();
+ return {visible:annivBadgeVisible(),upcoming:upcoming,years:yrs,
+  nextYear:annivNext(),days:days,
+  sig:(upcoming?"up":"earned")+"/"+yrs+"/"+annivNext()+"/"+days};
+}
 function celadonPreview(){return /[?&]celadon(?=&|#|$|=)/.test(location.search||"");}
 function celadonActive(){return celadonPreview()||annivDay();}
 var CRANE='<svg viewBox="0 0 64 40" aria-hidden="true" focusable="false">'+
@@ -17269,10 +17365,15 @@ function celadonApply(){
    if(anchor&&anchor.parentNode===bar)bar.insertBefore(cranes,anchor);
    else bar.appendChild(cranes);}
  }else if(!on&&cranes){cranes.remove();}
- /* badge wording flips on the day; keep it fresh across midnight */
+ /* badge appears 10 days before the first anniversary, is permanent
+    after it, and previews the next count in each later 10-day window;
+    keep it fresh across midnight / returning to the app */
+ var bst=annivBadgeState();
  ["annivBadgeHome","annivBadgeProgress"].forEach(function(id){
-  var el=document.getElementById(id),sig=annivYears()+"/"+annivEarned();
-  if(el&&el.dataset.sig!==sig){el.dataset.sig=sig;
+  var el=document.getElementById(id);
+  if(!el)return;
+  if(!bst.visible){el.remove();return;}
+  if(el.dataset.sig!==bst.sig){el.dataset.sig=bst.sig;
    el.innerHTML=annivBadgeHTML();}});
  /* popup belongs to 11 Jan only */
  if(!annivDay()){
@@ -17280,11 +17381,14 @@ function celadonApply(){
  return on;
 }
 function annivBadgeHTML(){
- var earned=annivEarned(),yrs=annivYears();
+ var st=annivBadgeState(),yrs=st.years;
+ var detail=st.upcoming?
+  st.days+(st.days===1?" day":" days")+" left · next milestone "+
+   yrs+"년 on 11 Jan "+st.nextYear+"<br>한국어 공부 · since 11 Jan 2025":
+  "한국어 공부 "+yrs+"년 · since 11 Jan 2025";
  return '<span class="anniv-medal" aria-hidden="true">'+yrs+'년</span><span><b>'+
-  yrs+" years of Korean"+(earned?"":" — 11 Jan 2027")+"</b><br><small>"+
-  (earned?"한국어 공부 "+yrs+"년 · since 11 Jan 2025":"한국어 공부 · since 11 Jan 2025")+
-  '</small></span>';
+  yrs+" years of Korean"+(st.upcoming?" — 11 Jan "+st.nextYear:"")+"</b><br><small>"+
+  detail+'</small></span>';
 }
 function annivStatsHTML(yrs){
  if(yrs<3)return ""; /* stats from the 3rd year onward only */
@@ -17314,19 +17418,25 @@ function annivStatsHTML(yrs){
  }catch(e){return "";}
 }
 function annivInjectBadges(){
+ var st=annivBadgeState();
+ if(!st.visible){
+  ["annivBadgeHome","annivBadgeProgress"].forEach(function(id){
+   var el=document.getElementById(id);if(el)el.remove();});
+  celadonApply();return;
+ }
  var home=document.getElementById("annivBadgeHome");
  if(!home){
   var sub=document.getElementById("greetingSub");
   if(sub){home=document.createElement("div");home.id="annivBadgeHome";
    home.className="anniv-badge";home.innerHTML=annivBadgeHTML();
-   home.dataset.sig=annivYears()+"/"+annivEarned();
+   home.dataset.sig=st.sig;
    sub.parentNode.insertBefore(home,sub.nextSibling);}
  }
  var pg=document.getElementById("pg");
  if(pg&&pg.children.length&&!document.getElementById("annivBadgeProgress")){
   var p=document.createElement("div");p.id="annivBadgeProgress";
   p.className="anniv-badge";p.innerHTML=annivBadgeHTML();
-  p.dataset.sig=annivYears()+"/"+annivEarned();
+  p.dataset.sig=st.sig;
   pg.insertBefore(p,pg.firstChild);
  }
  celadonApply();
@@ -17379,6 +17489,7 @@ function annivMaybePopup(){
  return true;
 }
 window.__ksbAnniv={date:ANNIV,today:annivToday,earned:annivEarned,years:annivYears,
+ daysUntil:annivDaysUntil,badgeVisible:annivBadgeVisible,badgeState:annivBadgeState,
  celadonActive:celadonActive,celadonPreview:celadonPreview,
  applyTheme:celadonApply,maybePopup:annivMaybePopup,
  injectBadges:annivInjectBadges};
@@ -17482,9 +17593,9 @@ function init(){
  setTimeout(annivMaybePopup,600);
  /* re-check the date when the app comes back into view (midnight rollover) */
  document.addEventListener("visibilitychange",function(){
-  if(!document.hidden){celadonApply();annivMaybePopup();}});
+  if(!document.hidden){annivInjectBadges();annivMaybePopup();}});
  window.addEventListener("pageshow",function(){
-  celadonApply();annivMaybePopup();});
+  annivInjectBadges();annivMaybePopup();});
  var pg=document.getElementById("pg");
  if(pg)new MutationObserver(function(){render();annivInjectBadges();}).observe(pg,{childList:true});
  var side=document.getElementById("side");
