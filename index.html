@@ -1049,6 +1049,7 @@ input[type="range"]{min-height:40px;min-width:min(160px,100%)}
        <button class="tab" role="tab" id="tab-session" aria-controls="pane-session" aria-selected="true" data-tab="session" type="button">Recommended</button>
        <button class="tab" role="tab" id="tab-translate" aria-controls="pane-translate" aria-selected="false" tabindex="-1" data-tab="translate" type="button">Translate</button>
        <button class="tab" role="tab" id="tab-listen" aria-controls="pane-listen" aria-selected="false" tabindex="-1" data-tab="listen" type="button">Listen</button>
+       <button class="tab" role="tab" id="tab-dictation" aria-controls="pane-dictation" aria-selected="false" tabindex="-1" data-tab="dictation" type="button">Dictation</button>
        <button class="tab" role="tab" id="tab-read" aria-controls="pane-read" aria-selected="false" tabindex="-1" data-tab="read" type="button">Read</button>
        <button class="tab" role="tab" id="tab-type" aria-controls="pane-type" aria-selected="false" tabindex="-1" data-tab="type" type="button">Type</button>
        <button class="tab" role="tab" id="tab-speak" aria-controls="pane-speak" aria-selected="false" tabindex="-1" data-tab="speak" type="button">Speak</button>
@@ -1084,6 +1085,10 @@ input[type="range"]{min-height:40px;min-width:min(160px,100%)}
       <p class="hint">Listen to a Korean sentence. Pick its meaning, or type what you heard. The Korean is hidden until you answer. Uses an AI-generated Gemini TTS voice — not a human recording — generated when needed and cached in this browser.</p>
       <div class="pbar"><label for="lsMode">Answer by</label><select id="lsMode"><option value="pick">Choosing the meaning</option><option value="type">Typing the Korean</option></select><span>Speed</span><span class="seg" role="group" aria-label="Listening speed"><button type="button" data-lspeed="0.85" aria-pressed="false">0.85×</button><button type="button" data-lspeed="1" aria-pressed="true">1.0×</button><button type="button" data-lspeed="1.2" aria-pressed="false">1.2×</button></span><span class="pstats" id="lsStats"></span></div>
       <div id="ls"></div>
+     </div>
+     <div role="tabpanel" id="pane-dictation" aria-labelledby="tab-dictation" hidden>
+      <p class="hint">Daily dictation: listen to a short sentence and type what you hear. Slow replay and hints are there when you need them. Missed days just pass — no debt.</p>
+      <div id="dictBox"></div>
      </div>
      <div role="tabpanel" id="pane-read" aria-labelledby="tab-read" hidden>
       <p class="hint">Korean only, no English. Tap any word to see what it means, then choose the meaning of the whole sentence.</p>
@@ -2682,6 +2687,7 @@ const FEATS=[
  {key:"skill:read",g:"Skills",label:"Reading",desc:"read Korean without help"},
  {key:"skill:fix",g:"Skills",label:"Spotting mistakes",desc:"fix a wrong sentence"},
  {key:"skill:type",g:"Skills",label:"Typing",desc:"type Korean with the Hangul keyboard"},
+ {key:"skill:dictation",g:"Skills",label:"Dictation",desc:"type a short sentence you hear"},
  {key:"skill:speak",g:"Skills",label:"Speaking",desc:"shadow a sentence out loud"}
 ];
 const FEAT=Object.fromEntries(FEATS.map(f=>[f.key,f]));
@@ -4116,7 +4122,7 @@ document.addEventListener("keydown",e=>{
 (function(){
 "use strict";
 const KEYS=["ksb_progress","ksb_saved","ksb_theme","ksb_fs","ksb_autop","ksb_nudge_off","ksb_ui","ksb_reduction"];
-const MAXMISS=300,TYPE={predict:"Predict",listen:"Listening",read:"Reading",fix:"Fix it",arrange:"Arrange",translate:"Translate",type:"Typing",speak:"Speaking",game:"편의점 game",story:"Story Chain",clause:"Clause Combiner",modifier:"Noun-Modifier",diary:"일기 Diary"};
+const MAXMISS=300,TYPE={predict:"Predict",listen:"Listening",read:"Reading",fix:"Fix it",arrange:"Arrange",translate:"Translate",type:"Typing",speak:"Speaking",game:"편의점 game",story:"Story Chain",clause:"Clause Combiner",modifier:"Noun-Modifier",diary:"일기 Diary",dictation:"Dictation"};
 const ago=t=>{const m=Math.round((Date.now()-t)/6e4);if(m<1)return"just now";if(m<60)return m+" min ago";const h=Math.round(m/60);if(h<24)return h+" h ago";const d=Math.round(h/24);return d+(d===1?" day ago":" days ago")};
 const jget=k=>{try{return JSON.parse(store.get(k)||"null")}catch(e){return null}};
 const featLabel=k=>(typeof FEAT!=="undefined"&&FEAT[k])?FEAT[k].label:k;
@@ -4166,7 +4172,7 @@ function mItem(e,i){
   <p class="ms-meta">${esc(typeLab)} · missed ${e.n}x · <time datetime="${new Date(e.t).toISOString()}">${ago(e.t)}</time></p>
   ${labels?`<p class="ms-labels">${labels}</p>`:""}
   ${diff}
-  ${e.note&&e.type==="fix"?`<p>${esc(e.note)}</p>`:""}${rows}
+  ${e.note&&(e.type==="fix"||e.type==="dictation")?`<p>${esc(e.note)}</p>`:""}${rows}
   <div class="actions ms-actions"><button class="btn sm primary" type="button" data-mspractice="${i}">Practice</button><button class="btn sm" type="button" data-speak="${spk(fillBlankText(e.ko,e.ans))}">Hear it</button><button class="btn sm" type="button" data-msdel="${i}">Dismiss</button></div>
  </div></li>`;
 }
@@ -4265,7 +4271,7 @@ function collect(){
  return d;
 }
 const clampGameBest=v=>{const n=Math.floor(+v);return Number.isFinite(n)?Math.max(0,Math.min(6,n)):0};
-function sanitizeProg(prog){if(prog&&prog.meta&&typeof prog.meta==="object"){if(window.__ksbB1PlusSanitize)window.__ksbB1PlusSanitize(prog.meta);prog.meta.gameBest=clampGameBest(prog.meta.gameBest);
+function sanitizeProg(prog){if(prog&&prog.meta&&typeof prog.meta==="object"){if(window.__ksbB1PlusSanitize)window.__ksbB1PlusSanitize(prog.meta);if(window.__ksbPlusSanitize)window.__ksbPlusSanitize(prog.meta);prog.meta.gameBest=clampGameBest(prog.meta.gameBest);
  const sp=prog.meta.speaking;if(sp&&typeof sp==="object"&&sp.byId&&typeof sp.byId==="object"){
   const clean={};Object.entries(sp.byId).slice(0,500).forEach(([id,v])=>{if(!v||typeof v!=="object")return;
    const n=x=>Math.max(0,Math.min(1000000,Math.floor(+x)||0)),tags={};
@@ -4273,6 +4279,15 @@ function sanitizeProg(prog){if(prog&&prog.meta&&typeof prog.meta==="object"){if(
    clean[String(id).slice(0,120)]={attempts:n(v.attempts),correct:n(v.correct),close:n(v.close),wrong:n(v.wrong),best:Math.min(2,n(v.best)),streak:n(v.streak),bestStreak:n(v.bestStreak),tags,lastAt:n(v.lastAt)}});
   prog.meta.speaking={v:1,byId:clean};
  }else if(sp)delete prog.meta.speaking;
+  const dc=prog.meta.dictation;
+  if(dc&&typeof dc==="object"&&!Array.isArray(dc)){
+   const n=x=>Math.max(0,Math.min(1000000,Math.floor(+x)||0)),days={};
+   Object.entries(dc.days&&typeof dc.days==="object"?dc.days:{}).sort((a,b)=>a[0]<b[0]?-1:1).slice(-400).forEach(([k,v])=>{
+    if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&v&&typeof v==="object")
+     days[k]={correct:Math.min(50,n(v.total),n(v.correct)),total:Math.min(50,n(v.total)),at:Math.max(0,Math.floor(+v.at)||0)}});
+   const t=dc.total&&typeof dc.total==="object"?dc.total:{};
+   prog.meta.dictation={v:1,days,total:{done:n(t.done),correct:n(t.correct),attempts:n(t.attempts)},lastAt:Math.max(0,Math.floor(+dc.lastAt)||0)};
+  }else if(dc)delete prog.meta.dictation;
  }stripSecrets(prog);return prog}
 function valid(d){const ok=d&&d.app==="ksb"&&d.prog&&typeof d.prog==="object"&&!Array.isArray(d.prog)&&Array.isArray(d.saved)&&d.saved.every(x=>x&&typeof x.ko==="string"&&typeof x.en==="string");if(ok){if(Array.isArray(d.prog.hist))d.prog.hist=d.prog.hist.filter(h=>Array.isArray(h));if(Array.isArray(d.prog.miss))d.prog.miss=d.prog.miss.filter(m=>m&&typeof m==="object"&&m.k);["seen","quiz","conf"].forEach(k=>{if(Array.isArray(d.prog[k]))d.prog[k]={}});sanitizeProg(d.prog)}return ok}
 function writeAll(d){ /* replace semantics; never touches ksb_snaps, ksb_lastbackup,
@@ -4528,6 +4543,22 @@ function merge(a,b){ /* a = current, b = imported */
   }
   if(Object.keys(byId).length)p.meta.speaking={v:1,byId};
  })();
+ /* DICTATION backup merge: union days best-of, totals max */
+ (function(){
+  const da=ma.dictation||{},db=mb.dictation||{},days={};
+  [db,da].forEach(d=>{Object.entries(d.days||{}).forEach(([k,v])=>{
+   if(!v||typeof v!=="object")return;const cur=days[k];
+   if(!cur||(v.correct||0)>=(cur.correct||0))days[k]=v;})});
+  const ta=da.total||{},tb=db.total||{};
+  if(Object.keys(days).length||ta.done||tb.done||ta.attempts||tb.attempts||ta.correct||tb.correct)
+   p.meta.dictation={v:1,days,total:{done:Math.max(ta.done||0,tb.done||0),
+    correct:Math.max(ta.correct||0,tb.correct||0),
+    attempts:Math.max(ta.attempts||0,tb.attempts||0)},
+    lastAt:Math.max(da.lastAt||0,db.lastAt||0)};
+ })();
+ /* PLUS STUDIO backup merge: union records, never rewind */
+ (function(){if(window.__ksbPlusMerge){var merged=window.__ksbPlusMerge(ma,mb);
+  if(merged)p.meta.plus=merged}})();
  p.resume=pa.resume||null;
  const sv=a.saved.slice(),seen=new Set(sv.map(s=>s.ko+"|"+s.en));b.saved.forEach(s=>{const k=s.ko+"|"+s.en;if(!seen.has(k)){seen.add(k);sv.push(s)}});
  return {...a,prog:p,saved:sv};
@@ -7317,7 +7348,8 @@ function renderHub(){
   ["translate","🧩","Translate","Build the Korean for an English sentence"],
   ["listen","🎧","Listen","Hear it first, text hidden until you answer"],
   ["read","📖","Read","Korean only — tap words for help"],
-  ["type","⌨️","Type","Dictation with the in-app Hangul keyboard"],
+  ["dictation","🎧","Dictation","Daily: type what you hear, ~3 min"],
+  ["type","⌨️","Type","Type Korean with the in-app Hangul keyboard"],
   ["speak","🎤","Speak","Shadow a sentence, record, compare"],
   ["review","🃏","Review",due?`${due} saved sentence${due===1?"":"s"} due`:"Saved sentences as flashcards"],
   ["mistakes","↩","Mistakes",miss?`${miss} waiting to be fixed`:"No mistakes waiting — nice"],
@@ -13818,7 +13850,7 @@ const WEEK=[
  {day:5,name:"Friday",modes:["game","diary","mistakes"]}
 ];
 const DAYNAME=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-const ALWAYS_TABS=["strengths","progress","backup"];
+const ALWAYS_TABS=["strengths","progress","backup","dictation"];
 const keyOf=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 /* Online date verification: if online, fetch real time for Europe/Amsterdam
    (timeapi.io, fallback worldtimeapi.org) and run the schedule/benchmark date
@@ -14128,7 +14160,7 @@ function todayHTML(){
  }else{
   const allDone=requiredToday().every(m=>doneToday(m));
   head="Today: "+scheduledOn(d).map(modeLabel).join(" + ")+(allDone?" — all done ✓":"");
-  body=`<p class="abg-en">Strict schedule: only today's modes are open, and the rest stays locked all day — even after you finish. No override.</p>${carryNote}${needList}`;
+  body=`<p class="abg-en">Strict schedule: only today's modes are open, and the rest stays locked all day — even after you finish. No override. Daily dictation stays open every day (no debt).</p>${carryNote}${needList}`;
   actions=`<div class="actions">${requiredToday().map(modeBtn).join("")}
    <button class="btn ghost" type="button" id="schedSkipBtn">Skip today</button></div>`;
  }
@@ -18416,6 +18448,1440 @@ window.__ksbCloudSync={syncNow:syncNow,genCode:genCode,
  normalizeCode:normalizeCode,disconnect:disconnect,
  get state(){return{connected:!!getCode(),busy:busy,status:status,
   meta:getMeta(),lastError:lastError};}};
+if(document.readyState==="loading")
+ document.addEventListener("DOMContentLoaded",init);
+else init();
+})();
+</script>
+
+<style id="dictation-style">
+/* Daily Dictation: type what you hear, ~3 min, no debt/guilt. */
+#dictHomeCard .dict-home-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#dictHomeCard .dict-home-row p{flex:1 1 180px;margin:4px 0}
+#dictBox .dict-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+#dictBox .dict-progress{flex:1 1 120px}
+#dictBox .dict-words{color:var(--muted);font-size:.9rem}
+#dictBox .dict-fb{margin-top:12px}
+#dictBox .dict-why{color:var(--muted)}
+#dictBox .btn{min-height:44px}
+@media (max-width:767px){#dictBox .actions .btn{flex:1 1 auto}}
+</style>
+<script id="dictation-js">
+(function(){
+"use strict";
+/* Daily Dictation (2026-12-27): type what you hear.
+   - 5 short sentences a day, same set all day on every device
+     (date-seeded), ~3 minutes. Missed days simply pass: no debt,
+     no guilt, not part of the strict weekday schedule locks.
+   - Built-in voice by default (KoreanAudio), slow replay, gentle
+     staged hints, explanation after each answer, mistakes saved
+     via logMiss, XP + snapshot on finish (so cloud sync picks it up).
+   - State: prog.meta.dictation {v,days,total,lastAt} — inside
+     backups/snapshots/sync payload; merge/sanitize in backup code.
+   - B1 sentences stay hidden until B1 is unlocked. */
+var BANK=[
+ /* A2 */
+ ["a01","저는 아침에 커피를 마셔요.","I drink coffee in the morning.","아침에 = in the morning. -에 marks the time here."],
+ ["a02","오늘 날씨가 정말 좋아요.","The weather is really nice today.","날씨가 좋아요 = the weather is good. 정말 = really."],
+ ["a03","친구랑 영화를 봤어요.","I watched a movie with a friend.","-랑 = with (casual). 봤어요 is the past of 보다."],
+ ["a04","버스가 조금 늦어요.","The bus is a little late.","조금 = a little. 늦어요 = is late."],
+ ["a05","저는 한국어를 공부해요.","I study Korean.","한국어를: -를 marks the object you study."],
+ ["a06","내일 비가 올 거예요.","It will rain tomorrow.","-(으)ㄹ 거예요 = will / probably. 비가 오다 = rain falls."],
+ ["a07","이 책은 재미있어요.","This book is interesting.","이 책은: -은 sets the topic, this book."],
+ ["a08","집에 일찍 가고 싶어요.","I want to go home early.","-고 싶어요 = want to. 일찍 = early."],
+ ["a09","점심에 김밥을 먹었어요.","I ate kimbap for lunch.","먹었어요 is the past of 먹다. 점심에 = at lunch."],
+ ["a10","역이 가까워요.","The station is close.","가까워요 = is close/near, from 가깝다."],
+ ["a11","저는 물을 마시고 싶어요.","I want to drink water.","물을 마시다 = drink water. -고 싶어요 = want to."],
+ ["a12","동생이 학교에 가요.","My younger sibling goes to school.","학교에 가요: -에 marks where you go to."],
+ ["a13","오늘은 바빠요.","I am busy today.","오늘은: -은 adds a slight contrast, today at least."],
+ ["a14","사진을 찍어도 돼요?","May I take a photo?","-아/어도 돼요? = may I…? 찍다 = take (a photo)."],
+ ["a15","저는 자전거를 타요.","I ride a bicycle.","자전거를 타다 = ride a bicycle."],
+ ["a16","어제 친구를 만났어요.","I met a friend yesterday.","만났어요 is the past of 만나다."],
+ ["a17","이 음식은 매워요.","This food is spicy.","매워요 = is spicy, from 맵다."],
+ ["a18","저는 매일 운동해요.","I exercise every day.","매일 = every day. 운동하다 = exercise."],
+ ["a19","문이 열려 있어요.","The door is open.","-어/아 있어요 = a state that continues: open."],
+ ["a20","저는 노래를 듣고 있어요.","I am listening to a song.","-고 있어요 = am doing now. 듣다 = listen."],
+ ["a21","주말에 뭐 해요?","What do you do on the weekend?","주말에 = on the weekend. 뭐 = what."],
+ ["a22","저는 서울에 살아요.","I live in Seoul.","살아요 = live. -에 marks where you live."],
+ ["a23","커피 한 잔 주세요.","One cup of coffee, please.","한 잔 = one cup. 주세요 = please give me."],
+ ["a24","저는 피곤해요.","I am tired.","피곤해요 = am tired. No object needed."],
+ ["a25","내일 일찍 일어나요.","I get up early tomorrow.","일어나요 = get up. 일찍 = early."],
+ ["a26","이 가방은 비싸요.","This bag is expensive.","비싸요 = is expensive."],
+ ["a27","저는 한국 음식을 좋아해요.","I like Korean food.","좋아해요 takes an object: 음식을 좋아해요."],
+ ["a28","지금 몇 시예요?","What time is it now?","몇 시예요? = what time is it?"],
+ ["a29","저는 버스를 타고 가요.","I go by bus.","버스를 타고 가요 = go riding the bus, by bus."],
+ ["a30","어제 비가 많이 왔어요.","It rained a lot yesterday.","많이 = a lot. 왔어요 is the past of 오다."],
+ ["a31","저는 영화를 자주 봐요.","I often watch movies.","자주 = often. It sits before the verb."],
+ ["a32","동생은 키가 커요.","My younger sibling is tall.","키가 크다 = be tall, literally height is big."],
+ ["a33","저는 집에서 쉬어요.","I rest at home.","집에서: -에서 marks where the action happens."],
+ ["a34","오늘 숙제가 많아요.","There is a lot of homework today.","많아요 = there is a lot. 숙제 = homework."],
+ ["a35","저는 사과를 샀어요.","I bought apples.","샀어요 is the past of 사다, to buy."],
+ ["a36","친구가 저한테 전화했어요.","A friend called me.","저한테 = to me. -한테 marks the person receiving."],
+ ["a37","저는 천천히 말해요.","I speak slowly.","천천히 = slowly, an adverb before the verb."],
+ ["a38","이 길은 조용해요.","This street is quiet.","조용해요 = is quiet."],
+ ["a39","저는 내일 병원에 가요.","I go to the hospital tomorrow.","병원에 가요: -에 for the place you go to."],
+ ["a40","밥을 다 먹었어요.","I ate all the rice.","다 = all/completely. 먹었어요 = ate."],
+ ["a41","저는 음악을 들어요.","I listen to music.","들어요 is the present of 듣다; ㄷ changes to ㄹ."],
+ ["a42","오늘 기분이 좋아요.","I feel good today.","기분이 좋아요 = feel good, mood is good."],
+ ["a43","저는 우산을 가져왔어요.","I brought an umbrella.","가져왔어요 = brought, from 가져오다."],
+ ["a44","시장에서 과일을 사요.","I buy fruit at the market.","시장에서: -에서 for where buying happens."],
+ ["a45","저는 조금 졸려요.","I am a little sleepy.","졸려요 = am sleepy. 조금 softens it."],
+ ["a46","내일은 쉬는 날이에요.","Tomorrow is a day off.","쉬는 날 = a resting day, a day off."],
+ ["a47","저는 한국 드라마를 봐요.","I watch Korean dramas.","드라마를 봐요: -를 marks what you watch."],
+ ["a48","길이 조금 막혀요.","The road is a bit congested.","막혀요 = is blocked/congested, traffic."],
+ /* B1 — hidden until B1 unlock */
+ ["b01","비가 와서 집에 있었어요.","Because it rained, I stayed home.","-아/어서 gives the reason: because it rained.","B1"],
+ ["b02","시간이 있으면 같이 가요.","If you have time, let us go together.","-(으)면 = if. 같이 = together.","B1"],
+ ["b03","열심히 공부했는데 어려웠어요.","I studied hard, but it was difficult.","-는데 sets background, then a contrast follows.","B1"],
+ ["b04","친구를 만나려고 카페에 갔어요.","I went to a cafe to meet a friend.","-(으)려고 = in order to.","B1"],
+ ["b05","밥을 먹으면서 얘기했어요.","We talked while eating.","-(으)면서 = while doing.","B1"],
+ ["b06","한국에 가 본 적이 있어요.","I have been to Korea before.","-(으)ㄴ 적이 있어요 = have done before.","B1"],
+ ["b07","늦을 것 같아서 택시를 탔어요.","I thought I would be late, so I took a taxi.","-(으)ㄹ 것 같아서 = thought it would…, so…","B1"],
+ ["b08","그 영화는 생각보다 재미있었어요.","That movie was more fun than I thought.","생각보다 = than I thought.","B1"],
+ ["b09","약속을 잊어버렸어요.","I completely forgot the appointment.","-아/어버렸어요 = ended up doing, often with regret.","B1"],
+ ["b10","날씨가 추워졌어요.","The weather has become cold.","-아/어졌어요 = has become.","B1"],
+ ["b11","혼자 가기 무서워요.","I am scared to go alone.","-기 무서워요 = scary to do.","B1"],
+ ["b12","내일 시험이라서 긴장돼요.","I am nervous because there is a test tomorrow.","-(이)라서 = because it is…","B1"]
+].map(function(r){return{id:r[0],ko:r[1],en:r[2],why:r[3],level:r[4]||"A2"}});
+var DAILY_N=5;
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){
+ return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function app(){return window.__ksbApp||{}}
+function prog(){return app().prog||null}
+function meta(){var a=app();return a.ensureMeta?a.ensureMeta():((prog()||{}).meta||{})}
+function state(){
+ var m=meta();
+ if(!m.dictation||typeof m.dictation!=="object"||Array.isArray(m.dictation))
+  m.dictation={v:1,days:{},total:{done:0,correct:0,attempts:0},lastAt:0};
+ var d=m.dictation;
+ if(!d.days||typeof d.days!=="object"||Array.isArray(d.days))d.days={};
+ if(!d.total||typeof d.total!=="object"||Array.isArray(d.total))d.total={done:0,correct:0,attempts:0};
+ var n=function(x){x=Math.floor(+x);return isFinite(x)&&x>0?Math.min(x,1000000):0};
+ d.total={done:n(d.total.done),correct:n(d.total.correct),attempts:n(d.total.attempts)};
+ d.lastAt=Math.max(0,Math.floor(+d.lastAt)||0);
+ Object.keys(d.days).forEach(function(k){var v=d.days[k];
+  if(!v||typeof v!=="object")delete d.days[k];
+  else d.days[k]={correct:Math.min(n(v.total),n(v.correct)),total:n(v.total),
+   at:Math.max(0,Math.floor(+v.at)||0)}});
+ return d;
+}
+function save(){try{if(app().saveProg)app().saveProg()}catch(e){}}
+function todayKey(){
+ var d=window.__ksbNow?window.__ksbNow():new Date();
+ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+
+  String(d.getDate()).padStart(2,"0");
+}
+function b1Open(){try{return !!(window.__ksbB1&&window.__ksbB1.unlocked())}catch(e){return false}}
+function pool(){return BANK.filter(function(x){return x.level!=="B1"||b1Open()})}
+function hashSeed(str){var h=2166136261;
+ for(var i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}
+ return h>>>0}
+function seededPick(dateKey){
+ var list=BANK.filter(function(x){return x.level!=="B1"}),seed=hashSeed("dictation|"+dateKey);
+ var rnd=function(){seed=(seed+0x6D2B79F5)>>>0;var t=seed;
+  t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);
+  return((t^(t>>>14))>>>0)/4294967296};
+ for(var i=list.length-1;i>0;i--){var j=Math.floor(rnd()*(i+1));
+  var tmp=list[i];list[i]=list[j];list[j]=tmp}
+ return list.slice(0,DAILY_N);
+}
+function norm(s){return String(s||"").replace(/[\s.,?!…~]/g,"")}
+function audioHas(ko){
+ try{return !!(window.KoreanAudio&&window.KoreanAudio.has&&
+  window.KoreanAudio.has(ko.replace(/[.?]$/,"")))}catch(e){return false}
+}
+function play(ko,rate){
+ var myRun=run,item=run&&run.items[run.i];
+ var live=function(){return run===myRun&&item&&run.items[run.i]===item&&!item.done};
+ try{
+  if(!window.KoreanAudio)throw new Error("no audio");
+  window.KoreanAudio.playText(ko.replace(/[.?]$/,""),rate,{
+   onEnd:function(){if(live()&&item.audioUnavailable){item.audioUnavailable=false;render()}},
+   onMissing:function(){if(live()){item.audioUnavailable=true;render()}},
+   onError:function(){if(live()){item.audioUnavailable=true;render()}}});
+ }catch(e){if(live()){item.audioUnavailable=true;render()}}
+}
+function autoplay(item){
+ /* never burn Gemini quota automatically in built-in mode */
+ try{
+  var ka=window.KoreanAudio;if(!ka||!item||item.audioUnavailable)return;
+  var cached=ka.isCached&&ka.isCached(item.bank.ko.replace(/[.?]$/,""));
+  if(!(ka.builtinAvailable&&ka.builtinAvailable())&&!cached)return;
+ }catch(e){return}
+ item.plays++;play(item.bank.ko,0.9);
+}
+function recheckAudio(){
+ if(!run||run.finished)return;
+ var changed=false;
+ run.items.forEach(function(it){
+  if(!it.done&&it.audioUnavailable&&audioHas(it.bank.ko)){
+   it.audioUnavailable=false;changed=true}});
+ if(changed)render();
+}
+var run=null,composer=null;
+function start(kind){
+ var items;
+ if(kind==="daily")items=seededPick(todayKey());
+ else{
+  var list=pool().slice();
+  for(var i=list.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));
+   var t=list[i];list[i]=list[j];list[j]=t}
+  items=list.slice(0,DAILY_N);
+ }
+ run={kind:kind,date:todayKey(),i:0,correct:0,xp:0,finished:false,
+  items:items.map(function(x){return{bank:x,attempts:0,hint:0,done:false,
+   ok:null,typed:"",audioUnavailable:!audioHas(x.ko),plays:0}})};
+ if(app().makeComposer){composer=app().makeComposer()}
+ render();
+ var first=run.items[0];
+ autoplay(first);
+}
+function recordAnswer(ok){
+ var p=prog();if(!p)return;
+ if(!Array.isArray(p.hist))p.hist=[];
+ p.hist.push([Date.now(),"skill:dictation",ok?1:0]);
+ if(p.hist.length>1500)p.hist.splice(0,p.hist.length-1500);
+ if(!p.quiz||typeof p.quiz!=="object")p.quiz={};
+ var q=p.quiz["skill:dictation"]||(p.quiz["skill:dictation"]=[0,0]);
+ q[1]++;if(ok)q[0]++;
+ try{if(app().noteAnswerDay)app().noteAnswerDay()}catch(e){}
+}
+function finishItem(ok,typed){
+ var item=run.items[run.i],x=item.bank;
+ if(!item||item.done)return;
+ item.done=true;item.ok=ok;item.typed=typed;
+ if(item.audioUnavailable){render();return} /* never counts wrong */
+ if(ok)run.correct++;
+ recordAnswer(ok);
+ try{if(window.logMiss)window.logMiss({type:"dictation",feat:"skill:dictation",
+  ko:x.ko,en:x.en,wrong:ok?"":typed,note:x.why},ok)}catch(e){}
+ var base=ok?(item.attempts<=1&&item.hint===0?8:5):2;
+ var got=0;
+ try{got=app().awardXP?app().awardXP(base,null,{mode:"dictation",
+  kind:"production",feat:"skill:dictation",correct:ok}):0}catch(e){}
+ run.xp+=got||0;
+ var d=state();d.total.attempts++;if(ok)d.total.correct++;d.lastAt=Date.now();
+ save();render();
+}
+function finishRun(){
+ if(!run||run.finished)return;
+ run.finished=true;
+ run.counted=run.items.filter(function(i){return !i.audioUnavailable}).length;
+ var d=state(),firstToday=false;
+ if(run.kind==="daily"&&run.counted>0){
+  var prev=d.days[run.date];
+  firstToday=!prev;
+  d.days[run.date]={correct:Math.max(prev?prev.correct||0:0,run.correct),
+   total:run.counted,at:Date.now()};
+  var keys=Object.keys(d.days).sort();
+  while(keys.length>400){delete d.days[keys.shift()]}
+ }
+ if(run.counted>0){d.total.done++;try{if(app().touchStreak)app().touchStreak()}catch(e){}}
+ d.lastAt=Date.now();save();
+ if(firstToday){
+  try{run.xp+=app().awardXP?app().awardXP(10,null,{mode:"dictation",
+   kind:"completion",round:true,correct:run.correct===run.items.length}):0}catch(e){}
+ }
+ save();
+ if(window.autoSnap)try{window.autoSnap("After Dictation · "+run.date)}catch(e){}
+ render();paintHome();
+}
+function check(){
+ var item=run.items[run.i];if(!item||item.done)return;
+ var typed=composer?composer.value.trim():"";
+ if(!typed){if(window.toast)toast("Type what you heard first");return}
+ var gv=null;
+ try{gv=app().micGrade?app().micGrade(composer,typed,[item.bank.ko]):null}catch(e){}
+ if(gv&&gv.verdict==="close"&&app().micCloseProtect&&app().micCloseProtect(composer)){
+  item.retryMsg="Close — the mic may have misheard. Edit it or say it again; that try did not count.";
+  render();return;
+ }
+ item.attempts++;
+ var diff=null;
+ try{diff=app().speakingDiff?app().speakingDiff(typed,[item.bank.ko]):null}catch(e){}
+ /* typed dictation: exact spelling (spacing/punctuation aside);
+    mic answers may use natural spoken variants */
+ var ok=gv?gv.verdict==="correct":norm(typed)===norm(item.bank.ko);
+ if(ok||item.attempts>=2){finishItem(ok,typed);return}
+ /* gentle: one more try with a hint, nothing saved yet */
+ item.hint=Math.max(item.hint,1);
+ item.retryMsg=(diff&&diff.verdict==="close")
+  ?"Close — check the spelling or ending. One more try."
+  :"Not quite — listen again, one more try.";
+ render();
+}
+function showAnswer(){
+ var item=run.items[run.i];if(!item||item.done)return;
+ item.attempts=Math.max(item.attempts,1);
+ finishItem(false,composer?composer.value.trim():"");
+}
+var lastAdvance=0;
+function next(){
+ var now=Date.now();if(now-lastAdvance<400)return;lastAdvance=now;
+ if(!run||run.finished)return;
+ if(run.i>=run.items.length-1){finishRun();return}
+ run.i++;
+ if(composer)composer.reset();
+ render();
+ var item=run.items[run.i];
+ autoplay(item);
+}
+function hintHTML(item){
+ if(item.hint>=2)return '<p class="hint">Hint: '+esc(item.bank.en)+
+  ' · starts with <span lang="ko">'+esc(item.bank.ko.split(" ")[0])+"</span></p>";
+ if(item.hint===1)return '<p class="hint">Hint: '+esc(item.bank.en)+"</p>";
+ return "";
+}
+function render(){
+ var box=$("dictBox");if(!box)return;
+ if(!run){
+  var d=state(),today=d.days[todayKey()];
+  box.innerHTML='<div class="qcard"><p class="qprompt">Listen and type what you hear. '+
+   DAILY_N+' short sentences, about 3 minutes. Missed days just pass — no debt.</p>'+
+   (today?'<p class="hint">Done today: '+today.correct+"/"+today.total+
+    ". You can run it again or practice more.</p>":"")+
+   '<div class="actions"><button class="btn primary" id="dictStart" type="button">'+
+   (today?"Run today's again":"Start today's dictation")+'</button>'+
+   '<button class="btn" id="dictMore" type="button">Practice more</button></div></div>';
+  $("dictStart").onclick=function(){start("daily")};
+  $("dictMore").onclick=function(){start("extra")};
+  return;
+ }
+ if(run.finished){
+  box.innerHTML='<div class="qcard"><p class="rvlab">'+
+   (run.kind==="daily"?"Today's dictation done":"Dictation done")+'</p>'+
+   (run.counted===0
+    ?'<p class="rvbig">Not counted</p><p class="hint">No Korean voice was available, so today is not marked done. Fix the voice in Settings, then run it again.</p>'
+    :'<p class="rvbig">'+run.correct+" / "+run.counted+" correct</p>"+
+     '<p class="hint">'+(run.xp?"+"+run.xp+" XP · ":"")+
+     "Anything you missed is in Mistakes and will come back.</p>")+
+   '<div class="actions"><button class="btn primary" id="dictMore2" type="button">Practice more</button>'+
+   '<button class="btn" id="dictHome" type="button">Back to Home</button></div></div>';
+  $("dictMore2").onclick=function(){start("extra")};
+  $("dictHome").onclick=function(){run=null;render();
+   try{if(app().showScreen)app().showScreen("home")}catch(e){}};
+  return;
+ }
+ var item=run.items[run.i],x=item.bank;
+ var words=x.ko.replace(/[.?]$/,"").split(/\s+/).length;
+ var h='<div class="qcard"><div class="dict-meta">'+
+  '<span class="rvlab">Dictation '+(run.i+1)+" of "+run.items.length+"</span>"+
+  '<span class="meter dict-progress" aria-hidden="true"><i style="width:'+
+  Math.round((run.i+(item.done?1:0))/run.items.length*100)+'%"></i></span>'+
+  '<span class="dict-words">'+words+" words</span></div>"+
+  '<p class="qprompt">Listen, then type what you heard.</p>'+
+  '<div class="actions"><button class="btn speak" id="dictPlay" type="button">▶ Play</button>'+
+  '<button class="btn" id="dictSlow" type="button">Slow replay</button>'+
+  (item.done?"":'<button class="btn ghost" id="dictHint" type="button">Hint</button>')+
+  "</div>";
+ if(item.audioUnavailable&&!item.done)
+  h+='<div class="fb bad dict-fb"><p>No Korean voice is available in this browser, '+
+   "so this one will not count. Install a Korean voice (Settings → Sound &amp; motion), "+
+   "or use the hint and type from the English.</p></div>";
+ if(item.retryMsg&&!item.done)
+  h+='<div class="fb bad dict-fb" role="status"><p>'+esc(item.retryMsg)+"</p></div>";
+ if(!item.done)h+=hintHTML(item);
+ if(item.done){
+  h+='<div class="fb'+(item.ok?"":" bad")+' dict-fb" role="status">'+
+   '<p class="fbh">'+(item.ok?"✓ 맞아요! That's it.":"✗ Not quite.")+"</p>"+
+   (item.typed&&!item.ok?'<p class="hint">You typed: <span lang="ko">'+
+    esc(item.typed)+"</span></p>":"")+
+   '<p class="rvbig" lang="ko">'+esc(x.ko)+"</p>"+
+   "<p>"+esc(x.en)+'</p><p class="dict-why">'+esc(x.why)+"</p>"+
+   '<div class="actions"><button class="btn sm" id="dictAgain" type="button">Hear it again</button>'+
+   '<button class="btn primary" id="dictNext" type="button">'+
+   (run.i>=run.items.length-1?"Finish":"Next")+"</button></div></div>";
+ }else{
+  h+='<div class="typebox"><div class="typeout" id="dictOut" lang="ko" tabindex="0" '+
+   'aria-label="Your Korean typing. Use the keyboard below or your physical keyboard.">'+
+   (composer&&app().typeOutHTML?app().typeOutHTML(composer):"")+"</div></div>"+
+   '<p class="hint">No Korean keyboard needed — tap the keys, or type on your '+
+   "English keyboard like a Korean 2-set keyboard.</p>"+
+   '<div class="actions" style="justify-content:center">'+
+   '<button class="btn primary" id="dictCheck" type="button">Check</button>'+
+   '<button class="btn ghost" id="dictShow" type="button">Show answer</button></div>'+
+   (app().hangulKeyboardHTML?app().hangulKeyboardHTML("dictKb"):"");
+ }
+ box.innerHTML=h+"</div>";
+ $("dictPlay").onclick=function(){item.plays++;play(x.ko,0.9)};
+ $("dictSlow").onclick=function(){item.plays++;play(x.ko,0.55)};
+ var hint=$("dictHint");
+ if(hint)hint.onclick=function(){item.hint=Math.min(2,item.hint+1);render()};
+ var again=$("dictAgain");
+ if(again)again.onclick=function(){play(x.ko,0.9)};
+ var nx=$("dictNext");
+ if(nx){nx.onclick=next;nx.focus({preventScroll:true})}
+ var chk=$("dictCheck");if(chk)chk.onclick=check;
+ if(!item.done){var _o=$("dictOut");if(_o)_o.focus({preventScroll:true})}
+ var show=$("dictShow");if(show)show.onclick=showAnswer;
+ if(!item.done&&composer&&app().wireKeyboard){
+  app().wireKeyboard("dictKb",composer,function(){
+   var o=$("dictOut");if(o)o.innerHTML=app().typeOutHTML(composer)});
+  var out=$("dictOut");
+  if(out)out.addEventListener("keydown",function(e){
+   if(e.key==="Backspace"){e.preventDefault();composer.backspace()}
+   else if(e.key===" "){e.preventDefault();composer.space()}
+   else if(e.key==="Enter"){e.preventDefault();check();return}
+   else if(app().QWERTY&&app().QWERTY[e.key]){
+    e.preventDefault();composer.input(app().QWERTY[e.key])}
+   else return;
+   out.innerHTML=app().typeOutHTML(composer);
+  });
+ }
+}
+function paintHome(){
+ var grid=$("dashGrid");if(!grid)return;
+ var card=$("dictHomeCard");
+ if(!card){
+  card=document.createElement("div");
+  card.className="card";card.id="dictHomeCard";
+  grid.appendChild(card);
+ }
+ var today=state().days[todayKey()];
+ var html='<span class="eyebrow">Dictation · ~3 min</span><h2>Daily dictation</h2>'+
+  '<div class="dict-home-row"><p>'+(today
+   ?"Done today: "+today.correct+"/"+today.total+" correct. Nice and short."
+   :DAILY_N+" short sentences. Listen, type what you hear. No debt if you skip a day.")+
+  '</p><button class="btn" id="dictHomeBtn" type="button">'+
+  (today?"Practice more":"Start")+"</button></div>";
+ if(card.innerHTML!==html)card.innerHTML=html;
+ var btn=$("dictHomeBtn");
+ if(btn&&!btn.__dictWired){btn.__dictWired=true;
+  btn.onclick=function(){
+   try{if(app().showScreen)app().showScreen("practice")}catch(e){}
+   var tab=document.querySelector('[data-tab="dictation"]');
+   if(tab)tab.click();
+   if(run&&!run.finished)render();
+   else start(state().days[todayKey()]?"extra":"daily");
+  };}
+ /* sit after the schedule card (declutter moves known cards; re-seat) */
+ var sched=$("schedToday");
+ if(sched&&sched.parentNode===grid&&card.previousSibling!==sched)
+  grid.insertBefore(card,sched.nextSibling);
+}
+var queued=false,painting=false;
+function queueHome(){if(queued||painting)return;queued=true;
+ setTimeout(function(){queued=false;try{painting=true;paintHome()}catch(e){}painting=false},0)}
+function init(){
+ render();paintHome();
+ var grid=$("dashGrid");
+ if(grid&&window.MutationObserver)
+  new MutationObserver(queueHome).observe(grid,{childList:true});
+ var pane=$("pane-dictation");
+ if(pane&&window.MutationObserver)
+  new MutationObserver(function(){if(!pane.hidden)render()})
+   .observe(pane,{attributes:true,attributeFilter:["hidden"]});
+ window.addEventListener("ksb-voices-changed",recheckAudio);
+ document.addEventListener("click",function(e){
+  var t=e.target.closest?e.target.closest("[data-tab]"):null;
+  if(t&&t.dataset.tab!=="dictation"){
+   try{if(window.KoreanAudio)window.KoreanAudio.stop()}catch(err){}}
+ });
+ document.addEventListener("visibilitychange",function(){
+  if(!document.hidden){queueHome();if(run&&run.date!==todayKey()&&!run.finished){
+   /* new day while open: keep the run, daily set refreshes next start */}}});
+ setTimeout(paintHome,500);setTimeout(paintHome,1600);
+}
+window.__ksbDictation={start:start,render:render,paintHome:paintHome,
+ daily:function(){return seededPick(todayKey())},pool:pool,state:state,
+ bank:BANK,get run(){return run}};
+if(document.readyState==="loading")
+ document.addEventListener("DOMContentLoaded",init);
+else init();
+})();
+</script>
+
+<style id="plus-studio-style">
+/* Plus studio: today queue, produce, shadow, capture, drama, writing,
+   grammar, reading coverage, weekly review. GitHub-style vars only. */
+#opHomeCard .op-home-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#opHomeCard .op-home-row p{flex:1 1 190px;margin:4px 0}
+.op-pills{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.op-pill{border:1px solid var(--border);border-radius:999px;padding:3px 10px;font-size:.85rem;color:var(--muted)}
+.op-pill.on{background:var(--green,#238636);color:#fff;border-color:transparent}
+.op-pill.bonus{border-style:dashed}
+#opOverlay{position:fixed;inset:0;z-index:1200;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto}
+#opOverlay[hidden]{display:none}
+.op-sheet{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:12px;width:min(920px,100%);max-height:calc(100dvh - 28px);display:flex;flex-direction:column;overflow:hidden}
+.op-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border)}
+.op-head h2{margin:0;font-size:1.15rem;flex:1}
+.op-tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;border-bottom:1px solid var(--border);scrollbar-width:thin}
+.op-tab{flex:0 0 auto;min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--border);background:var(--surface-2,var(--surface));color:var(--text);cursor:pointer}
+.op-tab[aria-selected="true"]{background:var(--blue,#0969da);color:#fff;border-color:transparent}
+.op-body{overflow:auto;padding:16px}
+.op-body .btn,.op-body button.op-act{min-height:44px}
+.op-card{border:1px solid var(--border);border-radius:10px;padding:14px;margin:0 0 12px;background:var(--surface)}
+.op-muted{color:var(--muted)} .op-ko{font-size:1.6rem;line-height:1.5;word-break:keep-all}
+.op-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.op-row .btn{flex:0 1 auto}
+.op-input,.op-area{width:100%;box-sizing:border-box;padding:11px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2,var(--surface));color:var(--text);font-size:16px;margin:4px 0 10px}
+.op-area{min-height:84px;resize:vertical}
+.op-step{display:flex;gap:10px;align-items:center;border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:0 0 8px;flex-wrap:wrap}
+.op-step .op-grow{flex:1 1 180px}.op-step.done{opacity:.65}.op-step.skipped{opacity:.5}
+.op-bar{height:10px;border:1px solid var(--border);border-radius:999px;overflow:hidden;background:var(--surface-2,var(--surface))}
+.op-fill{height:100%;background:var(--green,#238636);width:0%;transition:width .3s linear}
+.op-del{background:rgba(248,81,73,.16);text-decoration:line-through;border-radius:4px;padding:0 3px}
+.op-ins{background:rgba(63,185,80,.22);border-radius:4px;padding:0 3px}
+.op-chip{display:inline-block;border:1px solid var(--border);border-radius:999px;padding:4px 10px;margin:2px}
+.op-stat{display:inline-block;margin:0 14px 8px 0}.op-stat b{font-size:1.3rem;display:block}
+@media (max-width:767px){.op-body{padding:12px}.op-row .btn{flex:1 1 auto}.op-ko{font-size:1.4rem}#opOverlay{padding:6px}.op-sheet{max-height:calc(100dvh - 12px)}}
+</style>
+<script id="plus-studio-js">
+(function(){
+"use strict";
+/* Plus studio (2026-12-27): mobile one-tap today queue, speak/type
+   before reveal, 60s shadowing, weekday streak, capture inbox;
+   desktop drama line saver, writing correction diff, grammar
+   workspace, reading coverage, weekly review.
+   State: prog.meta.plus (backup/snapshot/cloud-sync carry it).
+   B1 content hidden until unlock; schedule launches go through
+   real controls so strict weekday gating is inherited. */
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+ return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function app(){return window.__ksbApp||{}}
+function prog(){return app().prog||{meta:{},hist:[],miss:[],time:{days:{}}}}
+function meta(){var a=app();if(a.ensureMeta)try{a.ensureMeta()}catch(e){}
+ var p=prog();if(!p.meta)p.meta={};return p.meta}
+function save(){try{if(app().saveProg)app().saveProg()}catch(e){}}
+function snap(label){try{if(window.autoSnap)window.autoSnap(label)}catch(e){}}
+function toast(m){try{if(window.toast)window.toast(m)}catch(e){}}
+function b1(){try{return !!(window.__ksbB1&&window.__ksbB1.unlocked())}catch(e){return false}}
+function todayKey(d){d=d||new Date();return d.getFullYear()+"-"+
+ String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function addDays(key,n){var d=new Date(key+"T12:00:00");d.setDate(d.getDate()+n);return todayKey(d)}
+function uid(){return "op-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8)}
+function normKo(s){return String(s||"").replace(/[\s.!?。…]+/g,"")}
+function speak(ko,rate){try{if(window.KoreanAudio)
+ window.KoreanAudio.playText(String(ko||"").replace(/[.!?]+$/,""),rate==null?0.9:rate,{})}catch(e){}}
+function stopAudio(){try{if(window.KoreanAudio)window.KoreanAudio.stop()}catch(e){}
+ try{if(app().micStopAll)app().micStopAll()}catch(e){}}
+
+var CAPS={attempts:500,captures:200,writing:100,shadow:365,grammar:100,reading:100};
+function cleanStr(s,n){return String(s==null?"":s).slice(0,n||300)}
+function sanitize(m){
+ if(!m||typeof m!=="object")return;
+ var p=m.plus;
+ if(!p||typeof p!=="object"||Array.isArray(p)){if(p)delete m.plus;return}
+ var out={v:1,attempts:[],shadow:[],captures:[],writing:[],grammar:[],reading:[],
+  reviews:{},queue:null,weekdayBest:0,lastAt:0};
+ function arr(k,fn){var a=Array.isArray(p[k])?p[k]:[];
+  out[k]=a.filter(function(x){return x&&typeof x==="object"}).slice(-CAPS[k]).map(fn)
+   .filter(Boolean)}
+ arr("attempts",function(x){return{itemId:cleanStr(x.itemId,160),ts:+x.ts||0,
+  input:["speak","type","gaveup"].indexOf(x.input)>=0?x.input:"type",
+  rating:["got","close","missed"].indexOf(x.rating)>=0?x.rating:"missed"}});
+ arr("shadow",function(x){return{date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:todayKey(),
+  ko:cleanStr(x.ko,200),reps:Math.max(0,Math.min(999,Math.floor(+x.reps)||0)),
+  seconds:Math.max(0,Math.min(3600,Math.floor(+x.seconds)||0)),ts:+x.ts||0}});
+ arr("captures",function(x){if(!cleanStr(x.ko,300).trim())return null;
+  return{id:cleanStr(x.id,60)||uid(),ko:cleanStr(x.ko,300),en:cleanStr(x.en,300),
+   note:cleanStr(x.note,200),title:cleanStr(x.title,120),ep:cleanStr(x.ep,60),
+   at:cleanStr(x.at,30),source:x.source==="drama"?"drama":(x.source==="reading"?"reading":"heard"),
+   status:["inbox","learning","saved"].indexOf(x.status)>=0?x.status:"inbox",
+   ts:+x.ts||0}});
+ arr("writing",function(x){return{ts:+x.ts||0,original:cleanStr(x.original,1200),
+  final:cleanStr(x.final,1200),notes:(Array.isArray(x.notes)?x.notes:[]).slice(0,12)
+   .map(function(n){return cleanStr(n,300)})}});
+ arr("grammar",function(x){return{patternId:cleanStr(x.patternId,60),ts:+x.ts||0,
+  sentences:(Array.isArray(x.sentences)?x.sentences:[]).slice(0,6)
+   .map(function(s){return cleanStr(s,200)}),done:!!x.done}});
+ arr("reading",function(x){return{storyId:cleanStr(x.storyId,80),ts:+x.ts||0,
+  coverage:Math.max(0,Math.min(100,Math.round(+x.coverage)||0)),
+  unknown:(Array.isArray(x.unknown)?x.unknown:[]).slice(0,60)
+   .map(function(s){return cleanStr(s,60)})}});
+ if(p.reviews&&typeof p.reviews==="object"&&!Array.isArray(p.reviews))
+  Object.keys(p.reviews).slice(-60).forEach(function(k){
+   if(/^\d{4}-W\d{2}$/.test(k)&&p.reviews[k]&&typeof p.reviews[k]==="object")
+    out.reviews[k]={focus:cleanStr(p.reviews[k].focus,30),ts:+p.reviews[k].ts||0}});
+ if(p.queue&&typeof p.queue==="object"&&/^\d{4}-\d{2}-\d{2}$/.test(p.queue.date||"")){
+  var steps={};var src=p.queue.steps&&typeof p.queue.steps==="object"?p.queue.steps:{};
+  Object.keys(src).slice(0,20).forEach(function(k){
+   if(["done","skipped","todo"].indexOf(src[k])>=0)steps[cleanStr(k,60)]=src[k]});
+  out.queue={date:p.queue.date,steps:steps,finishedAt:+p.queue.finishedAt||0}}
+ out.weekdayBest=Math.max(0,Math.min(10000,Math.floor(+p.weekdayBest)||0));
+ out.lastAt=Math.max(0,Math.floor(+p.lastAt)||0);
+ m.plus=out;
+}
+function mergePlus(ma,mb){
+ var a=ma&&ma.plus,b=mb&&mb.plus;
+ if(!a&&!b)return undefined;
+ var wrap={plus:JSON.parse(JSON.stringify(a||{}))};sanitize(wrap);a=wrap.plus;
+ wrap={plus:JSON.parse(JSON.stringify(b||{}))};sanitize(wrap);b=wrap.plus;
+ function union(k,keyFn){var seen={},out=[];
+  (b[k]||[]).concat(a[k]||[]).forEach(function(x){var key=keyFn(x);
+   if(!seen[key]){seen[key]=1;out.push(x)}});
+  return out.sort(function(x,y){return(x.ts||0)-(y.ts||0)}).slice(-CAPS[k])}
+ var out={v:1,
+  attempts:union("attempts",function(x){return x.ts+"|"+x.itemId+"|"+x.rating}),
+  shadow:union("shadow",function(x){return x.ts+"|"+x.ko}),
+  captures:union("captures",function(x){return x.id}),
+  writing:union("writing",function(x){return x.ts+"|"+x.original}),
+  grammar:union("grammar",function(x){return x.ts+"|"+x.patternId}),
+  reading:union("reading",function(x){return x.ts+"|"+x.storyId}),
+  reviews:Object.assign({},b.reviews,a.reviews),
+  queue:(a.queue&&b.queue)?(a.queue.date>=b.queue.date?a.queue:b.queue):(a.queue||b.queue),
+  weekdayBest:Math.max(a.weekdayBest||0,b.weekdayBest||0),
+  lastAt:Math.max(a.lastAt||0,b.lastAt||0)};
+ /* capture status: saved/learning beats inbox on either device */
+ var byId={};out.captures.forEach(function(c){byId[c.id]=c});
+ (b.captures||[]).forEach(function(c){var cur=byId[c.id];
+  if(cur&&cur.status==="inbox"&&c.status!=="inbox")cur.status=c.status});
+ return out;
+}
+window.__ksbPlusSanitize=sanitize;
+window.__ksbPlusMerge=mergePlus;
+function state(){var m=meta();
+ if(!m.plus||typeof m.plus!=="object"||!Array.isArray(m.plus.captures)
+  ||!Array.isArray(m.plus.writing)||!Array.isArray(m.plus.attempts)){
+  if(!m.plus||typeof m.plus!=="object")m.plus={v:1};sanitize(m)}
+ return m.plus}
+function touch(){state().lastAt=Date.now()}
+
+/* ---------- pools ---------- */
+function pool(){
+ var seen={},out=[];
+ function add(ko,en,src){ko=String(ko||"").trim();en=String(en||"").trim();
+  if(!ko||!en)return;var k=normKo(ko);if(seen[k])return;seen[k]=1;
+  out.push({id:src+":"+k,ko:ko,en:en,src:src})}
+ state().captures.forEach(function(c){if(c.status==="learning")add(c.ko,c.en,"capture")});
+ (app().saved||[]).forEach(function(s){add(s.ko,s.en,"saved")});
+ try{var abg=meta().abg;((abg&&abg.diary)||[]).slice(-10).forEach(function(d){
+  (d.items||[]).forEach(function(it){add(it.ko,it.en,"diary")})})}catch(e){}
+ try{if(window.__ksbDictation)window.__ksbDictation.pool()
+  .forEach(function(x){add(x.ko,x.en,"dictation")})}catch(e){}
+ return out;
+}
+function pick(n,seedText){
+ var p=pool().slice();if(!p.length)return[];
+ var seed=0,s=String(seedText||todayKey());
+ for(var i=0;i<s.length;i++)seed=(seed*31+s.charCodeAt(i))>>>0;
+ function rnd(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
+ for(var j=p.length-1;j>0;j--){var k=Math.floor(rnd()*(j+1));
+  var t=p[j];p[j]=p[k];p[k]=t}
+ return p.slice(0,Math.min(n,p.length));
+}
+
+/* ---------- weekday streak ---------- */
+function activeDays(){
+ var days={},p=prog();
+ Object.keys((p.time&&p.time.days)||{}).forEach(function(k){
+  if(p.time.days[k]>0)days[k]=1});
+ (p.hist||[]).forEach(function(h){if(h&&h[0])days[todayKey(new Date(h[0]))]=1});
+ var dc=meta().dictation;Object.keys((dc&&dc.days)||{}).forEach(function(k){days[k]=1});
+ state().shadow.forEach(function(x){days[x.date]=1});
+ return days;
+}
+function weekdayStreak(){
+ var days=activeDays(),today=todayKey();
+ function isWeekday(k){var d=new Date(k+"T12:00:00").getDay();return d>=1&&d<=5}
+ var cur=0,k=today;
+ if(isWeekday(k)&&!days[k])k=addDays(k,-1); /* today not done yet: not broken */
+ var guard=0;
+ while(guard++<800){if(isWeekday(k)){if(days[k])cur++;else break}k=addDays(k,-1)}
+ var best=cur,run=0,keys=Object.keys(days).sort();
+ if(keys.length){var start=keys[0],end=today,kk=start;guard=0;
+  while(kk<=end&&guard++<3000){if(isWeekday(kk)){
+    if(days[kk]){run++;if(run>best)best=run}else run=0}kk=addDays(kk,1)}}
+ var st=state();if(best>st.weekdayBest){st.weekdayBest=best}
+ /* Mon-Fri pills for this week */
+ var dow=new Date(today+"T12:00:00").getDay();
+ var monday=addDays(today,-((dow+6)%7)),pills=[];
+ ["Mon","Tue","Wed","Thu","Fri"].forEach(function(label,i){
+  var dk=addDays(monday,i);pills.push({label:label,date:dk,on:!!days[dk],
+   future:dk>today})});
+ var weekendBonus=!!(days[addDays(monday,5)]||days[addDays(monday,6)]);
+ return{cur:cur,best:Math.max(best,st.weekdayBest||0),pills:pills,
+  weekendBonus:weekendBonus};
+}
+
+/* ---------- overlay shell ---------- */
+var TABS=[["today","Today queue"],["produce","Produce"],["shadow","Shadow 60s"],
+ ["capture","Capture"],["drama","Drama lines"],["write","Writing diff"],
+ ["grammar","Grammar"],["reading","Reading"],["week","Weekly review"]];
+var curTab="today",overlay=null;
+function ensureOverlay(){
+ if(overlay&&document.body.contains(overlay))return overlay;
+ overlay=document.createElement("div");overlay.id="opOverlay";overlay.hidden=true;
+ overlay.innerHTML='<div class="op-sheet" role="dialog" aria-modal="true" aria-label="Studio">'
+  +'<div class="op-head"><h2>Studio</h2>'
+  +'<span class="op-muted">queue · produce · shadow · capture · drama · writing</span>'
+  +'<button class="btn" id="opClose" aria-label="Close studio">Close</button></div>'
+  +'<div class="op-tabs" role="tablist">'+TABS.map(function(t){
+    return '<button class="op-tab" role="tab" data-op-tab="'+t[0]+'">'+t[1]+"</button>"
+   }).join("")+'</div><div class="op-body" id="opBody"></div></div>';
+ document.body.appendChild(overlay);
+ overlay.addEventListener("click",function(e){
+  if(e.target===overlay)close();
+  var t=e.target.closest?e.target.closest("[data-op-tab]"):null;
+  if(t)open(t.dataset.opTab);
+ });
+ $("opClose").onclick=close;
+ document.addEventListener("keydown",function(e){
+  if(e.key==="Escape"&&overlay&&!overlay.hidden)close()});
+ return overlay;
+}
+function open(tab){
+ ensureOverlay();overlay.hidden=false;curTab=tab||curTab;
+ Array.prototype.forEach.call(overlay.querySelectorAll("[data-op-tab]"),function(b){
+  b.setAttribute("aria-selected",b.dataset.opTab===curTab?"true":"false")});
+ stopShadowTimer();
+ ({today:renderToday,produce:renderProduce,shadow:renderShadow,
+   capture:renderCapture,drama:renderDrama,write:renderWrite,
+   grammar:renderGrammar,reading:renderReading,week:renderWeek}[curTab]||renderToday)();
+ var body=$("opBody");if(body)body.scrollTop=0;
+}
+function close(){stopAudio();stopShadowTimer();if(overlay)overlay.hidden=true;
+ paintHome()}
+function body(html){var b=$("opBody");if(b)b.innerHTML=html;return b}
+function btn(id,label,cls){return '<button class="btn '+(cls||"")+'" id="'+id+'">'+label+"</button>"}
+
+/* ---------- 1. today queue ---------- */
+var MODE_LABEL={course:"Course lesson",clause:"Clause Combiner",longform:"Long-form 과제",
+ diary:"일기 Diary",story:"Story Chain",speak:"Speak / shadow",assignments:"과제",
+ modifier:"Noun-Modifier",predict:"Predict particles",game:"Game",mistakes:"Mistakes"};
+function queueSteps(){
+ var steps=[],sched=window.__ksbSchedule;
+ var required=[];try{required=sched?sched.requiredToday():[]}catch(e){}
+ required.forEach(function(mode){
+  var done=false;try{done=sched.doneToday(mode)}catch(e){}
+  steps.push({id:"mode:"+mode,kind:"mode",mode:mode,
+   label:MODE_LABEL[mode]||mode,detail:"Today's scheduled work",done:done})});
+ if(!required.length)steps.push({id:"mode:free",kind:"mode",mode:"dictation",
+  label:"Daily dictation",detail:"Free day — optional, no debt",done:false});
+ steps.push({id:"produce",kind:"tab",tab:"produce",label:"Produce 5 sentences",
+  detail:"Speak or type before you reveal"});
+ steps.push({id:"shadow",kind:"tab",tab:"shadow",label:"Shadow 60 seconds",
+  detail:"One line, out loud, on loop"});
+ var dc=meta().dictation,doneDict=!!(dc&&dc.days&&dc.days[todayKey()]);
+ steps.push({id:"dictation",kind:"mode",mode:"dictation",label:"Daily dictation",
+  detail:"5 short sentences",done:doneDict});
+ var inbox=state().captures.filter(function(c){return c.status==="inbox"}).length;
+ if(inbox)steps.push({id:"capture",kind:"tab",tab:"capture",
+  label:"Triage 1 capture",detail:inbox+" waiting in your inbox"});
+ else steps.push({id:"review",kind:"mode",mode:"review",label:"Review saved phrases",
+  detail:"Due cards first"});
+ return steps;
+}
+function queueState(){
+ var st=state(),tk=todayKey();
+ if(!st.queue||st.queue.date!==tk)st.queue={date:tk,steps:{},finishedAt:0};
+ return st.queue;
+}
+function launchMode(mode){
+ close();
+ if(mode==="course"){app().showScreen&&app().showScreen("course");return}
+ if(mode==="assignments"||mode==="longform"){
+  app().showScreen&&app().showScreen("assignments");
+  if(mode==="longform")setTimeout(function(){
+   var f=document.querySelector('[data-asg-filter="long"]');if(f)f.click()},350);
+  return}
+ app().showScreen&&app().showScreen("practice");
+ setTimeout(function(){
+  var schedBtn=document.querySelector('[data-sched-go="'+mode+'"]');
+  if(schedBtn){schedBtn.click();return}
+  var tab=document.querySelector('[data-tab="'+mode+'"]');if(tab)tab.click()},80);
+}
+function renderToday(){
+ var q=queueState(),steps=queueSteps(),ws=weekdayStreak();
+ var doneCount=steps.filter(function(s){
+  return s.done||q.steps[s.id]==="done"||q.steps[s.id]==="skipped"}).length;
+ var html='<div class="op-card"><h3>Today queue</h3>'
+  +'<p class="op-muted">One tap, small steps. Skip is always free — '
+  +'unfinished queue steps never become debt. Scheduled work still '
+  +'follows the strict weekday plan.</p>'
+  +'<div class="op-pills">'+ws.pills.map(function(p){
+    return '<span class="op-pill'+(p.on?" on":"")+'">'+p.label+"</span>"}).join("")
+  +(ws.weekendBonus?'<span class="op-pill bonus">Weekend bonus</span>':"")
+  +'</div><p>Weekday streak: <b>'+ws.cur+"</b> · best "+ws.best
+  +' <span class="op-muted">(Mon–Fri only; weekends never break it)</span></p>'
+  +'<div class="op-bar" aria-label="Queue progress"><div class="op-fill" style="width:'
+  +Math.round(100*doneCount/Math.max(1,steps.length))+'%"></div></div>'
+  +'<p class="op-muted">'+doneCount+" of "+steps.length+" steps</p></div>";
+ steps.forEach(function(s,i){
+  var st=s.done?"done":(q.steps[s.id]||"todo");
+  html+='<div class="op-step '+st+'"><div class="op-grow"><b>'+(i+1)+". "
+   +esc(s.label)+'</b><br><span class="op-muted">'+esc(s.detail)
+   +(st==="done"?" · done":st==="skipped"?" · skipped":"")+"</span></div>"
+   +(st==="todo"
+     ?'<button class="btn primary" data-op-go="'+esc(s.id)+'">Start</button>'
+      +'<button class="btn" data-op-skip="'+esc(s.id)+'">Skip</button>'
+     :'<button class="btn" data-op-undo="'+esc(s.id)+'">Undo</button>')
+   +"</div>"});
+ body(html);
+ Array.prototype.forEach.call(document.querySelectorAll("[data-op-go]"),function(b){
+  b.onclick=function(){var s=steps.filter(function(x){return x.id===b.dataset.opGo})[0];
+   if(!s)return;if(s.kind==="tab")open(s.tab);else launchMode(s.mode)}});
+ Array.prototype.forEach.call(document.querySelectorAll("[data-op-skip]"),function(b){
+  b.onclick=function(){q.steps[b.dataset.opSkip]="skipped";touch();save();renderToday()}});
+ Array.prototype.forEach.call(document.querySelectorAll("[data-op-undo]"),function(b){
+  b.onclick=function(){delete q.steps[b.dataset.opUndo];touch();save();renderToday()}});
+ if(doneCount===steps.length&&!q.finishedAt){
+  q.finishedAt=Date.now();touch();save();snap("After today queue · "+todayKey())}
+}
+
+/* ---------- 2. speak/type before reveal ---------- */
+var prod=null;
+function renderProduce(){
+ if(!prod||prod.finished){
+  prod={items:pick(5,"produce-"+todayKey()+"-"+Date.now()),i:0,revealed:false,
+   composer:null,finished:false,results:[]};
+ }
+ if(!prod.items.length){body('<div class="op-card"><h3>Produce</h3>'
+  +'<p>Save a phrase or capture a line first, then produce it from memory.</p></div>');return}
+ if(prod.i>=prod.items.length){
+  var got=prod.results.filter(function(r){return r==="got"}).length;
+  body('<div class="op-card"><h3>Produce done</h3><p>'+got+" of "
+   +prod.items.length+' from memory.</p><div class="op-row">'
+   +btn("opProdAgain","5 more","primary")+btn("opProdQueue","Back to queue")
+   +"</div></div>");
+  prod.finished=true;
+  $("opProdAgain").onclick=function(){prod=null;renderProduce()};
+  $("opProdQueue").onclick=function(){open("today")};
+  return;
+ }
+ var it=prod.items[prod.i];
+ var html='<div class="op-card"><p class="op-muted">Produce '+(prod.i+1)+" of "
+  +prod.items.length+" · say or type it in Korean — no audio, no Korean shown yet</p>"
+  +'<p class="op-ko" lang="en">'+esc(it.en)+"</p>";
+ if(!prod.revealed){
+  html+='<div class="typeout" id="opProdOut" tabindex="0" aria-label="Your Korean answer"></div>'
+   +'<div id="opProdKbWrap"></div>'
+   +'<div class="op-row">'+btn("opProdReveal","Reveal","primary")
+   +btn("opProdGive","Give up")+"</div>"
+   +'<p class="op-muted" id="opProdMsg">Type with the keyboard, your English keys, or the mic. Reveal unlocks after an attempt.</p>';
+ }else{
+  html+='<p class="op-ko" data-no-reduce>'+esc(it.ko)+"</p>"
+   +'<p class="op-muted">Your attempt: <span data-no-reduce>'
+   +esc(prod.attempt||"(gave up)")+"</span></p>"
+   +(prod.diffHtml||"")
+   +'<div class="op-row">'+btn("opProdHear","Hear it")
+   +btn("opProdGot","Got it","primary")+btn("opProdClose","Close")
+   +btn("opProdMissed","Missed")+"</div>";
+ }
+ html+="</div>";
+ body(html);
+ if(!prod.revealed){
+  var a=app();prod.composer=a.makeComposer?a.makeComposer():null;
+  var out=$("opProdOut");
+  function paintOut(){if(out&&prod.composer&&a.typeOutHTML)
+   out.innerHTML=a.typeOutHTML(prod.composer)}
+  if(a.hangulKeyboardHTML&&a.wireKeyboard){
+   $("opProdKbWrap").innerHTML=a.hangulKeyboardHTML("opProdKb");
+   a.wireKeyboard("opProdKb",prod.composer,paintOut);
+  }
+  paintOut();
+  if(out){out.focus();
+   out.onkeydown=function(e){
+    if(e.key==="Backspace"){e.preventDefault();prod.composer.backspace()}
+    else if(e.key===" "){e.preventDefault();prod.composer.space()}
+    else if(e.key==="Enter"){e.preventDefault();reveal(false);return}
+    else if(a.QWERTY&&a.QWERTY[e.key]){e.preventDefault();
+     prod.composer.input(a.QWERTY[e.key])}
+    else return;paintOut()}}
+  function reveal(gaveUp){
+   var attempt=prod.composer?prod.composer.value.trim():"";
+   if(!gaveUp&&!attempt){$("opProdMsg").textContent=
+    "Try first — type or say something, then reveal.";return}
+   prod.attempt=attempt;prod.gaveUp=gaveUp;prod.revealed=true;
+   try{var d=a.speakingDiff?a.speakingDiff(attempt,[it.ko]):null;
+    prod.diffHtml=d&&a.speakingDiffHTML?a.speakingDiffHTML(d):""}catch(e){prod.diffHtml=""}
+   renderProduce();
+  }
+  $("opProdReveal").onclick=function(){reveal(false)};
+  $("opProdGive").onclick=function(){reveal(true)};
+ }else{
+  $("opProdHear").onclick=function(){speak(it.ko,0.9)};
+  function rate(r){
+   var st=state();
+   st.attempts.push({itemId:it.id,ts:Date.now(),
+    input:prod.gaveUp?"gaveup":"type",rating:r});
+   if(st.attempts.length>CAPS.attempts)st.attempts=st.attempts.slice(-CAPS.attempts);
+   if(r!=="got"){
+    var today=todayKey(),already=st.attempts.some(function(x){
+     return x.itemId===it.id&&x.rating!=="got"&&
+      todayKey(new Date(x.ts))===today&&x!==st.attempts[st.attempts.length-1]});
+    if(!already&&window.logMiss)try{window.logMiss({type:"produce",
+     feat:"skill:produce",ko:it.ko,en:it.en,wrong:prod.attempt||"",
+     note:"Produce before reveal"},false)}catch(e){}
+   }
+   try{app().awardXP&&app().awardXP(r==="got"?6:r==="close"?3:1,null,
+    {mode:"produce",kind:"production",correct:r==="got"})}catch(e){}
+   prod.results.push(r);prod.i++;prod.revealed=false;prod.attempt="";
+   prod.diffHtml="";touch();save();
+   if(prod.i>=prod.items.length){
+    var q=queueState();q.steps.produce="done";save();
+    snap("After produce · "+todayKey())}
+   renderProduce();
+  }
+  $("opProdGot").onclick=function(){rate("got")};
+  $("opProdClose").onclick=function(){rate("close")};
+  $("opProdMissed").onclick=function(){rate("missed")};
+ }
+}
+
+/* ---------- 3. 60s shadowing ---------- */
+var shadow=null,shadowTimer=null;
+function stopShadowTimer(){if(shadowTimer){clearInterval(shadowTimer);shadowTimer=null}}
+function renderShadow(preset){
+ if(preset)shadow={item:preset,reps:0,left:60,running:false,started:false};
+ if(!shadow||shadow.done){
+  var items=pick(1,"shadow-"+Date.now());
+  shadow={item:items[0]||{ko:"오늘도 천천히 말해요.",en:"I speak slowly today too."},
+   reps:0,left:60,running:false,started:false,done:false};
+ }
+ var it=shadow.item;
+ var shown=shadow.reps>=3?it.ko.split(" ").slice(0,2).join(" ")+" …":it.ko;
+ body('<div class="op-card"><p class="op-muted">Shadow 60 seconds · listen, '
+  +'speak along out loud, repeat. Text fades after 3 reps.</p>'
+  +'<p class="op-ko" data-no-reduce>'+esc(shown)+"</p>"
+  +'<p class="op-muted">'+esc(it.en)+"</p>"
+  +'<div class="op-bar"><div class="op-fill" id="opShadowFill" style="width:'
+  +Math.round(100*(60-shadow.left)/60)+'%"></div></div>'
+  +'<p><b id="opShadowLeft">'+shadow.left+"s</b> · reps <b id=\"opShadowReps\">"
+  +shadow.reps+"</b></p>"
+  +'<div class="op-row">'+btn("opShadowPlay","Play + start","primary")
+  +btn("opShadowSlow","Slow")+btn("opShadowAgain","Again")
+  +btn("opShadowNew","New line")+btn("opShadowEnd","End — done")+"</div>"
+  +'<p class="op-muted">Unscored practice. Ending early still counts.</p></div>');
+ function tick(){
+  shadow.left=Math.max(0,shadow.left-1);
+  var l=$("opShadowLeft"),f=$("opShadowFill");
+  if(l)l.textContent=shadow.left+"s";
+  if(f)f.style.width=Math.round(100*(60-shadow.left)/60)+"%";
+  if(shadow.left<=0)finishShadow();
+ }
+ function startTimer(){if(shadowTimer)return;shadow.started=true;
+  shadowTimer=setInterval(tick,1000)}
+ function play(rate){speak(it.ko,rate);shadow.reps++;
+  var r=$("opShadowReps");if(r)r.textContent=shadow.reps;
+  if(shadow.reps===3)renderShadowKeep();
+  startTimer()}
+ function renderShadowKeep(){var keep=shadow;renderShadow();
+  shadow=keep;var l=$("opShadowLeft");if(l)l.textContent=shadow.left+"s"}
+ $("opShadowPlay").onclick=function(){play(0.9)};
+ $("opShadowSlow").onclick=function(){play(0.55)};
+ $("opShadowAgain").onclick=function(){play(0.9)};
+ $("opShadowNew").onclick=function(){stopShadowTimer();stopAudio();
+  shadow=null;renderShadow()};
+ $("opShadowEnd").onclick=finishShadow;
+ function finishShadow(){
+  stopShadowTimer();stopAudio();
+  if(shadow.done)return;shadow.done=true;
+  var st=state();
+  st.shadow.push({date:todayKey(),ko:it.ko,reps:shadow.reps,
+   seconds:60-shadow.left,ts:Date.now()});
+  if(st.shadow.length>CAPS.shadow)st.shadow=st.shadow.slice(-CAPS.shadow);
+  var q=queueState();q.steps.shadow="done";touch();save();
+  try{app().awardXP&&app().awardXP(5,null,{mode:"speak",kind:"production",
+   correct:true})}catch(e){}
+  snap("After shadowing · "+todayKey());
+  body('<div class="op-card"><h3>Shadowing done</h3><p>'+shadow.reps
+   +" reps · "+(60-shadow.left)+' seconds.</p><div class="op-row">'
+   +btn("opShadowMore","Another line","primary")
+   +btn("opShadowQueue","Back to queue")+"</div></div>");
+  $("opShadowMore").onclick=function(){shadow=null;renderShadow()};
+  $("opShadowQueue").onclick=function(){open("today")};
+ }
+}
+
+/* ---------- 5. capture inbox + 6. drama lines ---------- */
+function addCapture(c){
+ var st=state(),k=normKo(c.ko);
+ var dup=st.captures.some(function(x){return normKo(x.ko)===k});
+ if(dup){toast("Already captured");return false}
+ st.captures.push({id:uid(),ko:c.ko.trim(),en:(c.en||"").trim(),
+  note:(c.note||"").trim(),title:(c.title||"").trim(),ep:(c.ep||"").trim(),
+  at:(c.at||"").trim(),source:c.source||"heard",status:"inbox",ts:Date.now()});
+ if(st.captures.length>CAPS.captures)st.captures=st.captures.slice(-CAPS.captures);
+ touch();save();toast("Captured");return true;
+}
+function captureCard(c,drama){
+ return '<div class="op-card"><p class="op-ko" data-no-reduce>'+esc(c.ko)+"</p>"
+  +(c.en?'<p class="op-muted">'+esc(c.en)+"</p>":"")
+  +'<p class="op-muted">'+esc([c.title,c.ep,c.at,c.note].filter(Boolean).join(" · ")
+   ||c.source)+" · "+esc(c.status)+"</p>"
+  +'<div class="op-row">'
+  +'<button class="btn" data-op-hear="'+c.id+'">Hear it</button>'
+  +'<button class="btn" data-op-shadowcap="'+c.id+'">Shadow 60s</button>'
+  +'<button class="btn" data-op-testcap="'+c.id+'">Test me</button>'
+  +(c.status==="inbox"
+    ?'<button class="btn primary" data-op-learn="'+c.id+'">Learn it</button>'
+     +'<button class="btn" data-op-savecap="'+c.id+'">Save phrase</button>'
+    :"")
+  +'<button class="btn" data-op-delcap="'+c.id+'">Delete</button>'
+  +"</div></div>";
+}
+function wireCaptures(rerender){
+ function find(id){return state().captures.filter(function(c){return c.id===id})[0]}
+ function each(attr,fn){Array.prototype.forEach.call(
+  document.querySelectorAll("["+attr+"]"),function(b){
+   b.onclick=function(){fn(find(b.getAttribute(attr)),b)}})}
+ each("data-op-hear",function(c){if(c)speak(c.ko,0.9)});
+ each("data-op-shadowcap",function(c){if(c){open("shadow");
+  renderShadow({ko:c.ko,en:c.en||""})}});
+ each("data-op-testcap",function(c){if(c){prod={items:[{id:"capture:"+normKo(c.ko),
+  ko:c.ko,en:c.en||"Say it in Korean"}],i:0,revealed:false,finished:false,
+  results:[]};open("produce")}});
+ each("data-op-learn",function(c){if(c){c.status="learning";touch();save();
+  var q=queueState();q.steps.capture="done";save();setTimeout(rerender,60)}});
+ each("data-op-savecap",function(c){if(c){c.status="saved";touch();save();
+  if(window.__ksbSavePhrase)window.__ksbSavePhrase(c.ko,c.en,
+   c.source==="drama"?"드라마"+(c.title?" · "+c.title:""):"Capture");
+  setTimeout(rerender,60)}});
+ each("data-op-delcap",function(c){if(c){var st=state();
+  st.captures=st.captures.filter(function(x){return x.id!==c.id});
+  touch();save();setTimeout(rerender,60)}});
+}
+function renderCapture(){
+ var caps=state().captures.filter(function(c){return c.source!=="drama"})
+  .slice().reverse();
+ body('<div class="op-card"><h3>Capture inbox</h3>'
+  +'<p class="op-muted">Heard a line? Drop it here in seconds, triage later. '
+  +'No auto-translation — meaning is yours to add.</p>'
+  +'<label>Korean line<input class="op-input" id="opCapKo" data-no-reduce '
+  +'placeholder="Paste or type the line"></label>'
+  +'<label>Meaning (optional)<input class="op-input" id="opCapEn" '
+  +'placeholder="What it means"></label>'
+  +'<label>Note (optional)<input class="op-input" id="opCapNote" '
+  +'placeholder="Where you heard it"></label>'
+  +'<div class="op-row">'+btn("opCapAdd","Capture","primary")+"</div></div>"
+  +(caps.length?caps.map(function(c){return captureCard(c)}).join("")
+   :'<div class="op-card"><p class="op-muted">Inbox empty.</p></div>'));
+ $("opCapAdd").onclick=function(){
+  var ko=$("opCapKo").value.trim();if(!ko){toast("Add the Korean line first");return}
+  if(addCapture({ko:ko,en:$("opCapEn").value,note:$("opCapNote").value,
+   source:"heard"}))renderCapture()};
+ wireCaptures(renderCapture);
+}
+function renderDrama(){
+ var caps=state().captures.filter(function(c){return c.source==="drama"})
+  .slice().reverse();
+ var suggestions=[];
+ try{
+  var all=window.__KSB_ASSIGNMENTS||[];
+  all.filter(function(a){return a.drama&&a.shadow&&
+   !(window.__ksbB1&&window.__ksbB1.lockedAssignment(a))})
+   .slice(0,6).forEach(function(a){
+    suggestions.push({ko:a.shadow.ko,en:a.shadow.en||"",title:a.title||""})});
+ }catch(e){}
+ body('<div class="op-card"><h3>Drama line saver</h3>'
+  +'<p class="op-muted">Watching with Korean subtitles? Save the line here, '
+  +'then shadow it or test yourself. Unscored — it never passes 과제 for you.</p>'
+  +'<label>Korean line<input class="op-input" id="opDrKo" data-no-reduce '
+  +'placeholder="Paste the subtitle line"></label>'
+  +'<label>Meaning (optional)<input class="op-input" id="opDrEn"></label>'
+  +'<label>Title<input class="op-input" id="opDrTitle" placeholder="Drama title"></label>'
+  +'<label>Episode / time<input class="op-input" id="opDrEp" '
+  +'placeholder="e.g. ep 3 · 12:40"></label>'
+  +'<div class="op-row">'+btn("opDrAdd","Save line","primary")+"</div></div>"
+  +(suggestions.length?'<div class="op-card"><h3>Lines from your 과제</h3>'
+    +suggestions.map(function(s,i){
+      return '<div class="op-step"><div class="op-grow"><span data-no-reduce>'
+       +esc(s.ko)+'</span><br><span class="op-muted">'+esc(s.en)
+       +(s.title?" · "+esc(s.title):"")+'</span></div>'
+       +'<button class="btn" data-op-suggest="'+i+'">Save</button></div>'}).join("")
+    +"</div>":"")
+  +(caps.length?caps.map(function(c){return captureCard(c,true)}).join("")
+   :'<div class="op-card"><p class="op-muted">No drama lines yet.</p></div>'));
+ $("opDrAdd").onclick=function(){
+  var ko=$("opDrKo").value.trim();if(!ko){toast("Add the Korean line first");return}
+  var ep=$("opDrEp").value;
+  if(addCapture({ko:ko,en:$("opDrEn").value,title:$("opDrTitle").value,
+   ep:ep,source:"drama"}))renderDrama()};
+ Array.prototype.forEach.call(document.querySelectorAll("[data-op-suggest]"),function(b){
+  b.onclick=function(){var s=suggestions[+b.dataset.opSuggest];
+   if(s&&addCapture({ko:s.ko,en:s.en,title:s.title,source:"drama"}))renderDrama()}});
+ wireCaptures(renderDrama);
+}
+
+/* ---------- 7. writing correction diff ---------- */
+function wordDiff(a,b){
+ var A=String(a).split(/\s+/).filter(Boolean),
+     B=String(b).split(/\s+/).filter(Boolean);
+ var dp=[];for(var i=0;i<=A.length;i++){dp.push([]);dp[i][0]=0}
+ for(var j=0;j<=B.length;j++)dp[0][j]=0;
+ for(i=1;i<=A.length;i++)for(j=1;j<=B.length;j++)
+  dp[i][j]=A[i-1]===B[j-1]?dp[i-1][j-1]+1:Math.max(dp[i-1][j],dp[i][j-1]);
+ var out=[];i=A.length;j=B.length;
+ while(i>0||j>0){
+  if(i>0&&j>0&&A[i-1]===B[j-1]){out.unshift(esc(A[i-1]));i--;j--}
+  else if(j>0&&(i===0||dp[i][j-1]>=dp[i-1][j])){
+   out.unshift('<span class="op-ins">'+esc(B[j-1])+"</span>");j--}
+  else{out.unshift('<span class="op-del">'+esc(A[i-1])+"</span>");i--}
+ }
+ return out.join(" ");
+}
+var writeResult=null;
+function renderWrite(){
+ var html='<div class="op-card"><h3>Writing correction diff</h3>'
+  +'<p class="op-muted">Write 1–3 sentences. Offline pattern correction only — '
+  +'not a full grammar checker. Or paste your own corrected version below '
+  +'to see the diff.</p>'
+  +'<label>Your Korean<textarea class="op-area" id="opWrIn" data-no-reduce '
+  +'placeholder="오늘 저는 학교에 갔어요."></textarea></label>'
+  +'<label>Your corrected version (optional)<textarea class="op-area" '
+  +'id="opWrMine" data-no-reduce></textarea></label>'
+  +'<div class="op-row">'+btn("opWrCheck","Check","primary")+"</div></div>";
+ if(writeResult){
+  html+='<div class="op-card"><h3>Diff</h3><p class="op-ko" data-no-reduce>'
+   +writeResult.diff+'</p><p data-no-reduce>'+esc(writeResult.final)+"</p>"
+   +(writeResult.notes.length?'<ul>'+writeResult.notes.map(function(n){
+      return "<li>"+esc(n)+"</li>"}).join("")+"</ul>"
+     :'<p class="op-muted">No known pattern found — that does not prove '
+      +'it is correct.</p>')
+   +'<div class="op-row">'+btn("opWrAccept","Accept + save chunk","primary")
+   +btn("opWrHear","Hear corrected")+"</div></div>";
+ }
+ var past=state().writing.slice(-3).reverse();
+ if(past.length)html+='<div class="op-card"><h3>Recent</h3>'+past.map(function(w){
+  return '<p data-no-reduce>'+esc(w.final)+"</p>"}).join("")+"</div>";
+ body(html);
+ $("opWrCheck").onclick=function(){
+  var raw=$("opWrIn").value.trim();if(!raw){toast("Write something first");return}
+  var mine=$("opWrMine").value.trim(),final,notes=[];
+  if(mine){final=mine}
+  else if(window.__ksbABG&&window.__ksbABG.correctSentence){
+   var parts=window.__ksbABG.splitSentences(raw);
+   final=parts.map(function(s){var r=window.__ksbABG.correctSentence(s);
+    (r.notes||[]).forEach(function(n){if(notes.indexOf(n)<0)notes.push(n)});
+    return r.ko}).join(" ");
+  }else final=raw;
+  writeResult={original:raw,final:final,notes:notes,diff:wordDiff(raw,final)};
+  renderWrite();
+ };
+ if(writeResult){
+  $("opWrHear").onclick=function(){speak(writeResult.final,0.9)};
+  $("opWrAccept").onclick=function(){
+   var st=state();
+   st.writing.push({ts:Date.now(),original:writeResult.original,
+    final:writeResult.final,notes:writeResult.notes});
+   if(st.writing.length>CAPS.writing)st.writing=st.writing.slice(-CAPS.writing);
+   if(normKo(writeResult.original)!==normKo(writeResult.final)&&window.logMiss)
+    try{window.logMiss({type:"writing",feat:"skill:type",ko:writeResult.final,
+     en:"",wrong:writeResult.original,note:writeResult.notes.join(" ")},false)}catch(e){}
+   if(window.__ksbSavePhrase)window.__ksbSavePhrase(writeResult.final,"","Writing");
+   touch();save();snap("After writing diff · "+todayKey());
+   toast("Saved");writeResult=null;renderWrite();
+  };
+ }
+}
+
+/* ---------- 8. grammar workspace ---------- */
+var PATTERNS=[
+ {id:"want",label:"-고 싶어요",hint:"want to…",ex:"집에 가고 싶어요.",
+  contrast:{q:"I want to eat.",opts:["밥을 먹고 싶어요.","밥을 먹어서 싶어요."],a:0}},
+ {id:"past",label:"-았/었어요",hint:"past tense",ex:"어제 친구를 만났어요.",
+  contrast:{q:"I watched a movie yesterday.",opts:["어제 영화를 봐요.","어제 영화를 봤어요."],a:1}},
+ {id:"will",label:"-(으)ㄹ 거예요",hint:"will / probably",ex:"내일 비가 올 거예요.",
+  contrast:{q:"Tomorrow I will rest.",opts:["내일 쉴 거예요.","내일 쉬었 거예요."],a:0}},
+ {id:"may",label:"-아/어도 돼요?",hint:"may I…?",ex:"사진을 찍어도 돼요?",
+  contrast:{q:"May I sit here?",opts:["여기 앉아도 돼요?","여기 앉으면 돼요?"],a:0}},
+ {id:"ing",label:"-고 있어요",hint:"am doing now",ex:"저는 노래를 듣고 있어요.",
+  contrast:{q:"I am studying now.",opts:["지금 공부해 있어요.","지금 공부하고 있어요."],a:1}},
+ {id:"place",label:"-에 / -에서",hint:"go to / do at",ex:"학교에 가요. 집에서 쉬어요.",
+  contrast:{q:"I eat at home.",opts:["집에 먹어요.","집에서 먹어요."],a:1}},
+ {id:"with",label:"-랑 / -하고",hint:"with (person)",ex:"친구랑 영화를 봤어요.",
+  contrast:{q:"I go with my friend.",opts:["친구랑 가요.","친구를 가요."],a:0}},
+ {id:"because-a2",label:"-아/어서",hint:"because / so",ex:"피곤해서 일찍 잤어요.",
+  contrast:{q:"Because it rained, I stayed home.",opts:["비가 와서 집에 있었어요.","비가 오면 집에 있었어요."],a:0}}
+];
+var gram={pattern:PATTERNS[0],sentences:[],composer:null,contrastDone:false};
+function renderGrammar(){
+ var weak=[];
+ try{weak=(app().weakFeats?app().weakFeats(3):[]).map(function(w){
+  return w.f?w.f.label:w.label}).filter(Boolean)}catch(e){}
+ var html='<div class="op-card"><h3>Grammar workspace</h3>'
+  +'<p class="op-muted">Pick a pattern, build 3 of your own sentences, '
+  +'hear each, save the best. Free production, not recognition.</p>'
+  +(weak.length?'<p>Weak spots right now: '+weak.map(function(w){
+     return '<span class="op-chip">'+esc(w)+"</span>"}).join("")+"</p>":"")
+  +'<div class="op-row">'+PATTERNS.map(function(p){
+     return '<button class="btn'+(gram.pattern.id===p.id?" primary":"")
+      +'" data-op-pattern="'+p.id+'">'+esc(p.label)+"</button>"}).join("")+"</div>"
+  +'<p><b>'+esc(gram.pattern.label)+'</b> <span class="op-muted">'
+  +esc(gram.pattern.hint)+'</span></p><p class="op-ko" data-no-reduce>'
+  +esc(gram.pattern.ex)+'</p><div class="op-row">'+btn("opGramHearEx","Hear example")
+  +"</div>"
+  +'<div class="typeout" id="opGramOut" tabindex="0" aria-label="Your sentence"></div>'
+  +'<div id="opGramKbWrap"></div>'
+  +'<div class="op-row">'+btn("opGramAdd","Add sentence","primary")
+  +'<span class="op-muted">'+gram.sentences.length+" of 3</span></div>"
+  +gram.sentences.map(function(s,i){
+    return '<div class="op-step"><div class="op-grow" data-no-reduce>'+esc(s)
+     +'</div><button class="btn" data-op-gramhear="'+i+'">Hear</button>'
+     +'<button class="btn" data-op-gramsave="'+i+'">Save best</button></div>'}).join("")
+  +"</div>";
+ if(gram.sentences.length>=3&&!gram.contrastDone){
+  var c=gram.pattern.contrast;
+  html+='<div class="op-card"><h3>Contrast check</h3><p>'+esc(c.q)+'</p>'
+   +'<div class="op-row">'+c.opts.map(function(o,i){
+     return '<button class="btn" data-op-contrast="'+i+'" data-no-reduce>'
+      +esc(o)+"</button>"}).join("")+'</div><p class="op-muted" id="opGramMsg"></p></div>';
+ }
+ if(b1())html+='<div class="op-card"><h3>More grammar</h3><div class="op-row">'
+  +btn("opGramClause","Clause Combiner")+btn("opGramModifier","Noun-Modifier")
+  +"</div></div>";
+ body(html);
+ Array.prototype.forEach.call(document.querySelectorAll("[data-op-pattern]"),function(b){
+  b.onclick=function(){gram.pattern=PATTERNS.filter(function(p){
+   return p.id===b.dataset.opPattern})[0];gram.sentences=[];
+   gram.contrastDone=false;renderGrammar()}});
+ $("opGramHearEx").onclick=function(){speak(gram.pattern.ex,0.9)};
+ var a=app();gram.composer=a.makeComposer?a.makeComposer():null;
+ var out=$("opGramOut");
+ function paintOut(){if(out&&gram.composer&&a.typeOutHTML)
+  out.innerHTML=a.typeOutHTML(gram.composer)}
+ if(a.hangulKeyboardHTML&&a.wireKeyboard){
+  $("opGramKbWrap").innerHTML=a.hangulKeyboardHTML("opGramKb");
+  a.wireKeyboard("opGramKb",gram.composer,paintOut);
+ }
+ paintOut();
+ if(out)out.onkeydown=function(e){
+  if(e.key==="Backspace"){e.preventDefault();gram.composer.backspace()}
+  else if(e.key===" "){e.preventDefault();gram.composer.space()}
+  else if(a.QWERTY&&a.QWERTY[e.key]){e.preventDefault();
+   gram.composer.input(a.QWERTY[e.key])}
+  else return;paintOut()};
+ $("opGramAdd").onclick=function(){
+  var v=gram.composer?gram.composer.value.trim():"";
+  if(!v){toast("Build a sentence first");return}
+  gram.sentences.push(v);renderGrammar()};
+ Array.prototype.forEach.call(document.querySelectorAll("[data-op-gramhear]"),function(b){
+  b.onclick=function(){speak(gram.sentences[+b.dataset.opGramhear],0.9)}});
+ Array.prototype.forEach.call(document.querySelectorAll("[data-op-gramsave]"),function(b){
+  b.onclick=function(){
+   var s=gram.sentences[+b.dataset.opGramsave];
+   if(window.__ksbSavePhrase)window.__ksbSavePhrase(s,"","Grammar");
+   var st=state();st.grammar.push({patternId:gram.pattern.id,ts:Date.now(),
+    sentences:gram.sentences.slice(),done:gram.sentences.length>=3});
+   if(st.grammar.length>CAPS.grammar)st.grammar=st.grammar.slice(-CAPS.grammar);
+   touch();save();toast("Saved")};});
+ Array.prototype.forEach.call(document.querySelectorAll("[data-op-contrast]"),function(b){
+  b.onclick=function(){
+   var ok=+b.dataset.opContrast===gram.pattern.contrast.a;
+   $("opGramMsg").textContent=ok?"Correct.":"Not quite — hear the example again.";
+   if(ok){gram.contrastDone=true;
+    try{app().awardXP&&app().awardXP(5,null,{mode:"grammar",kind:"production",
+     correct:true})}catch(e){}
+    snap("After grammar workspace · "+todayKey());
+    setTimeout(renderGrammar,700)}}});
+ if(b1()){
+  $("opGramClause").onclick=function(){launchMode("clause")};
+  $("opGramModifier").onclick=function(){launchMode("modifier")};
+ }
+}
+
+/* ---------- 9. reading coverage ---------- */
+var COMMON="저는 제가 오늘 내일 어제 지금 여기 거기 어디 뭐 누구 왜 어떻게 언제 그리고 하지만 그래서 그런데 정말 조금 많이 자주 매일 아침 저녁 밤 집 학교 회사 친구 사람 시간 날 날씨 음식 물 커피 밥 책 영화 음악 한국어 공부 일 돈 가게 시장 역 버스 지하철 택시 길 방 문 창문 사진 전화 컴퓨터 가방 옷 신발 눈 비 바람 구름 바다 산 강 나무 꽃 개 고양이 아이 엄마 아빠 동생 형 누나 오빠 언니 선생님 학생 의사 약 병원 식당 카페 편의점 공원 도서관 호텔 공항 나라 도시 마을 가다 오다 먹다 마시다 보다 듣다 말하다 공부하다 일하다 쉬다 자다 일어나다 사다 팔다 만나다 전화하다 좋아하다 싫어하다 알다 모르다 있다 없다 하다 되다 주다 받다 찾다 기다리다 시작하다 끝나다 열다 닫다 앉다 서다 걷다 뛰다 타다 내리다 들어가다 나오다 올라가다 내려가다 만들다 쓰다 읽다 배우다 가르치다 생각하다 기억하다 잊다 웃다 울다 아프다 피곤하다 바쁘다 조용하다 시끄럽다 빠르다 느리다 크다 작다 많다 적다 새롭다 오래되다 쉽다 어렵다 재미있다 맛있다 맵다 달다 차갑다 따뜻하다 덥다 춥다 좋다 나쁘다 예쁘다 깨끗하다 더럽다 가깝다 멀다 높다 낮다 길다 짧다 무겁다 가볍다 비싸다 싸다 처음 다음 마지막 전에 후에 같이 혼자 모두 여기 저기 거기 위 아래 앞 뒤 옆 안 밖 왼쪽 오른쪽".split(" ");
+function knownWords(){
+ var known={};COMMON.forEach(function(w){known[w]=1});
+ (app().saved||[]).forEach(function(s){
+  String(s.ko).split(/\s+/).forEach(function(w){known[w.replace(/[.!?,]/g,"")]=1})});
+ state().captures.forEach(function(c){
+  String(c.ko).split(/\s+/).forEach(function(w){known[w.replace(/[.!?,]/g,"")]=1})});
+ /* exposed A2 vocab counts as roughly known: dictation bank + 과제 pre-vocab */
+ try{if(window.__ksbDictation)window.__ksbDictation.pool().forEach(function(x){
+  String(x.ko).split(/\s+/).forEach(function(w){
+   known[w.replace(/[.!?,]/g,"")]=1})})}catch(e){}
+ try{(window.__KSB_ASSIGNMENTS||[]).forEach(function(a){
+  if(window.__ksbB1&&window.__ksbB1.lockedAssignment(a))return;
+  (a.preVocab||[]).forEach(function(v){if(v&&v.ko)known[v.ko]=1})})}catch(e){}
+ try{var items=(meta().reading&&meta().reading.items)||{};
+  (window.__KSB_READING||[]).forEach(function(story){
+   if(items[story.id]&&items[story.id].passedAt)
+    (story.dict||[]).concat(story.newWords||[]).forEach(function(w){
+     known[w.ko]=1;(w.forms||[]).forEach(function(f){known[f]=1})})})}catch(e){}
+ return known;
+}
+function coverage(text){
+ var known=knownWords();
+ var toks=String(text||"").split(/\s+/).map(function(w){
+  return w.replace(/[.!?,…"“”'‘’()]/g,"")}).filter(function(w){
+  return /[가-힣]/.test(w)});
+ if(!toks.length)return{pct:0,total:0,unknown:[]};
+ var hit=0,unknown={};
+ toks.forEach(function(w){
+  var stem=w.replace(/(은|는|이|가|을|를|에|에서|으로|로|와|과|랑|하고|도|만|의|에게|한테|부터|까지)$/,"")
+   .replace(/(했어요|해요|했|어요|아요|예요|이에요|입니다|고|서|면|니까|지만|려고|면서|세요|주세요|싶어요|있어요|없어요|돼요|되요)$/,"");
+  var stemHit=Object.keys(known).some(function(k){
+   return k.length>=2&&(stem.indexOf(k)===0||k.indexOf(stem)===0)});
+  if(known[w]||known[stem]||(stem.length>=2&&stemHit))hit++;
+  else unknown[stem||w]=1});
+ return{pct:Math.round(100*hit/toks.length),total:toks.length,
+  unknown:Object.keys(unknown).slice(0,40)};
+}
+function band(pct){return pct>=95?"comfortable":pct>=90?"stretch":"hard"}
+var readResult=null;
+function renderReading(){
+ var stories=(window.__KSB_READING||[]).filter(function(s){
+  return b1()||!/B1/.test(s.level||"")});
+ var html='<div class="op-card"><h3>Reading coverage</h3>'
+  +'<p class="op-muted">Approx. known words before you read '
+  +'(surface matching, not true lemmas). 95%+ comfortable, 90–95% stretch.</p>'
+  +stories.map(function(s){
+    var text=(s.sentences||[]).map(function(x){return x.ko}).join(" ");
+    var cov=coverage(text);
+    return '<div class="op-step"><div class="op-grow"><b data-no-reduce>'
+     +esc(s.titleKo)+'</b> <span class="op-muted">'+esc(s.level)+" · ~"
+     +cov.pct+"% known · "+band(cov.pct)+'</span></div>'
+     +'<button class="btn" data-op-readopen="'+esc(s.id)+'">Read</button></div>'
+   }).join("")+"</div>"
+  +'<div class="op-card"><h3>Check your own text</h3>'
+  +'<textarea class="op-area" id="opReadIn" data-no-reduce '
+  +'placeholder="Paste Korean text"></textarea>'
+  +'<div class="op-row">'+btn("opReadCheck","Check coverage","primary")+"</div>";
+ if(readResult){
+  html+='<p><b>~'+readResult.pct+"% known</b> · "+band(readResult.pct)
+   +" · "+readResult.total+" words</p>"
+   +(readResult.unknown.length?'<p>Unknown: '+readResult.unknown.map(function(w){
+      return '<button class="btn" data-op-readadd="'+esc(w)+'" data-no-reduce>'
+       +esc(w)+" +</button>"}).join(" ")+"</p>"
+     :'<p class="op-muted">No unknown words found.</p>');
+ }
+ html+="</div>";
+ body(html);
+ Array.prototype.forEach.call(document.querySelectorAll("[data-op-readopen]"),function(b){
+  b.onclick=function(){close();
+   if(window.__ksbReading&&window.__ksbReading.open)
+    window.__ksbReading.open(b.dataset.opReadopen);
+   else if(app().showScreen)app().showScreen("reading")}});
+ $("opReadCheck").onclick=function(){
+  readResult=coverage($("opReadIn").value);
+  var st=state();st.reading.push({storyId:"paste",ts:Date.now(),
+   coverage:readResult.pct,unknown:readResult.unknown});
+  if(st.reading.length>CAPS.reading)st.reading=st.reading.slice(-CAPS.reading);
+  touch();save();renderReading()};
+ Array.prototype.forEach.call(document.querySelectorAll("[data-op-readadd]"),function(b){
+  b.onclick=function(){if(addCapture({ko:b.dataset.opReadadd,en:"",
+   source:"reading"}))renderReading()}});
+}
+
+/* ---------- 10. weekly review ---------- */
+function weekId(d){d=d||new Date();var t=new Date(Date.UTC(d.getFullYear(),
+ d.getMonth(),d.getDate()));var day=(t.getUTCDay()+6)%7;
+ t.setUTCDate(t.getUTCDate()-day+3);
+ var first=new Date(Date.UTC(t.getUTCFullYear(),0,4));
+ var week=1+Math.round(((t-first)/864e5-3+((first.getUTCDay()+6)%7))/7);
+ return t.getUTCFullYear()+"-W"+String(week).padStart(2,"0")}
+function renderWeek(){
+ var p=prog(),now=Date.now(),weekAgo=now-7*864e5;
+ var hist=(p.hist||[]).filter(function(h){return h&&h[0]>=weekAgo});
+ var correct=hist.filter(function(h){return h[2]}).length;
+ var study=0;try{var days=(meta().b1plus&&meta().b1plus.study
+  &&meta().b1plus.study.days)||{};
+  Object.keys(days).forEach(function(k){
+   if(k>=todayKey(new Date(weekAgo)))
+    study+=((days[k].auto||0)/60)+(days[k].manual||0)})}catch(e){}
+ var st=state();
+ var shadowWeek=st.shadow.filter(function(x){return x.ts>=weekAgo});
+ var reps=shadowWeek.reduce(function(n,x){return n+x.reps},0);
+ var capsWeek=st.captures.filter(function(c){return c.ts>=weekAgo}).length;
+ var dc=meta().dictation,dictDays=0;
+ Object.keys((dc&&dc.days)||{}).forEach(function(k){
+  if(k>=todayKey(new Date(weekAgo)))dictDays++});
+ var ws=weekdayStreak();
+ var feats={};(p.miss||[]).forEach(function(m){
+  if(m.feat)feats[m.feat]=(feats[m.feat]||0)+(m.n||1)});
+ var top=Object.keys(feats).sort(function(a,b){return feats[b]-feats[a]}).slice(0,3);
+ var wid=weekId(),review=st.reviews[wid]||{};
+ body('<div class="op-card"><h3>Weekly review · '+wid+'</h3>'
+  +'<p class="op-muted">Ten minutes, once a week. Weekends never nag.</p>'
+  +'<span class="op-stat"><b>'+Math.round(study)+'</b>study min</span>'
+  +'<span class="op-stat"><b>'+hist.length+'</b>answers</span>'
+  +'<span class="op-stat"><b>'+(hist.length?Math.round(100*correct/hist.length):0)
+  +'%</b>accuracy</span>'
+  +'<span class="op-stat"><b>'+ws.cur+'</b>weekday streak</span>'
+  +'<span class="op-stat"><b>'+reps+'</b>shadow reps</span>'
+  +'<span class="op-stat"><b>'+dictDays+'</b>dictation days</span>'
+  +'<span class="op-stat"><b>'+capsWeek+'</b>captures</span>'
+  +(top.length?'<p>Top mistake patterns: '+top.map(function(f){
+     return '<span class="op-chip">'+esc(f)+" ×"+feats[f]+"</span>"}).join("")+"</p>":"")
+  +'<div class="op-row">'+btn("opWeekDrill","Targeted drills")
+  +btn("opWeekProduce","Retest produce")+btn("opWeekShadow","Shadow a line")
+  +btn("opWeekWrite","Write 2 sentences")+"</div>"
+  +'<p>Next week focus:</p><div class="op-row">'
+  +["Listening","Speaking","Reading","Writing"].map(function(f){
+    return '<button class="btn'+(review.focus===f?" primary":"")
+     +'" data-op-focus="'+f+'">'+f+"</button>"}).join("")+"</div>"
+  +(review.focus?'<p class="op-muted">Focus saved: '+esc(review.focus)
+    +' — it only suggests, your schedule stays strict.</p>':"")
+  +"</div>");
+ $("opWeekDrill").onclick=function(){launchMode("mistakes")};
+ $("opWeekProduce").onclick=function(){prod=null;open("produce")};
+ $("opWeekShadow").onclick=function(){shadow=null;open("shadow")};
+ $("opWeekWrite").onclick=function(){open("write")};
+ Array.prototype.forEach.call(document.querySelectorAll("[data-op-focus]"),function(b){
+  b.onclick=function(){st.reviews[wid]={focus:b.dataset.opFocus,ts:Date.now()};
+   touch();save();snap("After weekly review · "+wid);renderWeek()}});
+}
+
+/* ---------- Home card + Practice entry ---------- */
+var homeSig="";
+function paintHome(){
+ var grid=$("dashGrid");if(!grid)return;
+ var steps=queueSteps(),q=queueState(),ws=weekdayStreak();
+ var doneCount=steps.filter(function(s){
+  return s.done||q.steps[s.id]==="done"||q.steps[s.id]==="skipped"}).length;
+ var inbox=state().captures.filter(function(c){return c.status==="inbox"}).length;
+ var sig=[todayKey(),doneCount,steps.length,ws.cur,ws.best,inbox,
+  ws.pills.map(function(p){return p.on?1:0}).join("")].join("|");
+ var card=$("opHomeCard");
+ if(card&&sig===homeSig&&grid.contains(card))return;
+ homeSig=sig;
+ if(!card){card=document.createElement("section");card.id="opHomeCard";
+  card.className="card wide"}
+ var weekend=[0,6].indexOf(new Date().getDay())>=0;
+ card.innerHTML='<h3>Today queue</h3><div class="op-home-row"><p>'
+  +(weekend?"Free day · optional ":"Today · ~7 min · ")
+  +steps.length+" steps · "+doneCount+" done"
+  +(inbox?" · "+inbox+" capture"+(inbox>1?"s":"")+" waiting":"")
+  +'<br><span class="op-muted">Weekday streak '+ws.cur+" · best "+ws.best
+  +" (Mon–Fri)</span></p>"
+  +'<button class="btn primary" id="opHomeStart">Start queue</button>'
+  +'<button class="btn" id="opHomeCapture">+ Capture</button></div>'
+  +'<div class="op-pills">'+ws.pills.map(function(p){
+    return '<span class="op-pill'+(p.on?" on":"")+'">'+p.label+"</span>"}).join("")
+  +(ws.weekendBonus?'<span class="op-pill bonus">Weekend bonus</span>':"")+"</div>";
+ var anchor=$("dictHomeCard")||$("schedToday");
+ if(anchor&&anchor.parentNode===grid){
+  if(card.previousSibling!==anchor)grid.insertBefore(card,anchor.nextSibling);
+ }else if(!grid.contains(card))grid.appendChild(card);
+ var start=$("opHomeStart"),cap=$("opHomeCapture");
+ if(start)start.onclick=function(){open("today")};
+ if(cap)cap.onclick=function(){open("capture")};
+}
+var queued=false,painting=false;
+function queuePaint(){if(queued||painting)return;queued=true;
+ setTimeout(function(){queued=false;try{painting=true;paintHome()}catch(e){}
+  painting=false},60)}
+function paintPractice(){
+ var hub=$("practiceHub");if(!hub||$("opPracticeBtn"))return;
+ var wrap=document.createElement("div");wrap.className="op-row";
+ wrap.innerHTML='<button class="btn" id="opPracticeBtn">Studio · queue, '
+  +'produce, shadow, capture, drama, writing, grammar, reading, weekly</button>';
+ hub.appendChild(wrap);
+ $("opPracticeBtn").onclick=function(){open("today")};
+}
+function init(){
+ paintHome();paintPractice();
+ var grid=$("dashGrid");
+ if(grid&&window.MutationObserver)
+  new MutationObserver(queuePaint).observe(grid,{childList:true});
+ var hub=$("practiceHub");
+ if(hub&&window.MutationObserver)
+  new MutationObserver(function(){paintPractice()})
+   .observe(hub,{childList:true});
+ document.addEventListener("visibilitychange",function(){
+  if(!document.hidden)queuePaint();else{stopShadowTimer()}});
+ setTimeout(paintHome,600);setTimeout(paintHome,1800);
+}
+window.__ksbPlus={open:open,close:close,state:state,pool:pool,
+ queueSteps:queueSteps,weekdayStreak:weekdayStreak,coverage:coverage,
+ wordDiff:wordDiff,addCapture:addCapture,patterns:PATTERNS,
+ sanitize:sanitize,merge:mergePlus,paintHome:paintHome,
+ get tab(){return curTab}};
 if(document.readyState==="loading")
  document.addEventListener("DOMContentLoaded",init);
 else init();
