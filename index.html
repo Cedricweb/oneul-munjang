@@ -19923,5 +19923,236 @@ else init();
 }
 </style>
 
+<style id="home-c-css">
+/* ===== Home C: icons + status, even grid (2026-12-27) =====
+   Decorates existing Home cards in place. Order/features unchanged.
+   Icon tile + eyebrow on the left, live status pill on the right. */
+#screen-home #dashGrid .hc-head{display:flex;align-items:center;gap:12px;min-width:0}
+#screen-home #dashGrid .hc-icon{width:38px;height:38px;flex:0 0 38px;border-radius:10px;
+ display:grid;place-items:center;background:var(--surface-2,#212830);
+ border:1px solid var(--border,#2b333d);color:var(--muted,#9198a1)}
+#screen-home #dashGrid .hc-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;
+ stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#screen-home #dashGrid .hc-label{flex:1;min-width:0}
+#screen-home #dashGrid .hc-label .eyebrow{margin:0;display:block;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#screen-home #dashGrid .hc-status{flex:0 0 auto;border:1px solid var(--border,#3d444d);
+ border-radius:99px;padding:2px 9px;font-size:12px;line-height:1.5;white-space:nowrap;
+ color:var(--muted,#c9d1d9);background:transparent}
+#screen-home #dashGrid .hc-status.done{border-color:#238636;color:#3fb950;
+ background:rgba(35,134,54,.14)}
+#screen-home #dashGrid .hc-status.warn{border-color:#9e6a03;color:#d29922;
+ background:rgba(158,106,3,.14)}
+html[data-theme="light"] #screen-home #dashGrid .hc-status.done{color:#116329}
+html[data-theme="light"] #screen-home #dashGrid .hc-status.warn{color:#7d4e00}
+#screen-home #dashGrid .hc-head+h2,#screen-home #dashGrid .hc-head+h3{margin-top:10px}
+@media (max-width:380px){
+ #screen-home #dashGrid .hc-icon{width:34px;height:34px;flex-basis:34px}
+ #screen-home #dashGrid .hc-status{font-size:11px;padding:2px 7px}
+}
+</style>
+<script id="home-c-js">
+(function(){
+"use strict";
+var ICONS={
+ play:'<path d="M7 4.5v15l13-7.5z"/>',
+ calendar:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',
+ headphones:'<path d="M4 15v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="7" rx="1.5"/><rect x="17" y="14" width="4" height="7" rx="1.5"/>',
+ check:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12.5 2.5 2.5 5-5.5"/>',
+ clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
+ target:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+ flame:'<path d="M12 3c1 3-2 4.5-2 7a2.5 2.5 0 0 0 5 0c0-1-.5-2-1-3 2.5 1.5 4 4 4 6.5A6 6 0 0 1 6 13.5C6 8.5 11 6.5 12 3z"/>',
+ chart:'<path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/>',
+ award:'<circle cx="12" cy="9" r="5.5"/><path d="m8.5 13.5-2 7 5.5-3 5.5 3-2-7"/>'
+};
+function txt(el){return (el&&el.textContent||"").replace(/\s+/g," ").trim()}
+function kind(card){
+ if(card.classList.contains("continue-card"))return["play","Continue"];
+ if(card.id==="schedToday")return["calendar",null];
+ if(card.id==="dictHomeCard")return["headphones",null];
+ if(card.id==="opHomeCard")return["check","Today"];
+ if(card.id==="b1pHomeStudy")return["clock",null];
+ if(card.id==="homeProgress")return["target",null];
+ if(card.id==="abgBenchHome")return["chart",null];
+ var t=txt(card);
+ if(/Streak & XP/.test(t))return["flame",null];
+ if(/년|anniversary/i.test(t))return["award","Anniversary"];
+ return["check",null];
+}
+function status(card){
+ var t=txt(card),m;
+ if(card.classList.contains("continue-card")){
+  m=t.match(/(\d+) of (\d+) done/);if(m)return[m[1]+" / "+m[2],""];
+  var g=document.getElementById("greetingSub");
+  if(g&&/today's Korean is done/.test(g.textContent))return["✓ Done","done"];
+  return["Ready",""];
+ }
+ if(card.id==="schedToday"){
+  if(/Weekend/.test(t))return["Free day",""];
+  if(/Nothing left today/.test(t))return["✓ Done","done"];
+  m=t.match(/(\d+) sessions? left/);if(m)return[m[1]+" left","warn"];
+  return["Today",""];
+ }
+ if(card.id==="dictHomeCard"){
+  m=t.match(/Done today: (\d+)\/(\d+)/);
+  return m?[m[1]+" / "+m[2]+" ✓","done"]:["Not done","warn"];
+ }
+ if(card.id==="opHomeCard"){
+  m=t.match(/(\d+) steps · (\d+) done/);
+  if(m)return[m[2]+" / "+m[1],(+m[2]>=+m[1]&&+m[1]>0)?"done":""];
+  return["Today",""];
+ }
+ if(card.id==="b1pHomeStudy"){
+  var meter=card.querySelector('[role="progressbar"]');
+  if(meter){var now=+meter.getAttribute("aria-valuenow"),max=+meter.getAttribute("aria-valuemax");
+   if(max>0)return[Math.round(now/max*100)+"%",now>=max?"done":""];}
+  return["Today",""];
+ }
+ if(card.id==="homeProgress"){
+  if(/B1 unlocked/i.test(t))return["Unlocked","done"];
+  m=t.match(/(\d+)%/);return m?[m[1]+"%",""]:["Locked",""];
+ }
+ if(card.id==="abgBenchHome"){
+  if(/today is the 1st/i.test(t))return["Today","warn"];
+  return["Monthly",""];
+ }
+ if(/Streak & XP/.test(t)){
+  m=t.match(/(\d+)-day streak/);
+  return m&&+m[1]>0?["Active","done"]:["Start",""];
+ }
+ return["",""];
+}
+function decorate(){
+ var grid=document.getElementById("dashGrid");if(!grid)return;
+ Array.prototype.forEach.call(grid.children,function(card){
+  if(!card.classList||!card.classList.contains("card"))return;
+  var k=kind(card),st=status(card);
+  var head=card.querySelector(":scope > .hc-head");
+  if(!head){
+   head=document.createElement("div");head.className="hc-head";
+   var icon=document.createElement("span");icon.className="hc-icon";
+   icon.setAttribute("aria-hidden","true");
+   icon.innerHTML='<svg viewBox="0 0 24 24" focusable="false">'+ICONS[k[0]]+"</svg>";
+   var label=document.createElement("span");label.className="hc-label";
+   var eye=card.querySelector(":scope > .eyebrow");
+   if(eye){eye.querySelectorAll("svg").forEach(function(s){s.remove()});label.appendChild(eye)}
+   else{var e=document.createElement("span");e.className="eyebrow";
+    e.textContent=k[1]||"Home";label.appendChild(e)}
+   var pill=document.createElement("span");pill.className="hc-status";
+   head.appendChild(icon);head.appendChild(label);head.appendChild(pill);
+   card.insertBefore(head,card.firstChild);
+  }
+  var pillEl=head.querySelector(".hc-status");
+  var sig=st[0]+"|"+st[1];
+  if(head.dataset.hcSig!==sig){
+   head.dataset.hcSig=sig;
+   pillEl.textContent=st[0];
+   pillEl.className="hc-status"+(st[1]?" "+st[1]:"");
+   pillEl.style.display=st[0]?"":"none";
+  }
+ });
+}
+var queued=false;
+function queue(){if(queued)return;queued=true;
+ setTimeout(function(){queued=false;try{decorate()}catch(e){}},40)}
+function init(){
+ decorate();
+ var grid=document.getElementById("dashGrid");
+ if(grid&&window.MutationObserver)
+  new MutationObserver(queue).observe(grid,{childList:true,subtree:true,characterData:true});
+ [300,900,2000].forEach(function(ms){setTimeout(decorate,ms)});
+}
+window.__ksbHomeC={decorate:decorate};
+if(document.readyState==="loading")
+ document.addEventListener("DOMContentLoaded",init);
+else init();
+})();
+</script>
+<style id="home-d-mobile-css">
+/* ===== Mobile D: bottom action (2026-12-27); desktop stays C =====
+   Portrait phone: compact cards, Study+A2 mini pair, sticky dock
+   primary action above bottom nav. Continue card's action moves to
+   the dock (proxy click); all other cards/features stay. */
+#hcDock{display:none}
+@media (max-width:767px) and (orientation:portrait){
+ #screen-home #dashGrid.dash{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+ #screen-home #dashGrid>.card{grid-column:1/-1!important;padding:14px}
+ #screen-home #dashGrid>#b1pHomeStudy,#screen-home #dashGrid>#homeProgress{grid-column:auto!important}
+ #screen-home #dashGrid>.continue-card{display:none!important}
+ #screen-home #dashGrid .hc-icon{width:32px;height:32px;flex-basis:32px;border-radius:9px}
+ #screen-home #dashGrid .hc-icon svg{width:18px;height:18px}
+ #screen-home #dashGrid .hc-head{gap:9px}
+ #screen-home #dashGrid h2{font-size:1.05rem}
+ #screen-home #dashGrid>#b1pHomeStudy .hc-label .eyebrow,
+ #screen-home #dashGrid>#homeProgress .hc-label .eyebrow{font-size:.68rem}
+ #screen-home #dashGrid>#b1pHomeStudy .b1p-study-meta,
+ #screen-home #dashGrid>#homeProgress .hint{display:none}
+ #screen-home .pad{padding-bottom:150px}
+ #hcDock{position:fixed;left:0;right:0;z-index:40;
+  bottom:calc(66px + env(safe-area-inset-bottom));
+  padding:18px 14px 10px;pointer-events:none;
+  background:linear-gradient(transparent,var(--bg,#0d1117) 42%)}
+ #hcDock.on{display:block}
+ #hcDock button{pointer-events:auto;width:100%;min-height:54px;
+  font-size:16px;font-weight:700;border-radius:10px;
+  box-shadow:0 8px 24px rgba(0,0,0,.45)}
+ #hcDock .hc-dock-sub{text-align:center;color:var(--muted,#9198a1);
+  font-size:12px;margin-top:7px;pointer-events:none}
+}
+</style>
+<script id="home-d-mobile-js">
+(function(){
+"use strict";
+var dock=null;
+function ensure(){
+ if(dock&&document.body.contains(dock))return dock;
+ dock=document.createElement("div");dock.id="hcDock";
+ dock.innerHTML='<button type="button" class="btn primary" id="hcDockBtn"></button>'+
+  '<div class="hc-dock-sub" id="hcDockSub"></div>';
+ document.body.appendChild(dock);
+ dock.querySelector("#hcDockBtn").addEventListener("click",function(){
+  var primary=document.querySelector(
+   "#dashGrid .continue-card .actions .btn:not(.ghost)");
+  if(primary)primary.click();
+ });
+ return dock;
+}
+function paint(){
+ var d=ensure(),home=document.getElementById("screen-home");
+ var card=document.querySelector("#dashGrid .continue-card");
+ var primary=card&&card.querySelector(".actions .btn:not(.ghost)");
+ var title=card&&card.querySelector("h2");
+ var on=!!(home&&home.classList.contains("on")&&primary);
+ d.classList.toggle("on",on);
+ if(!on)return;
+ var btn=d.querySelector("#hcDockBtn"),sub=d.querySelector("#hcDockSub");
+ var label=title?title.textContent.trim():primary.textContent.trim();
+ if(btn.textContent!==label)btn.textContent=label;
+ var body=card.querySelector("p,.cont-ko");
+ var subTxt=body?body.textContent.replace(/\s+/g," ").trim():"";
+ if(sub.textContent!==subTxt)sub.textContent=subTxt;
+}
+var queued=false;
+function queue(){if(queued)return;queued=true;
+ setTimeout(function(){queued=false;try{paint()}catch(e){}},40)}
+function init(){
+ paint();
+ if(window.MutationObserver){
+  var home=document.getElementById("screen-home");
+  if(home)new MutationObserver(queue).observe(home,
+   {attributes:true,attributeFilter:["class"]});
+  var grid=document.getElementById("dashGrid");
+  if(grid)new MutationObserver(queue).observe(grid,
+   {childList:true,subtree:true,characterData:true});
+ }
+ [300,900,2000].forEach(function(ms){setTimeout(paint,ms)});
+}
+window.__ksbHomeD={paint:paint};
+if(document.readyState==="loading")
+ document.addEventListener("DOMContentLoaded",init);
+else init();
+})();
+</script>
+
 </body>
 </html>
