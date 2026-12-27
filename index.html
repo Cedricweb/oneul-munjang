@@ -16727,5 +16727,226 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 })();
 </script>
 
+<style id="mobile-practice-compact">
+/* ===== Mobile Practice compact nav (2026-12-27) =====
+   S24 screenshot fix: flex-wrap tabs stretched unevenly and pushed the
+   exercise below the fold; rem-sized chrome also inflated with the
+   text-size setting. Phones + landscape phones get an even chip grid
+   with px-sized navigation text. Desktop unchanged. */
+@media (max-width:767px), (max-height:500px) and (max-width:1023px){
+ /* top toolbar: search fills the row instead of a lone button */
+ #topbar{padding:6px 12px;padding-top:calc(6px + env(safe-area-inset-top));
+  padding-left:max(12px,env(safe-area-inset-left));
+  padding-right:max(12px,env(safe-area-inset-right));gap:8px;min-height:56px}
+ #topbar .searchpill{flex:1 1 auto;width:auto;max-width:none;margin:0;height:44px;
+  min-height:44px;justify-content:flex-start;padding:0 12px;gap:8px;border-radius:6px}
+ #topbar .searchpill .sp-txt{display:block;font-size:13px}
+ #topbar .searchpill kbd{display:none}
+ #topbar .pillstat{font-size:13px;padding:6px 8px;min-height:44px;border-radius:6px}
+ #topbar .iconbtn{width:44px;height:44px;flex:none}
+ /* practice modes: even chip grid, all modes visible, 44px targets */
+ #practiceCard .tabs{padding:8px 12px 4px;gap:6px}
+ #practiceCard .tab-group{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:5px;padding:7px;border-radius:6px;align-items:stretch}
+ #practiceCard .tab-group-label{grid-column:1/-1;flex:none;font-size:11px;
+  font-weight:600;line-height:1.3;padding:0 2px}
+ #practiceCard .tabs .tab{display:flex;align-items:center;justify-content:center;
+  gap:5px;min-height:44px;padding:6px 4px;font-size:13px;line-height:1.15;
+  white-space:normal;text-align:center;border-radius:6px;
+  background:var(--surface-2);border:1px solid var(--border)}
+ #practiceCard .tabs .tab[aria-selected="true"]{background:var(--surface-3);
+  font-weight:600;box-shadow:inset 0 -2px 0 var(--blue)}
+ #practiceCard .tabs .tab[hidden]{display:none!important}
+ #practiceCard .tab .badge{margin:0;font-size:10px;font-weight:700;line-height:16px;
+  padding:0 5px;min-width:16px;text-align:center;flex:none}
+ #practiceCard .tab .badge[hidden]{display:none!important}
+ #practiceCard .tab .sched-lock{margin:0;font-size:11px;flex:none;display:inline-flex}
+ #practiceCard .tab .sched-lock svg{width:12px;height:12px}
+ #practiceCard [role="tabpanel"]{padding:8px 12px 20px}
+ /* bottom nav: badge is a small corner pill, icon stays visible */
+ #bottomnav{padding:4px 8px calc(4px + env(safe-area-inset-bottom));
+  padding-left:max(8px,env(safe-area-inset-left));
+  padding-right:max(8px,env(safe-area-inset-right));gap:2px}
+ #bottomnav button{min-height:52px;padding:4px 2px;gap:1px;font-size:11px;
+  line-height:1.2;border-radius:6px}
+ #bottomnav button svg{width:20px;height:20px;flex:none}
+ #bottomnav .navbadge{position:absolute;top:1px;right:calc(50% - 36px);margin:0;
+  font-size:9px;font-weight:700;line-height:13px;padding:0 4px;min-width:14px;
+  text-align:center;z-index:2;pointer-events:none;
+  background:var(--red-fill);color:#fff;border:1px solid var(--surface)}
+ #bottomnav .navbadge[hidden]{display:none!important}
+}
+@media (max-width:340px){
+ #practiceCard .tabs .tab{font-size:12px;padding:6px 2px}
+}
+/* landscape phones (S24 780x360): 5 across, no group labels, short chrome */
+@media (max-height:500px) and (min-width:560px) and (max-width:1023px){
+ #topbar{min-height:48px;padding-top:calc(4px + env(safe-area-inset-top));
+  padding-bottom:4px}
+ #practiceCard .tabs{padding:6px 12px 2px;gap:4px}
+ #practiceCard .tab-group{grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:4px;padding:6px}
+ #practiceCard .tab-group-label{display:none}
+ #practiceCard [role="tabpanel"]{padding:6px 12px 14px}
+ #bottomnav button{flex-direction:row;min-height:44px;gap:6px}
+ #bottomnav .navbadge{top:0;right:calc(50% - 30px)}
+}
+</style>
+
+<style id="mobile-practice-chips">
+/* ===== Mobile Practice chips + More sheet (2026-12-27) ===== */
+#mpChipBar,#mpMoreSheet{display:none}
+@media (max-width:767px), (max-height:500px) and (max-width:1023px){
+ #practiceCard.mp-chips-on .tabs{display:none!important}
+ #practiceCard.mp-chips-on #mpChipBar{display:flex;align-items:center;gap:6px;
+  padding:8px 12px 4px;flex:none}
+ #mpChips{display:flex;gap:6px;overflow-x:auto;flex:1;min-width:0;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px}
+ #mpChips::-webkit-scrollbar{display:none}
+ .mp-chip{flex:none;display:inline-flex;align-items:center;gap:5px;min-height:44px;
+  padding:6px 14px;font-size:13px;line-height:1.15;white-space:nowrap;
+  border-radius:999px;background:var(--surface-2);border:1px solid var(--border);
+  color:var(--muted);cursor:pointer}
+ .mp-chip[aria-selected="true"]{background:var(--surface-3);color:var(--text);
+  font-weight:600;border-color:var(--blue)}
+ .mp-chip.sched-locked{opacity:.55}
+ .mp-chip .badge{margin:0;font-size:10px;font-weight:700;line-height:16px;
+  padding:0 5px;min-width:16px;text-align:center;flex:none;
+  background:var(--red-fill);color:#fff;border-radius:999px}
+ .mp-chip .sched-lock{margin:0;font-size:11px;flex:none;display:inline-flex}
+ .mp-chip .sched-lock svg{width:12px;height:12px}
+ #mpMoreBtn{flex:none;display:inline-flex;align-items:center;gap:4px;min-height:44px;
+  padding:6px 12px;font-size:13px;font-weight:600;border-radius:999px;
+  background:var(--surface);border:1px solid var(--border-strong,var(--border));
+  color:var(--text);cursor:pointer}
+ #mpMoreSheet{display:block;position:fixed;inset:0;z-index:160}
+ #mpMoreSheet[hidden]{display:none!important}
+ #mpMoreSheet .mp-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.5)}
+ #mpMoreSheet .mp-card{position:absolute;left:12px;right:12px;
+  bottom:calc(12px + env(safe-area-inset-bottom));background:var(--surface);
+  border:1px solid var(--border);border-radius:12px;padding:14px;
+  max-height:82dvh;overflow-y:auto}
+ #mpMoreSheet .mp-head{display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:8px}
+ #mpMoreSheet .mp-head b{font-size:15px}
+ #mpMoreSheet .mp-close{min-width:44px;min-height:44px;font-size:18px;
+  background:none;border:0;color:var(--muted);cursor:pointer}
+ #mpMoreSheet .mp-group-label{font-size:11px;font-weight:600;color:var(--muted);
+  margin:10px 2px 6px}
+ #mpMoreSheet .mp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #mpMoreSheet .mp-chip{justify-content:center;padding:6px 4px;white-space:normal;
+  text-align:center;border-radius:6px}
+}
+</style>
+<script id="mobile-practice-chips-js">
+(function(){
+"use strict";
+function init(){
+ var card=document.getElementById("practiceCard");if(!card)return;
+ var tabsBox=card.querySelector(".tabs");if(!tabsBox)return;
+ if(document.getElementById("mpChipBar"))return;
+ var bar=document.createElement("div");bar.id="mpChipBar";
+ bar.innerHTML='<div id="mpChips" role="tablist" aria-label="Practice modes"></div>'+
+  '<button type="button" id="mpMoreBtn" aria-haspopup="dialog" aria-expanded="false">More</button>';
+ tabsBox.parentNode.insertBefore(bar,tabsBox.nextSibling);
+ var sheet=document.createElement("div");sheet.id="mpMoreSheet";sheet.hidden=true;
+ sheet.innerHTML='<div class="mp-backdrop"></div><div class="mp-card" role="dialog" aria-modal="true" aria-label="All practice modes">'+
+  '<div class="mp-head"><b>Practice modes</b><button type="button" class="mp-close" aria-label="Close">×</button></div>'+
+  '<div class="mp-body"></div></div>';
+ document.body.appendChild(sheet);
+ var chips=bar.querySelector("#mpChips"),moreBtn=bar.querySelector("#mpMoreBtn");
+ function chipHTML(tab){
+  var clone=tab.cloneNode(true);
+  clone.querySelectorAll(".badge,.sched-lock,svg").forEach(function(n){n.remove();});
+  var label=clone.textContent.replace(/\s+/g," ").trim();
+  var badge=tab.querySelector(".badge"),lock=tab.querySelector(".sched-lock");
+  var h=label.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  if(badge&&!badge.hidden&&badge.textContent)
+   h+='<span class="badge">'+badge.textContent.replace(/</g,"&lt;")+"</span>";
+  if(lock)h+='<span class="sched-lock" aria-hidden="true">'+lock.innerHTML+"</span>";
+  return h;
+ }
+ function makeChip(tab){
+  var b=document.createElement("button");b.type="button";b.className="mp-chip";
+  b.setAttribute("role","tab");
+  b.setAttribute("aria-selected",tab.getAttribute("aria-selected")==="true"?"true":"false");
+  if(tab.classList.contains("sched-locked"))b.classList.add("sched-locked");
+  b.innerHTML=chipHTML(tab);
+  b.addEventListener("click",function(){tab.click();});
+  return b;
+ }
+ function visibleTabs(){
+  return Array.prototype.filter.call(
+   tabsBox.querySelectorAll(".tab"),function(t){return !t.hidden&&t.style.display!=="none";});
+ }
+ function render(){
+  var sl=chips.scrollLeft;chips.innerHTML="";
+  visibleTabs().forEach(function(t){chips.appendChild(makeChip(t));});
+  chips.scrollLeft=sl;
+  var sel=chips.querySelector('[aria-selected="true"]');
+  if(sel)sel.scrollIntoView({block:"nearest",inline:"nearest"});
+ }
+ function renderSheet(){
+  var body=sheet.querySelector(".mp-body");body.innerHTML="";
+  var grid=document.createElement("div");grid.className="mp-grid";
+  body.appendChild(grid);
+  tabsBox.querySelectorAll(".tab-group").forEach(function(g){
+   g.querySelectorAll(".tab").forEach(function(t){
+    if(t.hidden||t.style.display==="none")return;
+    var c=makeChip(t);
+    c.addEventListener("click",function(){pickClose();});
+    grid.appendChild(c);});});
+ }
+ function openSheet(){renderSheet();sheet.hidden=false;
+  moreBtn.setAttribute("aria-expanded","true");}
+ function closeSheet(){sheet.hidden=true;
+  sheet.querySelector(".mp-card").style.visibility="";
+  moreBtn.setAttribute("aria-expanded","false");}
+ /* picking a mode: hide the card but keep the backdrop intercepting
+    taps for 300ms, so a fast double-tap cannot fall through onto
+    controls in the newly shown pane (e.g. Mistakes "Clear all") */
+ function pickClose(){
+  sheet.querySelector(".mp-card").style.visibility="hidden";
+  moreBtn.setAttribute("aria-expanded","false");
+  setTimeout(function(){if(sheet.querySelector(".mp-card").style.visibility==="hidden")closeSheet();},300);}
+ moreBtn.addEventListener("click",openSheet);
+ sheet.querySelector(".mp-backdrop").addEventListener("click",closeSheet);
+ sheet.querySelector(".mp-close").addEventListener("click",closeSheet);
+ document.addEventListener("keydown",function(e){
+  if(e.key==="Escape"&&!sheet.hidden)closeSheet();});
+ card.classList.add("mp-chips-on");
+ render();
+ /* bottom-nav/sidebar mistake badges only repaint via paintStats, which
+    runs before logMiss in several modes -> badge lagged one behind.
+    Mirror the tab badge (paintMiss) into both nav badges. */
+ var missBadge=document.getElementById("missBadge");
+ function syncNavBadges(){
+  if(!missBadge)return;
+  ["bnMissBadge","navMissBadge"].forEach(function(id){
+   var b=document.getElementById(id);if(!b)return;
+   b.hidden=missBadge.hidden;b.textContent=missBadge.textContent;});}
+ if(missBadge)new MutationObserver(syncNavBadges).observe(missBadge,
+  {childList:true,attributes:true,attributeFilter:["hidden"]});
+ syncNavBadges();
+ /* short search label on phones so it is not truncated mid-word */
+ var spTxt=document.querySelector(".searchpill .sp-txt");
+ if(spTxt){var full=spTxt.textContent;
+  var fitSearch=function(){
+   spTxt.textContent=window.matchMedia(
+    "(max-width:767px), (max-height:500px) and (max-width:1023px)").matches
+    ?"Search…":full;};
+  fitSearch();window.addEventListener("resize",fitSearch);}
+ var timer=null;
+ new MutationObserver(function(){
+  clearTimeout(timer);timer=setTimeout(function(){
+   render();if(!sheet.hidden)renderSheet();},60);
+ }).observe(tabsBox,{subtree:true,childList:true,attributes:true,
+  attributeFilter:["aria-selected","class","hidden","style"]});
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);
+else init();
+})();
+</script>
+
 </body>
 </html>
