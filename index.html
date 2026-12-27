@@ -18067,7 +18067,12 @@ function stable(x){
  return "{"+Object.keys(x).sort().map(function(k){
   return JSON.stringify(k)+":"+stable(x[k]);}).join(",")+"}";
 }
-function payloadKey(d){var c=JSON.parse(JSON.stringify(d));delete c.date;return stable(c);}
+function payloadKey(d){var c=JSON.parse(JSON.stringify(d));delete c.date;
+ if(c.prog){delete c.prog.time;
+  if(c.prog.meta){delete c.prog.meta.xpLast;
+   if(c.prog.meta.b1plus)delete c.prog.meta.b1plus.study;}}
+ if(c.ui)delete c.ui.updatedAt;
+ return stable(c);}
 function hashOf(s){var h1=0xdeadbeef,h2=0x41c6ce57;
  for(var i=0;i<s.length;i++){var ch=s.charCodeAt(i);
   h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677);}
@@ -18181,7 +18186,7 @@ function syncNow(reason){
   return rpc("oneul_sync_get",{p_code:code}).then(function(rows){
    var local=b.collect();
    if(!rows||!rows.length){
-    return push(code,local,0,local,false);
+    var norm=b.merge(local,local);return push(code,norm,0,norm,false,0);
    }
    var row=rows[0],remote=row.payload;
    if(!remote||!b.valid(remote)){
@@ -18191,11 +18196,25 @@ function syncNow(reason){
    var localKey=payloadKey(local),mergedKey=payloadKey(merged),
        remoteKey=payloadKey(remote);
    var changedLocal=mergedKey!==localKey;
-   if(mergedKey===remoteKey&&!changedLocal){
-    finish(row.version,mergedKey,false);
+   var meta=getMeta();
+   var genuinelyNewer=row.version>(meta.version||0)&&
+    hashOf(remoteKey)!==(meta.hash||"")&&
+    meta.reloadedVersion!==row.version;
+   if(mergedKey===remoteKey){
+    /* Remote already holds the merged result. Merge adding defaults
+       local collect() lacks must not re-upload (or reload) forever. */
+    if(changedLocal&&genuinelyNewer){
+     try{if(window.snap)window.snap("Before cloud sync");}catch(e){}
+     b.writeAll(merged);
+     var m2=getMeta();m2.reloadedVersion=row.version;setMeta(m2);
+     finish(row.version,mergedKey,true);
+     window.__reloading=true;
+     setTimeout(function(){location.reload();},350);
+    }else finish(row.version,mergedKey,false);
     return true;
    }
-   return push(code,merged,row.version,merged,changedLocal);
+   return push(code,merged,row.version,merged,
+    changedLocal&&genuinelyNewer,row.version);
   }).catch(function(e){
    if(e&&e.code==="40001"&&attempt<3)return run(); /* conflict: merge again */
    if(e&&e.message==="remote-invalid"){
@@ -18207,7 +18226,7 @@ function syncNow(reason){
    return false;
   });
  }
- function push(code,payload,expected,merged,changedLocal){
+ function push(code,payload,expected,merged,reload,remoteVersion){
   var text=JSON.stringify(payload);
   if(text.indexOf(code)!==-1){
    setStatus("bad","Sync stopped: code found in payload. Nothing was sent.");
@@ -18219,9 +18238,10 @@ function syncNow(reason){
   }
   return rpc("oneul_sync_put",{p_code:code,p_payload:payload,
    p_expected_version:expected}).then(function(version){
-    if(changedLocal){
+    if(reload){
      try{if(window.snap)window.snap("Before cloud sync");}catch(e){}
      b.writeAll(merged);
+     var m=getMeta();m.reloadedVersion=remoteVersion;setMeta(m);
      finish(version,payloadKey(merged),true);
      window.__reloading=true;
      setTimeout(function(){location.reload();},350);
