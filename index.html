@@ -1058,6 +1058,7 @@ input[type="range"]{min-height:40px;min-width:min(160px,100%)}
        <button class="tab" role="tab" id="tab-translate" aria-controls="pane-translate" aria-selected="false" tabindex="-1" data-tab="translate" data-group="Core Practice" type="button">Translate</button>
        <button class="tab" role="tab" id="tab-listen" aria-controls="pane-listen" aria-selected="false" tabindex="-1" data-tab="listen" data-group="Core Practice" type="button">Listen</button>
        <button class="tab" role="tab" id="tab-dictation" aria-controls="pane-dictation" aria-selected="false" tabindex="-1" data-tab="dictation" data-group="Core Practice" type="button">Dictation</button>
+       <button class="tab" role="tab" id="tab-vocab" aria-controls="pane-vocab" aria-selected="false" tabindex="-1" data-tab="vocab" data-group="Core Practice" type="button">단어</button>
        <button class="tab" role="tab" id="tab-read" aria-controls="pane-read" aria-selected="false" tabindex="-1" data-tab="read" data-group="Core Practice" type="button">Read</button>
        <button class="tab" role="tab" id="tab-type" aria-controls="pane-type" aria-selected="false" tabindex="-1" data-tab="type" data-group="Core Practice" type="button">Type</button>
        <button class="tab" role="tab" id="tab-speak" aria-controls="pane-speak" aria-selected="false" tabindex="-1" data-tab="speak" data-group="Core Practice" type="button">Speak</button>
@@ -1097,6 +1098,9 @@ input[type="range"]{min-height:40px;min-width:min(160px,100%)}
      <div role="tabpanel" id="pane-dictation" aria-labelledby="tab-dictation" hidden>
       <p class="hint">Daily dictation: listen to a short sentence and type what you hear. Slow replay and hints are there when you need them. Missed days just pass — no debt.</p>
       <div id="dictBox"></div>
+     </div>
+     <div role="tabpanel" id="pane-vocab" aria-labelledby="tab-vocab" hidden>
+      <div id="vocabBox"></div>
      </div>
      <div role="tabpanel" id="pane-read" aria-labelledby="tab-read" hidden>
       <p class="hint">Korean only, no English. Tap any word to see what it means, then choose the meaning of the whole sentence.</p>
@@ -2819,7 +2823,7 @@ function switchTab(name,focus){
  const _tabEl=document.querySelector('.tab[data-tab="'+name+'"]');
  if(!_tabEl||(_tabEl.hidden&&name!=="backup")||_tabEl.style.display==="none")return false;
  const _sch=window.__ksbSchedule;
- if(_sch&&!["strengths","progress","backup","dictation"].includes(name)&&!_sch.allowed(name)){
+ if(_sch&&!["strengths","progress","backup","dictation","vocab"].includes(name)&&!_sch.allowed(name)){
   if(window.toast)toast("🔒 "+((_sch.MODES[name]&&_sch.MODES[name].label)||name)+(_sch.free()?" is locked until B1 is unlocked":" unlocks "+_sch.unlockText(name)+" — strict schedule"));
   return false}
  if(window.__ksbApp&&window.__ksbApp.micStopAll)window.__ksbApp.micStopAll();
@@ -4036,7 +4040,7 @@ function initPractice(){
  $("ls").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="lsTypeOut"){e.preventDefault();lsCheck()}});
  document.querySelector(".tabs").addEventListener("keydown",e=>{
    const _sch=window.__ksbSchedule;
-   const tabs=[...document.querySelectorAll(".tab:not([hidden])")].filter(b=>b.style.display!=="none"&&getComputedStyle(b).display!=="none"&&(!_sch||["strengths","progress","dictation"].includes(b.dataset.tab)||_sch.allowed(b.dataset.tab))).sort((a,b)=>((parseInt(a.style.order)||0)-(parseInt(b.style.order)||0)));
+   const tabs=[...document.querySelectorAll(".tab:not([hidden])")].filter(b=>b.style.display!=="none"&&getComputedStyle(b).display!=="none"&&(!_sch||["strengths","progress","dictation","vocab"].includes(b.dataset.tab)||_sch.allowed(b.dataset.tab))).sort((a,b)=>((parseInt(a.style.order)||0)-(parseInt(b.style.order)||0)));
    if(!tabs.length)return;
    const i=Math.max(0,tabs.findIndex(b=>b.dataset.tab===curTab));
   let n=-1;
@@ -4329,7 +4333,7 @@ function collect(){
  return d;
 }
 const clampGameBest=v=>{const n=Math.floor(+v);return Number.isFinite(n)?Math.max(0,Math.min(6,n)):0};
-function sanitizeProg(prog){if(prog&&prog.meta&&typeof prog.meta==="object"){if(window.__ksbB1PlusSanitize)window.__ksbB1PlusSanitize(prog.meta);if(window.__ksbPlusSanitize)window.__ksbPlusSanitize(prog.meta);prog.meta.gameBest=clampGameBest(prog.meta.gameBest);
+function sanitizeProg(prog){if(prog&&prog.meta&&typeof prog.meta==="object"){if(window.__ksbB1PlusSanitize)window.__ksbB1PlusSanitize(prog.meta);if(window.__ksbPlusSanitize)window.__ksbPlusSanitize(prog.meta);if(window.__ksbVocabSanitize)window.__ksbVocabSanitize(prog.meta);prog.meta.gameBest=clampGameBest(prog.meta.gameBest);
  const sp=prog.meta.speaking;if(sp&&typeof sp==="object"&&sp.byId&&typeof sp.byId==="object"){
   const clean={};Object.entries(sp.byId).slice(0,500).forEach(([id,v])=>{if(!v||typeof v!=="object")return;
    const n=x=>Math.max(0,Math.min(1000000,Math.floor(+x)||0)),tags={};
@@ -4728,6 +4732,9 @@ function merge(a,b){ /* a = current, b = imported */
  /* PLUS STUDIO backup merge: union records, never rewind */
  (function(){if(window.__ksbPlusMerge){var merged=window.__ksbPlusMerge(ma,mb);
   if(merged)p.meta.plus=merged}})();
+ /* VOCAB DRILL backup merge: append-only review-log union, tombstones */
+ (function(){if(window.__ksbVocabMerge){var merged=window.__ksbVocabMerge(ma,mb);
+  if(merged)p.meta.vocabDrill=merged}})();
  /* Explicit dated counters + symmetric resolver for unhandled meta keys:
     merge(a,b) must equal merge(b,a), or devices flip-flop forever. */
  (function(){
@@ -4746,7 +4753,7 @@ function merge(a,b){ /* a = current, b = imported */
   const handled=new Set(["xp","sessionCount","mistakesCleared","gameBest","streak",
    "seeded","b1plus","xpModes","xpDay","anki","course","b1UnlockedAt","assignments",
    "adaptive","conversation","reading","game2","abg","schedule","scheduleConfirmed",
-   "scheduleSkip","speaking","dictation","plus","answersDay","b1CardSeen","resumeClearedAt"]);
+   "scheduleSkip","speaking","dictation","plus","answersDay","b1CardSeen","resumeClearedAt","vocabDrill"]);
   const stamp=v=>{if(!v||typeof v!=="object")return 0;
    return Math.max(+v.updatedAt||0,+v.lastAt||0,+v.at||0,+v.ts||0,
     typeof v.date==="string"?Date.parse(v.date)||0:0)};
@@ -5891,7 +5898,7 @@ function showScreen(name,push){ window.__ksbNavGen=(window.__ksbNavGen||0)+1; st
    const _first=_sch&&!_sch.free()?_sch.requiredToday().find(m=>_sch.allowed(m)&&document.querySelector('.tab[data-tab="'+m+'"]')):null;
    if(!switchTab(_first||(_sch&&!_sch.free()?"dictation":"session"),false))switchTab("dictation",false);
   }
-  else if(_sch&&!_sch.free()&&!["strengths","dictation"].includes(window.__ksbTabName||"session")&&!_sch.allowed(window.__ksbTabName||"session")){
+  else if(_sch&&!_sch.free()&&!["strengths","dictation","vocab"].includes(window.__ksbTabName||"session")&&!_sch.allowed(window.__ksbTabName||"session")){
    const _first=_sch.requiredToday().find(m=>_sch.allowed(m)&&document.querySelector('.tab[data-tab="'+m+'"]'));
    switchTab(_first||"dictation",false);
   }
@@ -8556,7 +8563,7 @@ function adpGo(item){
  const _sch=window.__ksbSchedule;
  if(_sch&&!_sch.free()&&item.act!=="course-entry"&&item.act!=="course-placement"){
   const _m=item.act==="tab"?item.tab:item.act==="assignment"?"assignments":item.act==="course-lesson"?"course":"predict";
-  if(!["dictation","progress","backup","strengths"].includes(_m)&&!_sch.allowed(_m)){
+  if(!["dictation","progress","backup","strengths","vocab"].includes(_m)&&!_sch.allowed(_m)){
    if(window.toast)toast("🔒 Next up unlocks "+_sch.unlockText(_m)+" — strict schedule");return}}
  if(item.act==="feat"){showScreen("practice");switchTab("predict");
   try{FORCE_FEAT=item.feat}catch(e){}}
@@ -14239,7 +14246,7 @@ const WEEK=[
  {day:5,name:"Friday",modes:["game","diary","mistakes"]}
 ];
 const DAYNAME=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-const ALWAYS_TABS=["strengths","progress","dictation","backup"];
+const ALWAYS_TABS=["strengths","progress","dictation","backup","vocab"];
 const keyOf=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 /* Online date verification: if online, fetch real time for Europe/Amsterdam
    (timeapi.io, fallback worldtimeapi.org) and run the schedule/benchmark date
@@ -21347,7 +21354,7 @@ function init(){
  try{
   var hash=(location.hash||"").replace("#","");
   var _savedTab=window.__ksbTab,_s0=sch();
-  if(window.restoreTab&&(!_s0||_s0.free()||["strengths","progress","dictation"].includes(_savedTab)||_s0.allowed(_savedTab)))
+  if(window.restoreTab&&(!_s0||_s0.free()||["strengths","progress","dictation","vocab"].includes(_savedTab)||_s0.allowed(_savedTab)))
    window.restoreTab();
   if(hash&&hash!=="home"&&window.__ksbApp)window.__ksbApp.showScreen(hash,false);
   /* Home itself is rendered once by the integrator-3 owner. */
@@ -21967,5 +21974,1568 @@ document.addEventListener("click",queue,true);window.addEventListener("hashchang
 })();
 </script>
 
+
+<style id="vocab-drill-css">
+/* 단어 vocab drill v1 */
+#pane-vocab .vd-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+#pane-vocab .vd-head h2{margin:0 0 4px}
+#pane-vocab .vd-card{border:1px solid var(--border);border-radius:12px;padding:16px;margin:0 0 12px;background:var(--surface)}
+#pane-vocab .vd-card h3{margin:0 0 6px}
+#pane-vocab .vd-leech{border-color:var(--orange,#d29922)}
+#pane-vocab .vd-stats{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0}
+#pane-vocab .vd-stats b{font-size:1.25rem}
+#pane-vocab .vd-ret{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+#pane-vocab .vd-ret small{color:var(--muted)}
+#pane-vocab .vd-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border);flex-wrap:wrap}
+#pane-vocab .vd-row:last-child{border-bottom:none}
+#pane-vocab .vd-grow{flex:1 1 220px;min-width:0}
+#pane-vocab .vd-meta{color:var(--muted);font-size:.88rem;margin-top:2px;overflow-wrap:anywhere}
+#pane-vocab .vd-actions{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}
+#pane-vocab .vd-actions .btn,#pane-vocab .actions .btn{min-height:44px}
+#pane-vocab .vd-session{max-width:720px;margin:0 auto}
+#pane-vocab .vd-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;color:var(--muted);margin-bottom:8px}
+#pane-vocab .vd-mod{font-weight:600;color:var(--text)}
+#pane-vocab .vd-bar{height:8px;border:1px solid var(--border);border-radius:999px;overflow:hidden;margin-bottom:22px}
+#pane-vocab .vd-bar span{display:block;height:100%;background:var(--green,#238636)}
+#pane-vocab .vd-prompt-label{text-align:center;color:var(--muted);margin:0 0 8px}
+#pane-vocab .vd-ko{text-align:center;font-size:2.6rem;line-height:1.35;margin:10px 0;word-break:keep-all;font-family:var(--font-ko,inherit)}
+#pane-vocab .vd-polite{font-size:1.2rem;color:var(--muted)}
+#pane-vocab .vd-en{text-align:center;font-size:1.35rem;margin:8px 0}
+#pane-vocab .vd-cloze{text-align:center;font-size:1.5rem;line-height:1.6;margin:12px 0;font-family:var(--font-ko,inherit)}
+#pane-vocab .vd-ex{text-align:center;font-size:1.3rem;line-height:1.6;margin:14px 0 2px;font-family:var(--font-ko,inherit)}
+#pane-vocab .vd-ex2{font-size:1.1rem;color:var(--muted)}
+#pane-vocab .vd-ex-en{text-align:center;color:var(--muted);margin:0 0 8px}
+#pane-vocab .vd-fields{text-align:center;color:var(--muted);font-size:.92rem;margin:12px 0}
+#pane-vocab .vd-hint,#pane-vocab .vd-note{text-align:center;color:var(--muted);margin:12px 0}
+#pane-vocab .vd-center{justify-content:center;text-align:center}
+#pane-vocab .vd-reveal{margin-top:22px}
+#pane-vocab .vd-keys{text-align:center;color:var(--muted);font-size:.85rem;margin-top:14px}
+#pane-vocab .vd-grades{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:18px}
+#pane-vocab .vd-grade{min-height:58px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2,var(--surface));color:var(--text);cursor:pointer;font:inherit;padding:8px 4px}
+#pane-vocab .vd-grade b{display:block;font-size:1rem}
+#pane-vocab .vd-grade small{color:var(--muted)}
+#pane-vocab .vd-grade:hover:not(:disabled){border-color:var(--border-strong,var(--muted))}
+#pane-vocab .vd-grade:focus-visible{outline:2px solid var(--blue,#0969da);outline-offset:2px}
+#pane-vocab .vd-grade:disabled{opacity:.45;cursor:default}
+#pane-vocab .vd-grade.g1{border-top:3px solid var(--red,#f85149)}
+#pane-vocab .vd-grade.g2{border-top:3px solid var(--orange,#d29922)}
+#pane-vocab .vd-grade.g3{border-top:3px solid var(--green,#238636)}
+#pane-vocab .vd-grade.g4{border-top:3px solid var(--blue,#0969da)}
+#pane-vocab .vd-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+#pane-vocab .vd-tools input[type="search"]{flex:1 1 240px;min-height:44px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2,var(--surface));color:var(--text);font-size:16px;box-sizing:border-box}
+#pane-vocab .vd-label{display:block;margin:0 0 12px;font-weight:600}
+#pane-vocab .vd-label input{display:block;width:100%;box-sizing:border-box;margin-top:5px;min-height:44px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2,var(--surface));color:var(--text);font-size:16px;font-weight:400}
+#pane-vocab textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2,var(--surface));color:var(--text);font-size:14px;margin:6px 0 10px}
+#pane-vocab .vd-history{color:var(--muted);font-size:.9rem;margin-top:6px;line-height:1.6}
+#pane-vocab .vd-import-preview{border:1px solid var(--border);border-radius:10px;padding:12px;margin-top:10px}
+.vd-progress .vd-stats{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0}
+.vd-progress .vd-stats b{font-size:1.25rem}
+@media (max-width:767px){
+ #pane-vocab .vd-ko{font-size:2.1rem}
+ #pane-vocab .vd-grades{grid-template-columns:repeat(2,1fr)}
+ #pane-vocab .vd-card{padding:13px}
+ #pane-vocab .vd-row{align-items:flex-start}
+}
+@media (prefers-reduced-motion:reduce){
+ #pane-vocab .vd-bar span{transition:none}
+}
+</style>
+<script id="vocab-drill-js">
+(function(){
+"use strict";
+/* 단어 vocab drill v1 (2026-12-28): small capped weekday-only FSRS drill.
+   - Picks 1-10 of the research verdict: FSRS retention presets, 5 new /
+     weekday, max 35 reviews, ~40 cards / 10 min ceiling, weekday-only
+     presentation (weekend due rolls Mon-Wed, load-balanced), one item
+     per word rotating recognition/listening/production, app-first intake,
+     one meaning + example + English gloss, root field on the back only,
+     Forgot/Effort/Got it/Easy + undo/bury/suspend/edit/search/history,
+     leech flag at 4 lapses, export/import with dedupe preview.
+   - No streak, no XP, no due-count badge, no overdue/debt copy.
+   - State: prog.meta.vocabDrill (backup/snapshot/cloud-sync carry it;
+     sanitize + append-only review-log union merge wired in backup code).
+   - B1 words stay hidden until B1 is unlocked. Hangul only. */
+var NEW_CAP=5,REV_CAP=35,PRES_CAP=40,MIN_CAP=10,MAX_INTERVAL=180,LEECH_LAPSES=4;
+var MODS=["recognition","listening","production"];
+var MOD_LABEL={recognition:"Recognition",listening:"Listening",production:"Say it"};
+var GRADE_LABEL=["","Forgot","Effort","Got it","Easy"];
+/* FSRS-5 default weights (open-spaced-repetition), implemented inline so
+   the single-file app needs no external library. */
+var W=[0.40255,1.18385,3.173,15.69105,7.1949,0.5345,1.4604,0.0046,1.54575,
+ 0.1192,1.01925,1.9395,0.11,0.29605,2.2698,0.2315,2.9898,0.51655,0.6621];
+var DECAY=-0.5,FACTOR=19/81;
+var ROOT_MAP={"학":"학 = learn (학교, 학생, 대학)","교":"교 = school/teach (학교, 교사)",
+ "병":"병 = illness (병원, 병)","약":"약 = medicine (약국, 약)","음":"음 = sound (음악, 발음)",
+ "식":"식 = eat/food (음식, 식당)","어":"어 = language (한국어, 영어)","국":"국 = country (한국, 외국)",
+ "인":"인 = person (한국인, 외국인)","민":"민 = people (국민, 시민)","월":"월 = month (월요일, 지난달)",
+ "년":"년 = year (작년, 내년)","시":"시 = time (시간, 시계)","간":"간 = interval (시간, 기간)",
+ "장":"장 = place (시장, 운동장)","관":"관 = hall (도서관, 영화관)","실":"실 = room (사무실, 교실)",
+ "화":"화 = talk (전화, 대화)","동":"동 = move (운동, 동물)","문":"문 = writing (문화, 질문)",
+ "생":"생 = life/birth (학생, 선생님)","사":"사 = teacher/affair (선생님 is an exception; 회사, 사무실)",
+ "전":"전 = before/electricity — same sound, different roots (전화 vs 전에)",
+ "주":"주 = week/owner (주말, 주인)","원":"원 = garden/institution (병원, 공원)",
+ "기":"기 = energy/machine (기분, 비행기)","차":"차 = car/tea (자동차, 차)",
+ "수":"수 = water/number (수영, 수요일)","금":"금 = gold/money (금요일, 요금)"};
+var IRREGULAR={"듣다":"ㄷ irregular (들어요)","걷다":"ㄷ irregular (걸어요)",
+ "묻다":"ㄷ irregular (물어요)","싣다":"ㄷ irregular (실어요)","춥다":"ㅂ irregular (추워요)",
+ "덥다":"ㅂ irregular (더워요)","쉽다":"ㅂ irregular (쉬워요)","어렵다":"ㅂ irregular (어려워요)",
+ "가깝다":"ㅂ irregular (가까워요)","맵다":"ㅂ irregular (매워요)","돕다":"ㅂ irregular (도와요)",
+ "굽다":"ㅂ irregular (구워요)","낫다":"ㅅ irregular (나아요)","짓다":"ㅅ irregular (지어요)",
+ "붓다":"ㅅ irregular (부어요)","모르다":"르 irregular (몰라요)","빠르다":"르 irregular (빨라요)",
+ "부르다":"르 irregular (불러요)","고르다":"르 irregular (골라요)","다르다":"르 irregular (달라요)",
+ "살다":"ㄹ irregular (사세요)","만들다":"ㄹ irregular (만드세요)","알다":"ㄹ irregular (아세요)",
+ "놀다":"ㄹ irregular (노세요)","팔다":"ㄹ irregular (파세요)","열다":"ㄹ irregular (여세요)",
+ "졸리다":"졸려요","들르다":"르 irregular (들러요)","이르다":"르 irregular (일러요)"};
+/* Frequency filler only, used if app sources run dry. A2 chunks, one
+   meaning, natural example. */
+var FILLER=[
+ ["약속을 지키다","to keep a promise","친구랑 한 약속을 꼭 지켜요.","I always keep promises I make with friends."],
+ ["마음에 들다","to like (be to one's liking)","이 옷이 마음에 들어요.","I like these clothes."],
+ ["시간이 걸리다","to take time","집까지 한 시간 걸려요.","It takes an hour to get home."],
+ ["관심이 있다","to be interested in","한국 드라마에 관심이 있어요.","I am interested in Korean dramas."],
+ ["준비가 되다","to be ready","이제 출발할 준비가 됐어요.","I am ready to leave now."],
+ ["걱정이 되다","to be worried","내일 시험이 걱정이 돼요.","I am worried about tomorrow's test."],
+ ["기분이 좋다","to feel good","오늘은 기분이 정말 좋아요.","I feel really good today."],
+ ["배가 고프다","to be hungry","배가 고파서 밥을 먹었어요.","I was hungry, so I ate."],
+ ["목이 마르다","to be thirsty","목이 말라서 물을 마셨어요.","I was thirsty, so I drank water."],
+ ["자주","often","저는 영화를 자주 봐요.","I often watch movies."],
+ ["가끔","sometimes","가끔 친구랑 산책해요.","Sometimes I take a walk with a friend."],
+ ["벌써","already","벌써 저녁이에요.","It is already evening."],
+ ["아직","still / not yet","아직 집에 안 갔어요.","I have not gone home yet."],
+ ["특히","especially","특히 김치를 좋아해요.","I especially like kimchi."],
+ ["천천히","slowly","천천히 말해 주세요.","Please speak slowly."],
+ ["조금씩","little by little","한국어를 조금씩 공부해요.","I study Korean little by little."],
+ ["같이","together","같이 점심 먹을까요?","Shall we eat lunch together?"],
+ ["혼자","alone","혼자 카페에 갔어요.","I went to a cafe alone."],
+ ["먼저","first","먼저 손을 씻어요.","First, I wash my hands."],
+ ["나중에","later","나중에 전화할게요.","I will call you later."],
+ ["요즘","these days","요즘 날씨가 추워요.","The weather is cold these days."],
+ ["주말","weekend","주말에 뭐 해요?","What do you do on the weekend?"],
+ ["평일","weekday","평일에는 일해요.","I work on weekdays."],
+ ["휴가","holiday / vacation","다음 주에 휴가예요.","I am on holiday next week."]
+].map(function(r){return{ko:r[0],en:r[1],ex:r[2],exEn:r[3],src:"frequency"}});
+
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){
+ return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function app(){return window.__ksbApp||{}}
+function prog(){return app().prog||null}
+function meta(){var a=app();return a.ensureMeta?a.ensureMeta():((prog()||{}).meta||{})}
+function save(){try{if(app().saveProg)app().saveProg()}catch(e){}}
+function toast(m){try{if(window.toast)window.toast(m)}catch(e){}}
+function b1Open(){try{return !!(window.__ksbB1&&window.__ksbB1.unlocked())}catch(e){return false}}
+function uid(p){return p+"-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,9)}
+function clampNum(x,lo,hi,dflt){x=+x;return isFinite(x)?Math.min(hi,Math.max(lo,x)):dflt}
+function cleanStr(x,n){return typeof x==="string"?x.slice(0,n||300):""}
+
+/* ---------- Amsterdam dates (study days) ---------- */
+function nowDate(){try{return window.__ksbNow?window.__ksbNow():new Date()}catch(e){return new Date()}}
+function keyOf(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+
+ String(d.getDate()).padStart(2,"0")}
+function todayKey(){return keyOf(nowDate())}
+function parseKey(k){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(k||"");
+ return m?new Date(+m[1],+m[2]-1,+m[3]):null}
+function addDaysKey(k,n){var d=parseKey(k);if(!d)return k;
+ d.setDate(d.getDate()+n);return keyOf(d)}
+function diffDays(a,b){var da=parseKey(a),db=parseKey(b);
+ if(!da||!db)return 0;return Math.round((db-da)/864e5)}
+function dowOf(k){var d=parseKey(k);return d?d.getDay():1}
+function isWeekdayKey(k){var d=dowOf(k);return d>=1&&d<=5}
+function nextWeekdayKey(k){var x=k;while(!isWeekdayKey(x))x=addDaysKey(x,1);return x}
+
+/* ---------- state / sanitize / merge ---------- */
+function blankState(){return{v:1,retention:0.88,retentionAt:0,cards:[],logs:[],
+ tomb:[],days:{},session:null,lastDay:"",newPause:0,updatedAt:0,quarantined:0}}
+function state(){
+ var m=meta();
+ if(!m.vocabDrill||typeof m.vocabDrill!=="object"||Array.isArray(m.vocabDrill))
+  m.vocabDrill=blankState();
+ var s=m.vocabDrill;
+ if(!Array.isArray(s.cards))s.cards=[];
+ if(!Array.isArray(s.logs))s.logs=[];
+ if(!Array.isArray(s.tomb))s.tomb=[];
+ if(!s.days||typeof s.days!=="object"||Array.isArray(s.days))s.days={};
+ if([0.85,0.88,0.90].indexOf(+s.retention)<0)s.retention=0.88;
+ return s;
+}
+function touch(){state().updatedAt=Date.now()}
+var CARD_STATES=["new","learning","review","relearning","suspended"];
+function sanitizeCard(x){
+ if(!x||typeof x!=="object"||Array.isArray(x))return null;
+ var ko=cleanStr(x.ko,120).trim(),en=cleanStr(x.en,240).trim();
+ if(!ko||!en)return null;
+ var st=CARD_STATES.indexOf(x.state)>=0?x.state:"new";
+ var due=/^\d{4}-\d{2}-\d{2}$/.test(x.due||"")?x.due:"";
+ var last=/^\d{4}-\d{2}-\d{2}$/.test(x.last||"")?x.last:"";
+ var exs=[];
+ if(Array.isArray(x.examples))x.examples.slice(0,6).forEach(function(e){
+  if(e&&typeof e==="object"&&cleanStr(e.ko,240).trim())
+   exs.push({ko:cleanStr(e.ko,240),en:cleanStr(e.en,240),src:cleanStr(e.src,40)})});
+ return{id:cleanStr(x.id,80)||uid("vd"),ko:ko,en:en,
+  ex:cleanStr(x.ex,240),exEn:cleanStr(x.exEn,240),
+  src:cleanStr(x.src,40)||"manual",
+  tags:Array.isArray(x.tags)?x.tags.filter(function(t){return typeof t==="string"})
+   .map(function(t){return t.slice(0,40)}).slice(0,8):[],
+  root:cleanStr(x.root,160),particle:cleanStr(x.particle,60),
+  register:cleanStr(x.register,40),irregular:cleanStr(x.irregular,80),
+  polite:cleanStr(x.polite,60),pos:cleanStr(x.pos,30),
+  level:x.level==="B1"?"B1":"A2",state:st,
+  S:clampNum(x.S,0,36500,0),D:clampNum(x.D,1,10,5),
+  due:due,last:last,
+  reps:Math.floor(clampNum(x.reps,0,100000,0)),
+  lapses:Math.floor(clampNum(x.lapses,0,100000,0)),
+  mod:Math.floor(clampNum(x.mod,0,2,0)),
+  buried:/^\d{4}-\d{2}-\d{2}$/.test(x.buried||"")?x.buried:"",
+  suspendedUntil:/^\d{4}-\d{2}-\d{2}$/.test(x.suspendedUntil||"")?x.suspendedUntil:"",
+  examples:exs,
+  createdAt:Math.max(0,Math.floor(+x.createdAt)||0),
+  updatedAt:Math.max(0,Math.floor(+x.updatedAt)||0)};
+}
+function sanitizeState(raw){
+ var s=blankState(),q=0;
+ if(!raw||typeof raw!=="object"||Array.isArray(raw))return s;
+ if([0.85,0.88,0.90].indexOf(+raw.retention)>=0)s.retention=+raw.retention;
+ s.retentionAt=Math.max(0,Math.floor(+raw.retentionAt)||0);
+ var seenId={},seenKo={};
+ (Array.isArray(raw.cards)?raw.cards:[]).slice(0,5000).forEach(function(x){
+  var c=sanitizeCard(x);
+  if(!c){q++;return}
+  if(seenId[c.id]){q++;return}
+  seenId[c.id]=1;
+  var k=normKo(c.ko);
+  if(seenKo[k]){ /* duplicate word: merge examples into first, quarantine rest */
+   var first=seenKo[k];
+   if(c.ex&&first.examples.length<6&&
+    !first.examples.some(function(e){return e.ko===c.ex}))
+    first.examples.push({ko:c.ex,en:c.exEn,src:c.src});
+   q++;return}
+  seenKo[k]=c;s.cards.push(c)});
+ var logSeen={};
+ (Array.isArray(raw.logs)?raw.logs:[]).slice(-20000).forEach(function(l){
+  if(!l||typeof l!=="object"||!cleanStr(l.id,80)||!cleanStr(l.cardId,80)){q++;return}
+  if(logSeen[l.id])return;logSeen[l.id]=1;
+  var g=Math.floor(clampNum(l.grade,1,4,3));
+  s.logs.push({id:cleanStr(l.id,80),cardId:cleanStr(l.cardId,80),
+   day:/^\d{4}-\d{2}-\d{2}$/.test(l.day||"")?l.day:"",
+   at:Math.max(0,Math.floor(+l.at)||0),grade:g,
+   mod:MODS.indexOf(l.mod)>=0?l.mod:"recognition",
+   elapsed:clampNum(l.elapsed,0,36500,0),
+   interval:clampNum(l.interval,0,MAX_INTERVAL,0)})});
+ s.logs.sort(function(a,b){return a.at-b.at});
+ var tombSeen={};
+ (Array.isArray(raw.tomb)?raw.tomb:[]).slice(-2000).forEach(function(t){
+  if(t&&typeof t==="object"&&cleanStr(t.id,80)&&!tombSeen[t.id]){
+   tombSeen[t.id]=1;
+   s.tomb.push({id:cleanStr(t.id,80),at:Math.max(0,Math.floor(+t.at)||0)})}});
+ s.cards=s.cards.filter(function(c){
+  var t=s.tomb.find(function(x){return x.id===c.id});
+  return !(t&&t.at>=c.updatedAt)});
+ if(raw.days&&typeof raw.days==="object"&&!Array.isArray(raw.days)){
+  Object.keys(raw.days).sort().slice(-400).forEach(function(k){
+   var v=raw.days[k];
+   if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&v&&typeof v==="object")
+    s.days[k]={new:Math.floor(clampNum(v.new,0,50,0)),
+     rev:Math.floor(clampNum(v.rev,0,200,0)),
+     pres:Math.floor(clampNum(v.pres,0,400,0))}})}
+ if(raw.session&&typeof raw.session==="object"&&
+  /^\d{4}-\d{2}-\d{2}$/.test(raw.session.date||"")&&
+  Array.isArray(raw.session.queue)){
+  var qids=raw.session.queue.filter(function(id){return typeof id==="string"})
+   .map(function(id){return id.slice(0,80)}).slice(0,80);
+  s.session={date:raw.session.date,queue:qids,
+   i:Math.floor(clampNum(raw.session.i,0,qids.length,0)),
+   pres:Math.floor(clampNum(raw.session.pres,0,400,0)),
+   startedAt:Math.max(0,Math.floor(+raw.session.startedAt)||0),
+   updatedAt:Math.max(0,Math.floor(+raw.session.updatedAt)||0),
+   repeats:(raw.session.repeats&&typeof raw.session.repeats==="object"&&
+    !Array.isArray(raw.session.repeats))?raw.session.repeats:{},
+   undo:(raw.session.undo&&typeof raw.session.undo==="object")?raw.session.undo:null};
+ }
+ s.lastDay=/^\d{4}-\d{2}-\d{2}$/.test(raw.lastDay||"")?raw.lastDay:"";
+ s.newPause=Math.floor(clampNum(raw.newPause,0,10,0));
+ s.updatedAt=Math.max(0,Math.floor(+raw.updatedAt)||0);
+ s.quarantined=q+Math.floor(clampNum(raw.quarantined,0,100000,0));
+ return s;
+}
+window.__ksbVocabSanitize=function(m){
+ try{
+  if(m&&m.vocabDrill!==undefined){
+   if(m.vocabDrill&&typeof m.vocabDrill==="object"&&!Array.isArray(m.vocabDrill))
+    m.vocabDrill=sanitizeState(m.vocabDrill);
+   else delete m.vocabDrill;
+  }
+ }catch(e){try{delete m.vocabDrill}catch(_){}}
+};
+function mergeVocab(ma,mb){
+ var a=sanitizeState(ma&&ma.vocabDrill),b=sanitizeState(mb&&mb.vocabDrill);
+ if(!a.cards.length&&!a.logs.length&&!b.cards.length&&!b.logs.length&&
+  !a.tomb.length&&!b.tomb.length)return null;
+ var out=blankState();
+ var retWin=(b.retentionAt||0)>(a.retentionAt||0)?b:a;
+ out.retention=retWin.retention;out.retentionAt=Math.max(a.retentionAt,b.retentionAt);
+ /* logs: append-only union by id */
+ var logById={};
+ a.logs.concat(b.logs).forEach(function(l){if(!logById[l.id])logById[l.id]=l});
+ out.logs=Object.keys(logById).map(function(k){return logById[k]})
+  .sort(function(x,y){return x.at-y.at}).slice(-20000);
+ var lastLogAt={};
+ out.logs.forEach(function(l){
+  if(l.at>(lastLogAt[l.cardId]||0))lastLogAt[l.cardId]=l.at});
+ /* tombstones union, latest per id */
+ var tombById={};
+ a.tomb.concat(b.tomb).forEach(function(t){
+  if(!tombById[t.id]||t.at>tombById[t.id].at)tombById[t.id]=t});
+ out.tomb=Object.keys(tombById).map(function(k){return tombById[k]});
+ /* cards union by id; conflict: side with latest review log wins,
+    else later updatedAt; examples/tags union */
+ var cardById={};
+ function consider(c,side){
+  var cur=cardById[c.id];
+  if(!cur){cardById[c.id]={card:JSON.parse(JSON.stringify(c)),side:side};return}
+  var curLog=lastLogAt[c.id]||0;
+  var winNew=(c.updatedAt||0)>(cur.card.updatedAt||0);
+  var winner=winNew?c:cur.card,loser=winNew?cur.card:c;
+  var merged=JSON.parse(JSON.stringify(winner));
+  (loser.examples||[]).forEach(function(e){
+   if(merged.examples.length<6&&
+    !merged.examples.some(function(x){return x.ko===e.ko}))
+    merged.examples.push(e)});
+  merged.tags=Array.from(new Set((merged.tags||[]).concat(loser.tags||[]))).slice(0,8);
+  merged.reps=Math.max(merged.reps||0,loser.reps||0);
+  merged.lapses=Math.max(merged.lapses||0,loser.lapses||0);
+  cardById[c.id]={card:merged,side:side};
+ }
+ a.cards.forEach(function(c){consider(c,"a")});
+ b.cards.forEach(function(c){consider(c,"b")});
+ /* same word, different ids (created on two devices): keep the one with
+    more reps / later update, merge examples, drop the other id */
+ var byKo={};
+ Object.keys(cardById).forEach(function(id){
+  var c=cardById[id].card,k=normKo(c.ko),cur=byKo[k];
+  if(!cur){byKo[k]=c;return}
+  var keep=(c.reps>cur.reps||(c.reps===cur.reps&&c.updatedAt>cur.updatedAt))?c:cur;
+  var drop=keep===c?cur:c;
+  (drop.examples||[]).forEach(function(e){
+   if(keep.examples.length<6&&
+    !keep.examples.some(function(x){return x.ko===e.ko}))keep.examples.push(e)});
+  if(drop.ex&&keep.examples.length<6&&
+   !keep.examples.some(function(x){return x.ko===drop.ex}))
+   keep.examples.push({ko:drop.ex,en:drop.exEn,src:drop.src});
+  byKo[k]=keep;
+ });
+ out.cards=Object.keys(byKo).map(function(k){return byKo[k]})
+  .filter(function(c){
+   var t=tombById[c.id];return !(t&&t.at>=c.updatedAt)});
+ /* days counters: max per day */
+ var dayKeys=new Set(Object.keys(a.days).concat(Object.keys(b.days)));
+ dayKeys.forEach(function(k){
+  var x=a.days[k]||{},y=b.days[k]||{};
+  out.days[k]={new:Math.max(x.new||0,y.new||0),
+   rev:Math.max(x.rev||0,y.rev||0),pres:Math.max(x.pres||0,y.pres||0)}});
+ /* session: later updatedAt wins */
+ var sa=a.session,sb=b.session;
+ out.session=!sa?sb:!sb?sa:((sb.updatedAt||0)>(sa.updatedAt||0)?sb:sa);
+ out.lastDay=[a.lastDay,b.lastDay].sort().pop()||"";
+ out.newPause=Math.max(a.newPause||0,b.newPause||0);
+ out.updatedAt=Math.max(a.updatedAt||0,b.updatedAt||0);
+ out.quarantined=Math.max(a.quarantined||0,b.quarantined||0);
+ return sanitizeState(out);
+}
+window.__ksbVocabMerge=mergeVocab;
+
+/* ---------- FSRS-5 core ---------- */
+function normKo(s){return String(s||"").replace(/[\s.,?!…~'"“”‘’()[\]]/g,"").toLowerCase()}
+function initS(g){return Math.max(0.1,W[g-1])}
+function initD(g){return clampNum(W[4]-Math.exp(W[5]*(g-1))+1,1,10,5)}
+function retrievability(S,elapsed){
+ if(!(S>0))return 0;
+ return Math.pow(1+FACTOR*Math.max(0,elapsed)/S,DECAY);
+}
+function intervalFor(S,retention){
+ if(!(S>0))return 1;
+ var ivl=S/FACTOR*(Math.pow(retention,1/DECAY)-1);
+ return clampNum(Math.round(ivl),1,MAX_INTERVAL,1);
+}
+function nextDifficulty(D,g){
+ var dD=-W[6]*(g-3);
+ var dPrime=D+dD*(10-D)/9;
+ var dNext=W[7]*initD(4)+(1-W[7])*dPrime;
+ return clampNum(dNext,1,10,D);
+}
+function recallStability(S,D,R,g){
+ var hard=g===2?W[15]:1,easy=g===4?W[16]:1;
+ var inc=Math.exp(W[8])*(11-D)*Math.pow(S,-W[9])*
+  (Math.exp(W[10]*(1-R))-1)*hard*easy;
+ return Math.max(0.1,S*(1+inc));
+}
+function forgetStability(S,D,R){
+ var s=W[11]*Math.pow(D,-W[12])*(Math.pow(S+1,W[13])-1)*
+  Math.exp(W[14]*(1-R));
+ return clampNum(Math.min(s,S),0.1,36500,0.1);
+}
+function shortTermStability(S,g){
+ return Math.max(0.1,S*Math.exp(W[17]*(g-3+W[18])));
+}
+/* Pure preview/apply: returns {S,D,interval,state} for a grade today.
+   interval 0 = 10-minute learning/relearning step (repeat in session). */
+function fsrsNext(card,g,elapsed,retention){
+ var st=card.state;
+ if(st==="new"||!(card.S>0)){
+  var S0=initS(g),D0=initD(g);
+  if(g===1)return{S:S0,D:D0,interval:0,state:"learning"};
+  return{S:S0,D:D0,interval:intervalFor(S0,retention),state:"review"};
+ }
+ var D=nextDifficulty(card.D||5,g);
+ var S;
+ if(elapsed<1&&(st==="learning"||st==="relearning")){
+  S=shortTermStability(card.S,g);
+  if(g===1)return{S:S,D:D,interval:0,state:st};
+  return{S:S,D:D,interval:intervalFor(S,retention),state:"review"};
+ }
+ var R=retrievability(card.S,elapsed);
+ if(g===1){
+  S=forgetStability(card.S,D,R);
+  return{S:S,D:D,interval:0,state:"relearning"};
+ }
+ S=recallStability(card.S,D,R,g);
+ return{S:S,D:D,interval:intervalFor(S,retention),state:"review"};
+}
+function seededFuzz(card,interval){
+ if(interval<3)return interval;
+ var h=2166136261,str=card.id+"|"+card.reps+"|"+interval;
+ for(var i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}
+ var r=((h>>>0)%1000)/1000; /* 0..1 deterministic per card+review */
+ var spread=Math.max(1,Math.round(interval*0.05));
+ var delta=Math.round((r*2-1)*spread);
+ return clampNum(interval+delta,1,MAX_INTERVAL,interval);
+}
+/* Due date: today + interval, weekend rolls to Mon-Wed least loaded. */
+function dueDateFor(card,interval,fromKey){
+ var s=state();
+ var due=addDaysKey(fromKey,Math.max(1,interval));
+ if(isWeekdayKey(due))return due;
+ var monday=nextWeekdayKey(due);
+ var best=monday,bestLoad=Infinity;
+ for(var i=0;i<3;i++){
+  var day=addDaysKey(monday,i);
+  var load=s.cards.filter(function(c){
+   return c.id!==card.id&&c.due===day&&c.state!=="suspended"}).length;
+  if(load<bestLoad){bestLoad=load;best=day}
+ }
+ return best;
+}
+
+/* ---------- card creation / intake ---------- */
+function rootFor(ko){
+ var found=[];
+ String(ko||"").split("").forEach(function(ch){
+  if(ROOT_MAP[ch]&&found.indexOf(ROOT_MAP[ch])<0)found.push(ROOT_MAP[ch])});
+ return found.slice(0,3).join(" · ");
+}
+function particleFor(ko){
+ var parts=String(ko||"").trim().split(/\s+/);
+ if(parts.length<2)return "";
+ var first=parts[0];
+ var m=/(을|를|에|에서|한테|에게|랑|이랑|와|과|으로|로|도|만|부터|까지)$/.exec(first);
+ return m?first+" ("+m[1]+")":"";
+}
+function registerFor(ko){
+ if(/니다[.!?]?$/.test(ko))return "formal";
+ if(/요[.!?]?$/.test(ko))return "polite";
+ return "";
+}
+function politeFor(ko){
+ try{
+  var words=window.__anki&&window.__anki.words;
+  if(words){var w=words.find(function(x){return x.ko===ko});
+   if(w&&w.alias&&w.alias[0]&&/[가-힣]/.test(w.alias[0]))return w.alias[0]}
+ }catch(e){}
+ return "";
+}
+function makeCard(cand){
+ var now=Date.now();
+ return{id:uid("vd"),ko:cand.ko,en:cand.en,ex:cand.ex||"",exEn:cand.exEn||"",
+  src:cand.src||"manual",tags:cand.tags||[],
+  root:cand.root!==undefined?cand.root:rootFor(cand.ko),
+  particle:cand.particle!==undefined?cand.particle:particleFor(cand.ko),
+  register:cand.register||registerFor(cand.ko),
+  irregular:cand.irregular||IRREGULAR[cand.ko]||"",
+  polite:cand.polite||politeFor(cand.ko),pos:cand.pos||"",
+  level:cand.level==="B1"?"B1":"A2",state:"new",S:0,D:5,due:"",last:"",
+  reps:0,lapses:0,mod:0,buried:"",suspendedUntil:"",examples:[],
+  createdAt:now,updatedAt:now};
+}
+function findCardByKo(ko){
+ var k=normKo(ko);
+ return state().cards.find(function(c){return normKo(c.ko)===k})||null;
+}
+/* Add one candidate; duplicate word merges its example instead. */
+function addCandidate(cand,quiet){
+ var s=state();
+ if(!cand||!cand.ko||!cand.en)return{ok:false,reason:"empty"};
+ if(cand.level==="B1"&&!b1Open())return{ok:false,reason:"b1-hidden"};
+ var existing=findCardByKo(cand.ko);
+ if(existing){
+  var added=false;
+  if(cand.ex&&existing.ex!==cand.ex&&existing.examples.length<6&&
+   !existing.examples.some(function(e){return e.ko===cand.ex})){
+   existing.examples.push({ko:cand.ex,en:cand.exEn||"",src:cand.src||""});
+   existing.updatedAt=Date.now();added=true;touch();save();
+  }
+  if(!quiet)toast(added?"Already in 단어 — added this example.":
+   "Already in 단어.");
+  return{ok:true,merged:true,card:existing};
+ }
+ var card=makeCard(cand);
+ s.cards.push(card);touch();save();
+ if(!quiet)toast("Added to 단어: "+card.ko);
+ return{ok:true,card:card};
+}
+function exampleFor(ko,sentences){
+ for(var i=0;i<sentences.length;i++){
+  var s=sentences[i];
+  if(s&&s.ko&&s.ko.indexOf(ko)>=0)return{ex:s.ko,exEn:s.en||""};
+ }
+ return{ex:"",exEn:""};
+}
+function candidates(){
+ var s=state(),p=prog()||{},out=[],seen={};
+ s.cards.forEach(function(c){seen[normKo(c.ko)]=1});
+ function push(cand,prio){
+  if(!cand||!cand.ko||!cand.en)return;
+  cand.ko=String(cand.ko).trim();cand.en=String(cand.en).trim();
+  if(!cand.ko||!cand.en||cand.ko.length>60)return;
+  if(cand.level==="B1"&&!b1Open())return;
+  var k=normKo(cand.ko);
+  if(seen[k])return;seen[k]=1;
+  cand._prio=prio;out.push(cand);
+ }
+ /* 1. mistakes: short chunks, or the correct answer with its sentence */
+ try{(p.miss||[]).slice().sort(function(a,b){return (b.n||1)-(a.n||1)})
+  .forEach(function(m){
+   if(!m||!m.ko)return;
+   var filled=String(m.ko).replace(/_{2,}|□|○/g,m.ans||"");
+   var particleOnly=/^(에|에서|을|를|이|가|은|는|도|만|로|으로|한테|에게|랑|이랑|와|과|부터|까지|의|보다|처럼)$/.test(m.ans||"");
+   if(m.ans&&m.ans.length<=14&&filled!==m.ko&&!particleOnly){
+    push({ko:m.ans,en:m.en?("correct form — "+m.en):"correct form",
+     ex:filled,exEn:m.en||"",src:"mistakes",tags:["mistakes"]},1);
+   }else if(particleOnly&&filled.length<=30&&m.en){
+    push({ko:filled,en:m.en,ex:"",exEn:"",src:"mistakes",tags:["mistakes"]},1);
+   }else if(m.ko.length<=30&&m.en){
+    push({ko:filled,en:m.en,ex:"",exEn:"",src:"mistakes",tags:["mistakes"]},1);
+   }
+  })}catch(e){}
+ /* 2. captures (learning/saved first, then inbox) + saved phrases */
+ try{
+  var caps=(meta().plus&&meta().plus.captures)||[];
+  caps.slice().sort(function(a,b){
+   var rank={learning:0,saved:1,inbox:2};
+   return (rank[a.status]||2)-(rank[b.status]||2)})
+   .forEach(function(c){
+    if(c&&c.ko&&c.en)push({ko:c.ko,en:c.en,ex:"",exEn:"",
+     src:c.source==="drama"?"drama":"capture",tags:["capture"]},2)});
+ }catch(e){}
+ try{(app().saved||[]).forEach(function(x){
+  if(x&&x.ko&&x.en)push({ko:x.ko,en:x.en,ex:"",exEn:"",
+   src:"saved",tags:["saved"]},2)})}catch(e){}
+ /* 3. 과제 pre-vocab from open assignments, frequent words first */
+ try{
+  var asg=window.__KSB_ASSIGNMENTS||[];
+  var freq={},firstSeen={},order=0;
+  asg.forEach(function(a){
+   if(!a||a.b1Lock)return;
+   (a.preVocab||[]).forEach(function(v){
+    if(!v||!v.ko)return;
+    freq[v.ko]=(freq[v.ko]||0)+1;
+    if(!firstSeen[v.ko])firstSeen[v.ko]={v:v,a:a,order:order++};
+   })});
+  Object.keys(firstSeen).sort(function(x,y){
+   return (freq[y]-freq[x])||(firstSeen[x].order-firstSeen[y].order)})
+   .forEach(function(ko){
+    var rec=firstSeen[ko],a=rec.a;
+    var sents=[];
+    if(a.shadow)sents.push(a.shadow);
+    (a.dictation||[]).forEach(function(d){sents.push(d)});
+    var ex=exampleFor(ko,sents);
+    push({ko:ko,en:rec.v.en,ex:ex.ex,exEn:ex.exEn,src:"pre-vocab",
+     tags:["과제"],level:a.cefr==="B1"?"B1":"A2"},3);
+   });
+ }catch(e){}
+ /* 4. reading story new words, example from the story */
+ try{(window.__KSB_READING||[]).forEach(function(st){
+   if(!st||(st.level==="B1"&&!b1Open()))return;
+   (st.newWords||[]).forEach(function(w){
+    if(!w||!w.ko)return;
+    var ex=exampleFor(w.ko,st.sentences||[]);
+    push({ko:w.ko,en:w.en,ex:ex.ex,exEn:ex.exEn,src:"story",
+     tags:["읽기"],level:st.level==="B1"?"B1":"A2"},4);
+   })})}catch(e){}
+ /* 5. diary chunks with a gloss */
+ try{(((meta().abg||{}).diary)||[]).forEach(function(e){
+   (e.items||[]).forEach(function(it){
+    if(it&&it.ko&&it.en&&it.ko.length<=40)
+     push({ko:it.ko,en:it.en,ex:"",exEn:"",src:"diary",tags:["일기"]},5);
+   })})}catch(e){}
+ /* 6. course core vocab (Lessons 26-33 until B1 unlock) */
+ try{
+  var lessons=(window.__COURSE_DATA__&&window.__COURSE_DATA__.lessons)||[];
+  lessons.forEach(function(L){
+   if(!L||(L.n>=34&&!b1Open()))return;
+   (L.coreVocab||[]).forEach(function(w){
+    if(!w||!w.ko)return;
+    var ex=exampleFor(w.ko,L.examples||[]);
+    push({ko:w.ko,en:w.en,ex:ex.ex,exEn:ex.exEn,src:"course",
+     tags:["course"],pos:w.pos||"",level:L.n>=34?"B1":"A2"},6);
+   })});
+ }catch(e){}
+ /* 7. frequency filler */
+ FILLER.forEach(function(f){push(Object.assign({},f,{tags:["frequency"]}),7)});
+ out.sort(function(a,b){return a._prio-b._prio});
+ return out;
+}
+
+/* ---------- queue / session ---------- */
+function dayRec(key){
+ var s=state();
+ if(!s.days[key])s.days[key]={new:0,rev:0,pres:0};
+ return s.days[key];
+}
+function unsuspendDue(){
+ var s=state(),tk=todayKey(),changed=false;
+ s.cards.forEach(function(c){
+  if(c.state==="suspended"&&c.suspendedUntil&&c.suspendedUntil<=tk){
+   c.state=c.reps?"review":"new";c.suspendedUntil="";
+   if(!c.due||c.due<tk)c.due=nextWeekdayKey(tk);
+   c.updatedAt=Date.now();changed=true}});
+ if(changed){touch();save()}
+}
+function dueCards(){
+ unsuspendDue();
+ var s=state(),tk=todayKey();
+ if(!isWeekdayKey(tk))return[];
+ return s.cards.filter(function(c){
+  return (c.state==="review"||c.state==="learning"||c.state==="relearning")&&
+   c.due&&c.due<=tk&&!(c.buried&&c.buried>=tk)&&
+   (c.level!=="B1"||b1Open());
+ }).sort(function(a,b){
+  var ra=retrievability(a.S,Math.max(0,diffDays(a.last||a.due,tk)));
+  var rb=retrievability(b.S,Math.max(0,diffDays(b.last||b.due,tk)));
+  return ra-rb||String(a.due).localeCompare(String(b.due));
+ });
+}
+function sessionPlan(){
+ var tk=todayKey(),rec=dayRec(tk);
+ var due=dueCards();
+ var revLeft=Math.max(0,REV_CAP-rec.rev);
+ var revs=due.slice(0,revLeft);
+ var newLeft=Math.max(0,NEW_CAP-rec.new);
+ var pauseNew=state().newPause>0;
+ var news=(due.length>=REV_CAP||revLeft===0||pauseNew)?0:
+  Math.min(newLeft,Math.max(0,PRES_CAP-rec.pres-revs.length));
+ return{date:tk,weekday:isWeekdayKey(tk),dueCount:due.length,
+  reviews:revs,newCount:news,pauseNew:pauseNew,
+  doneToday:rec,total:revs.length+news};
+}
+function buildQueue(plan){
+ var queue=[],revs=plan.reviews.map(function(c){return c.id});
+ var cands=candidates(),newIds=[];
+ for(var i=0;i<plan.newCount&&i<cands.length;i++){
+  var r=addCandidate(cands[i],true);
+  if(r.ok&&r.card)newIds.push(r.card.id);
+ }
+ var ni=0;
+ revs.forEach(function(id,idx){
+  queue.push(id);
+  if((idx+1)%8===0&&ni<newIds.length)queue.push(newIds[ni++]);
+ });
+ while(ni<newIds.length)queue.push(newIds[ni++]);
+ return queue.slice(0,PRES_CAP);
+}
+var view="home",revealed=false,hintUsed=false,grading=false,presentToken=0;
+var browseQuery="",browseFilter="all",editId=null,historyId=null;
+var importPreview=null,micHeard="",audioNote="";
+function currentCard(){
+ var s=state(),sess=s.session;
+ if(!sess||sess.i>=sess.queue.length)return null;
+ var id=sess.queue[sess.i];
+ return s.cards.find(function(c){return c.id===id})||null;
+}
+function startSession(){
+ var s=state(),tk=todayKey();
+ if(!isWeekdayKey(tk)){view="home";render();return}
+ /* missed-week return: pause new words for 3 weekdays */
+ if(s.lastDay&&diffDays(s.lastDay,tk)>=7&&s.cards.length&&!s.session){
+  s.newPause=Math.max(s.newPause||0,3);
+ }
+ if(s.session&&s.session.date===tk&&s.session.i<s.session.queue.length){
+  view="session";revealed=false;hintUsed=false;micHeard="";audioNote="";
+  render();maybeAutoplay();return;
+ }
+ var plan=sessionPlan();
+ var queue=buildQueue(plan);
+ if(!queue.length){view="home";render();return}
+ s.session={date:tk,queue:queue,i:0,pres:0,startedAt:Date.now(),
+  updatedAt:Date.now(),repeats:{},undo:null};
+ if(s.newPause>0)s.newPause--;
+ s.lastDay=tk;touch();save();
+ view="session";revealed=false;hintUsed=false;micHeard="";audioNote="";
+ render();maybeAutoplay();
+}
+function finishSession(){
+ var s=state();
+ var sess=s.session;
+ s.session=null;s.lastDay=todayKey();touch();save();
+ view="done";
+ try{if(window.autoSnap)window.autoSnap("After 단어 · "+todayKey());
+  else if(window.snap)window.snap("After 단어 · "+todayKey())}catch(e){}
+ render();
+ return sess;
+}
+function gradeCard(g){
+ if(grading||!revealed)return false;
+ var s=state(),sess=s.session,card=currentCard();
+ if(!sess||!card)return false;
+ if(hintUsed&&g>2)g=2; /* hint caps the grade at Effort */
+ grading=true;
+ try{
+  var tk=todayKey(),rec=dayRec(tk);
+  var prevCard=JSON.parse(JSON.stringify(card));
+  var prevSess=JSON.parse(JSON.stringify(sess));
+  var prevRec=JSON.parse(JSON.stringify(rec));
+  var wasNew=card.state==="new";
+  var elapsed=card.last?Math.max(0,diffDays(card.last,tk)):0;
+  var mod=MODS[card.mod%3];
+  var nxt=fsrsNext(card,g,elapsed,s.retention);
+  card.S=nxt.S;card.D=nxt.D;card.state=nxt.state;
+  card.reps++;if(g===1&&!wasNew)card.lapses++;
+  card.last=tk;card.updatedAt=Date.now();
+  var interval=nxt.interval;
+  if(interval>0){
+   interval=seededFuzz(card,interval);
+   card.due=dueDateFor(card,interval,tk);
+   card.mod=(card.mod+1)%3;
+  }else{
+   card.due=tk; /* 10-minute step: repeat later this session */
+  }
+  var log={id:uid("log"),cardId:card.id,day:tk,at:Date.now(),grade:g,
+   mod:mod,elapsed:elapsed,interval:interval};
+  s.logs.push(log);
+  if(s.logs.length>20000)s.logs=s.logs.slice(-20000);
+  rec.pres++;sess.pres++;
+  if(wasNew&&!(sess.repeats[card.id]>0))rec.new++;
+  else if(!wasNew)rec.rev++;
+  /* requeue learning/relearning step, max 3 repeats, session cap holds */
+  var repeats=sess.repeats[card.id]||0;
+  sess.i++;
+  if(interval===0&&repeats<3&&sess.pres<PRES_CAP){
+   sess.repeats[card.id]=repeats+1;
+   sess.queue.push(card.id);
+  }else if(interval===0){
+   /* repeats exhausted: first thing next weekday, no debt copy */
+   card.due=nextWeekdayKey(addDaysKey(tk,1));
+   card.state=card.state==="learning"?"learning":"relearning";
+  }
+  sess.undo={cardId:card.id,prevCard:prevCard,prevSess:prevSess,
+   prevRec:prevRec,logId:log.id,date:tk};
+  sess.updatedAt=Date.now();s.lastDay=tk;touch();save();
+  revealed=false;hintUsed=false;micHeard="";audioNote="";
+  var elapsedMin=(Date.now()-(sess.startedAt||Date.now()))/60000;
+  if(sess.i>=sess.queue.length||sess.pres>=PRES_CAP||elapsedMin>=MIN_CAP){
+   finishSession();
+  }else{
+   render();maybeAutoplay();
+  }
+  return true;
+ }finally{grading=false}
+}
+function undoGrade(){
+ var s=state(),sess=s.session;
+ if(!sess||!sess.undo)return false;
+ var u=sess.undo;
+ var idx=s.cards.findIndex(function(c){return c.id===u.cardId});
+ if(idx>=0)s.cards[idx]=u.prevCard;
+ s.logs=s.logs.filter(function(l){return l.id!==u.logId});
+ s.days[u.date]=u.prevRec;
+ s.session=u.prevSess;
+ s.session.undo=null;
+ touch();save();
+ view="session";revealed=true;hintUsed=false;micHeard="";audioNote="";
+ render();
+ return true;
+}
+function buryCurrent(){
+ var s=state(),sess=s.session,card=currentCard();
+ if(!sess||!card)return;
+ card.buried=todayKey();
+ card.due=nextWeekdayKey(addDaysKey(todayKey(),1));
+ card.updatedAt=Date.now();
+ sess.i++;sess.updatedAt=Date.now();touch();save();
+ revealed=false;hintUsed=false;micHeard="";audioNote="";
+ if(sess.i>=sess.queue.length)finishSession();else{render();maybeAutoplay()}
+ toast("Not today — it will come back on a weekday.");
+}
+function suspendCard(card,until){
+ card.state="suspended";card.suspendedUntil=until||"";
+ card.updatedAt=Date.now();touch();save();
+}
+function deleteCard(card){
+ var s=state();
+ s.cards=s.cards.filter(function(c){return c.id!==card.id});
+ s.tomb.push({id:card.id,at:Date.now()});
+ if(s.session)s.session.queue=s.session.queue.filter(function(id){return id!==card.id});
+ touch();save();
+}
+
+/* ---------- audio / mic (hint only, never auto-fail) ---------- */
+function audioReady(ko){
+ try{return !!(window.KoreanAudio&&window.KoreanAudio.has&&
+  window.KoreanAudio.has(String(ko).replace(/[.!?]+$/,"")))}catch(e){return false}
+}
+function playKo(ko,rate){
+ try{
+  if(!window.KoreanAudio)throw new Error("no audio");
+  window.KoreanAudio.playText(String(ko).replace(/[.!?]+$/,""),rate||0.9,{
+   onMissing:function(){audioNote=
+    "No Korean voice on this device yet — read it aloud yourself. "+
+    "This card still counts only by your grade.";render()},
+   onError:function(){audioNote=
+    "Audio failed to play. This card still counts only by your grade.";render()}});
+ }catch(e){
+  audioNote="Audio is not available here — read it aloud yourself.";
+  render();
+ }
+}
+function maybeAutoplay(){
+ var card=currentCard();
+ if(!card||view!=="session"||revealed)return;
+ if(MODS[card.mod%3]!=="listening")return;
+ try{
+  var ka=window.KoreanAudio;if(!ka)return;
+  var cached=ka.isCached&&ka.isCached(card.ko.replace(/[.!?]+$/,""));
+  var engine=ka.getEngine?ka.getEngine():"builtin";
+  if(!cached&&!(engine==="builtin"&&ka.builtinAvailable&&ka.builtinAvailable())){
+   audioNote="Tap Play to hear it. If there is no Korean voice, "+
+    "use Show text instead — it will not count against you.";
+   render();return;
+  }
+ }catch(e){return}
+ playKo(card.ko,0.9);
+}
+function micHint(){
+ var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){micHeard="Microphone speech check is not available in this browser. "+
+  "Say it aloud and grade yourself honestly.";render();return}
+ try{
+  var rec=new SR();rec.lang="ko-KR";rec.interimResults=false;rec.maxAlternatives=1;
+  micHeard="Listening… say the Korean now.";
+  render();
+  rec.onresult=function(e){
+   var t=e.results&&e.results[0]&&e.results[0][0]&&e.results[0][0].transcript;
+   micHeard=t?("Heard: "+t+" — compare after you reveal. This never grades you.")
+    :"Did not catch that. Say it aloud and grade yourself.";
+   render();
+  };
+  rec.onerror=function(){
+   micHeard="Microphone did not work here. Say it aloud and grade yourself.";
+   render();
+  };
+  rec.start();
+ }catch(e){
+  micHeard="Microphone did not work here. Say it aloud and grade yourself.";
+  render();
+ }
+}
+
+/* ---------- rendering ---------- */
+function pane(){return $("pane-vocab")}
+function box(){return $("vocabBox")}
+function strengthLabel(c){
+ if(c.state==="new")return "New";
+ if(c.state==="suspended")return "Suspended";
+ if(c.lapses>=LEECH_LAPSES)return "Needs fixing";
+ var ivl=c.due&&c.last?diffDays(c.last,c.due):0;
+ if(ivl>=21)return "Strong";
+ if(ivl>=7)return "Medium";
+ return "Weak";
+}
+function stats(){
+ var s=state(),tk=todayKey();
+ var active=s.cards.filter(function(c){return c.state!=="suspended"});
+ var young=0,mature=0;
+ active.forEach(function(c){
+  var ivl=c.due&&c.last?diffDays(c.last,c.due):0;
+  if(ivl>=21)mature++;else if(c.reps)young++;
+ });
+ var since=addDaysKey(tk,-30);
+ var firstByDay={};
+ s.logs.forEach(function(l){
+  if(l.day<since)return;
+  var k=l.cardId+"|"+l.day;
+  if(!firstByDay[k])firstByDay[k]=l;
+ });
+ var first=Object.keys(firstByDay).map(function(k){return firstByDay[k]});
+ var pass=first.filter(function(l){return l.grade>1}).length;
+ var retention30=first.length?Math.round(100*pass/first.length):null;
+ var forecast=[],d=nextWeekdayKey(tk);
+ for(var i=0;i<7;i++){
+  var day=d;
+  var n=s.cards.filter(function(c){
+   return c.state!=="suspended"&&c.state!=="new"&&c.due&&c.due<=day&&
+    (i===0||c.due>forecast[i-1].day)}).length;
+  forecast.push({day:day,n:Math.min(n,REV_CAP)});
+  d=nextWeekdayKey(addDaysKey(d,1));
+ }
+ var modStats={};
+ MODS.forEach(function(m){
+  var logs=s.logs.filter(function(l){return l.mod===m});
+  modStats[m]={n:logs.length,
+   pass:logs.length?Math.round(100*logs.filter(function(l){
+    return l.grade>1}).length/logs.length):null};
+ });
+ return{total:s.cards.length,active:active.length,young:young,mature:mature,
+  retention30:retention30,reviews30:first.length,forecast:forecast,
+  modStats:modStats,
+  leeches:s.cards.filter(function(c){
+   return c.lapses>=LEECH_LAPSES&&c.state!=="suspended"})};
+}
+function retentionSeg(){
+ var r=state().retention;
+ return '<span class="seg" role="group" aria-label="Retention preset">'+
+  [[0.85,"Lighter"],[0.88,"Balanced"],[0.90,"Thorough"]].map(function(o){
+   return '<button type="button" data-vd-ret="'+o[0]+'" aria-pressed="'+
+    (r===o[0])+'">'+o[1]+" "+Math.round(o[0]*100)+"%</button>"}).join("")+
+  "</span>";
+}
+function renderHome(){
+ var s=state(),plan=sessionPlan(),st=stats();
+ var sess=s.session&&s.session.date===todayKey()&&
+  s.session.i<s.session.queue.length?s.session:null;
+ var html='<div class="vd-head"><div><h2>단어</h2>'+
+  '<p class="hint" style="margin:0">Words you met in the app, coming back '+
+  'on weekdays until you can say them. Missed days just pass — nothing piles up.</p></div></div>';
+ if(!plan.weekday){
+  html+='<div class="vd-card"><h3>Weekends are free</h3>'+
+   '<p>단어 returns on Monday. You can still browse, add and edit words below.</p></div>';
+ }else if(sess){
+  html+='<div class="vd-card"><h3>Session in progress</h3>'+
+   '<p>'+Math.min(sess.i+1,sess.queue.length)+" of "+sess.queue.length+
+   ' cards. Stopping here is fine — progress is saved per card.</p>'+
+   '<div class="actions"><button class="btn primary" type="button" data-vd="start">Continue</button></div></div>';
+ }else if(plan.total>0){
+  html+='<div class="vd-card"><h3>Today: up to '+MIN_CAP+' minutes</h3>'+
+   '<p>'+plan.newCount+" new · "+plan.reviews.length+" reviews"+
+   (plan.pauseNew?" · new words paused while you settle back in":"")+
+   '. Reviews first, new words mixed in.</p>'+
+   '<div class="actions"><button class="btn primary" type="button" data-vd="start">Start today\'s 단어</button></div></div>';
+ }else{
+  html+='<div class="vd-card"><h3>Done for today</h3>'+
+   '<p>Nothing else is scheduled today. Tomorrow brings the next small set.</p></div>';
+ }
+ if(st.leeches.length){
+  html+='<div class="vd-card vd-leech"><h3>'+st.leeches.length+
+   ' word'+(st.leeches.length===1?"":"s")+' need fixing</h3>'+
+   '<p>These keep slipping. Simplify the card, suspend it for 30 days, or delete it — '+
+   'grinding the same card does not help.</p>'+
+   st.leeches.slice(0,5).map(function(c){
+    return '<div class="vd-row"><span lang="ko"><b>'+esc(c.ko)+"</b></span>"+
+     "<span>"+esc(c.en)+"</span>"+
+     '<span class="vd-actions">'+
+     '<button class="btn sm" type="button" data-vd-edit="'+esc(c.id)+'">Simplify</button>'+
+     '<button class="btn sm" type="button" data-vd-suspend30="'+esc(c.id)+'">Suspend 30 days</button>'+
+     '<button class="btn sm" type="button" data-vd-delete="'+esc(c.id)+'">Delete</button>'+
+     "</span></div>"}).join("")+"</div>";
+ }
+ html+='<div class="vd-card"><h3>Your words</h3>'+
+  '<p class="vd-stats"><span><b>'+st.total+"</b> words</span>"+
+  "<span><b>"+st.young+"</b> young</span>"+
+  "<span><b>"+st.mature+"</b> mature</span>"+
+  (st.retention30!==null?"<span><b>"+st.retention30+
+   "%</b> remembered (30 days)</span>":"")+"</p>"+
+  '<div class="actions">'+
+  '<button class="btn" type="button" data-vd="browse">Browse words</button>'+
+  '<button class="btn" type="button" data-vd="add">Add a word</button>'+
+  '<button class="btn" type="button" data-vd="candidates">Words from the app</button>'+
+  "</div>"+
+  '<div class="vd-ret"><span>How much to remember when a word returns:</span>'+
+  retentionSeg()+
+  '<small>Changing this only affects future scheduling.</small></div></div>';
+ return html;
+}
+function clozeOf(card){
+ if(card.ex&&card.ex.indexOf(card.ko)>=0)
+  return card.ex.replace(card.ko,"＿＿＿");
+ return "";
+}
+function intervalPreview(card,g){
+ var tk=todayKey();
+ var elapsed=card.last?Math.max(0,diffDays(card.last,tk)):0;
+ var nxt=fsrsNext(card,g,elapsed,state().retention);
+ if(nxt.interval===0)return "10 min";
+ var ivl=seededFuzz(Object.assign({},card,{reps:card.reps+1}),nxt.interval);
+ return ivl===1?"1 day":ivl+" days";
+}
+function renderSession(){
+ var s=state(),sess=s.session,card=currentCard();
+ if(!sess||!card){view="home";return renderHome()}
+ var mod=MODS[card.mod%3];
+ var pos=Math.min(sess.i+1,sess.queue.length);
+ var html='<div class="vd-session">'+
+  '<div class="vd-top"><span>'+pos+" / "+sess.queue.length+"</span>"+
+  '<span class="vd-mod">'+MOD_LABEL[mod]+
+  (card.state==="new"?" · new word":"")+"</span>"+
+  '<span class="vd-actions">'+
+  (sess.undo?'<button class="btn sm" type="button" data-vd="undo">Undo grade</button>':"")+
+  '<button class="btn sm" type="button" data-vd="leave">Stop for now</button>'+
+  "</span></div>"+
+  '<div class="vd-bar" role="progressbar" aria-valuemin="0" aria-valuemax="'+
+  sess.queue.length+'" aria-valuenow="'+sess.i+'" aria-label="Session progress">'+
+  '<span style="width:'+Math.round(100*sess.i/Math.max(1,sess.queue.length))+'%"></span></div>';
+ /* Front: answer is NOT rendered into the DOM before reveal. */
+ if(!revealed){
+  if(mod==="recognition"){
+   html+='<p class="vd-prompt-label">What does this mean?</p>'+
+    '<p class="vd-ko" lang="ko">'+esc(card.ko)+"</p>"+
+    '<div class="actions vd-center">'+
+    '<button class="btn" type="button" data-vd="hear">Hear it</button>'+
+    '<button class="btn" type="button" data-vd="hint">Hint</button></div>';
+   if(hintUsed){
+    var cz=clozeOf(card);
+    html+='<p class="vd-hint">'+(cz?
+     'In a sentence: <span lang="ko">'+esc(cz)+"</span>":
+     "First sound: "+esc(card.ko.charAt(0)))+
+     " · using a hint caps this grade at Effort.</p>";
+   }
+  }else if(mod==="listening"){
+   html+='<p class="vd-prompt-label">Listen. What does it mean?</p>'+
+    '<div class="actions vd-center">'+
+    '<button class="btn primary" type="button" data-vd="hear">Play</button>'+
+    '<button class="btn" type="button" data-vd="hear-slow">Slow</button>'+
+    '<button class="btn" type="button" data-vd="hint">Show text</button></div>';
+   if(hintUsed)
+    html+='<p class="vd-ko" lang="ko">'+esc(card.ko)+"</p>"+
+     '<p class="vd-hint">Showing text caps this grade at Effort.</p>';
+  }else{
+   var cz2=clozeOf(card);
+   html+='<p class="vd-prompt-label">Say it in Korean, out loud.</p>'+
+    '<p class="vd-en">'+esc(card.en)+"</p>"+
+    (cz2?'<p class="vd-cloze" lang="ko">'+esc(cz2)+"</p>":"")+
+    '<div class="actions vd-center">'+
+    '<button class="btn" type="button" data-vd="mic">Mic check (hint only)</button>'+
+    '<button class="btn" type="button" data-vd="hint">Hint</button></div>';
+   if(hintUsed)
+    html+='<p class="vd-hint">Starts with: <span lang="ko">'+
+     esc(card.ko.charAt(0))+"</span> · using a hint caps this grade at Effort.</p>";
+  }
+  if(micHeard)html+='<p class="vd-note" role="status">'+esc(micHeard)+"</p>";
+  if(audioNote)html+='<p class="vd-note" role="status">'+esc(audioNote)+"</p>";
+  html+='<div class="actions vd-center vd-reveal">'+
+   '<button class="btn primary" type="button" data-vd="reveal">Reveal</button>'+
+   '<button class="btn ghost" type="button" data-vd="bury">Not today</button>'+
+   '<button class="btn ghost" type="button" data-vd="suspend-current">Suspend</button>'+
+   "</div>"+
+   '<p class="vd-keys">Space reveal · R replay · 1–4 grade · U undo</p>';
+ }else{
+  html+='<p class="vd-ko" lang="ko">'+esc(card.ko)+
+   (card.polite&&card.polite!==card.ko?
+    ' <small class="vd-polite">'+esc(card.polite)+"</small>":"")+"</p>"+
+   '<p class="vd-en">'+esc(card.en)+"</p>";
+  if(card.ex)
+   html+='<p class="vd-ex" lang="ko">'+esc(card.ex)+"</p>"+
+    (card.exEn?'<p class="vd-ex-en">'+esc(card.exEn)+"</p>":"");
+  (card.examples||[]).slice(0,2).forEach(function(e){
+   html+='<p class="vd-ex vd-ex2" lang="ko">'+esc(e.ko)+"</p>"+
+    (e.en?'<p class="vd-ex-en">'+esc(e.en)+"</p>":"")});
+  var fields=[];
+  if(card.particle)fields.push("Particle: "+card.particle);
+  if(card.irregular)fields.push(card.irregular);
+  if(card.register)fields.push("Register: "+card.register);
+  if(card.root)fields.push(card.root);
+  if(card.src)fields.push("From: "+card.src);
+  if(fields.length)
+   html+='<p class="vd-fields">'+fields.map(esc).join(" · ")+"</p>";
+  if(micHeard)html+='<p class="vd-note" role="status">'+esc(micHeard)+"</p>";
+  if(audioNote)html+='<p class="vd-note" role="status">'+esc(audioNote)+"</p>";
+  html+='<div class="actions vd-center">'+
+   '<button class="btn" type="button" data-vd="hear">Hear it</button>'+
+   (card.ex?'<button class="btn" type="button" data-vd="hear-ex">Hear sentence</button>':"")+
+   '<button class="btn ghost" type="button" data-vd-edit="'+esc(card.id)+'">Edit</button>'+
+   "</div>"+
+   '<div class="vd-grades" role="group" aria-label="Grade your recall">'+
+   [1,2,3,4].map(function(g){
+    var capped=hintUsed&&g>2;
+    return '<button type="button" class="vd-grade g'+g+'" data-vd-grade="'+g+'"'+
+     (capped?' disabled title="Hint used — capped at Effort"':"")+
+     '><b>'+GRADE_LABEL[g]+"</b><small>"+
+     (capped?"hint used":intervalPreview(card,g))+"</small></button>"}).join("")+
+   "</div>"+
+   '<p class="vd-keys">Forgot = did not recall · Effort = recalled with effort</p>';
+ }
+ html+="</div>";
+ return html;
+}
+function renderDone(){
+ var rec=dayRec(todayKey()),st=stats();
+ return '<div class="vd-card"><h3>단어 done for today</h3>'+
+  "<p>"+rec.pres+" cards · "+rec.new+" new · "+rec.rev+" reviews. "+
+  "Words return on weekdays when you are about to forget them.</p>"+
+  '<p class="vd-stats"><span><b>'+st.total+"</b> words</span>"+
+  "<span><b>"+st.mature+"</b> mature</span>"+
+  (st.retention30!==null?"<span><b>"+st.retention30+
+   "%</b> remembered (30 days)</span>":"")+"</p>"+
+  '<div class="actions"><button class="btn" type="button" data-vd="home">Back</button>'+
+  '<button class="btn" type="button" data-vd="browse">Browse words</button></div></div>';
+}
+function cardRow(c){
+ var s=state();
+ var hist=historyId===c.id?
+  '<div class="vd-history">'+
+  (s.logs.filter(function(l){return l.cardId===c.id}).slice(-12).reverse()
+   .map(function(l){
+    return "<div>"+esc(l.day)+" · "+esc(MOD_LABEL[l.mod]||l.mod)+" · "+
+     GRADE_LABEL[l.grade]+(l.interval?" · next "+l.interval+"d":" · 10 min")+
+     "</div>"}).join("")||"No reviews yet.")+"</div>":"";
+ return '<div class="vd-row vd-browse-row"><div class="vd-grow">'+
+  '<span lang="ko"><b>'+esc(c.ko)+"</b></span> "+esc(c.en)+
+  '<div class="vd-meta">'+esc(strengthLabel(c))+" · "+esc(c.src)+
+  (c.due&&c.state!=="suspended"?" · returns "+esc(c.due):"")+
+  (c.lapses?" · lapses "+c.lapses:"")+
+  (c.tags.length?" · "+c.tags.map(esc).join(", "):"")+"</div>"+hist+"</div>"+
+  '<span class="vd-actions">'+
+  '<button class="btn sm" type="button" data-vd-hear-card="'+esc(c.id)+'">Hear</button>'+
+  '<button class="btn sm" type="button" data-vd-history="'+esc(c.id)+'">History</button>'+
+  '<button class="btn sm" type="button" data-vd-edit="'+esc(c.id)+'">Edit</button>'+
+  (c.state==="suspended"?
+   '<button class="btn sm" type="button" data-vd-restore="'+esc(c.id)+'">Restore</button>':
+   '<button class="btn sm" type="button" data-vd-suspend="'+esc(c.id)+'">Suspend</button>')+
+  '<button class="btn sm" type="button" data-vd-delete="'+esc(c.id)+'">Delete</button>'+
+  "</span></div>";
+}
+function renderBrowse(){
+ var s=state();
+ var q=browseQuery.trim().toLowerCase();
+ var list=s.cards.filter(function(c){
+  if(browseFilter==="leech"&&!(c.lapses>=LEECH_LAPSES&&c.state!=="suspended"))
+   return false;
+  if(browseFilter==="suspended"&&c.state!=="suspended")return false;
+  if(browseFilter==="new"&&c.state!=="new")return false;
+  if(!q)return true;
+  return (c.ko+" "+c.en+" "+c.src+" "+c.tags.join(" ")).toLowerCase()
+   .indexOf(q)>=0;
+ }).sort(function(a,b){return String(a.due||"9999").localeCompare(String(b.due||"9999"))});
+ var html='<div class="vd-head"><div><h2>Your words</h2>'+
+  '<p class="hint" style="margin:0">'+s.cards.length+
+  ' words. Search, edit, suspend or delete — deleting keeps a tombstone so sync does not bring it back.</p></div>'+
+  '<button class="btn" type="button" data-vd="home">Back</button></div>'+
+  '<div class="vd-tools"><input id="vdSearch" type="search" placeholder="Search Korean, English, source, tag" value="'+
+  esc(browseQuery)+'" aria-label="Search words">'+
+  '<span class="seg" role="group" aria-label="Filter words">'+
+  [["all","All"],["new","New"],["leech","Needs fixing"],["suspended","Suspended"]]
+   .map(function(o){
+    return '<button type="button" data-vd-filter="'+o[0]+'" aria-pressed="'+
+     (browseFilter===o[0])+'">'+o[1]+"</button>"}).join("")+"</span></div>";
+ if(editId){
+  var c=s.cards.find(function(x){return x.id===editId});
+  if(c)html+=editForm(c);
+ }
+ html+='<div class="vd-card">'+
+  (list.length?list.slice(0,100).map(cardRow).join("")+
+   (list.length>100?'<p class="hint">Showing first 100 of '+list.length+
+    ". Search to narrow down.</p>":"")
+   :'<p>No words match. Add one, or pull words from the app.</p>')+"</div>"+
+  '<div class="vd-card"><h3>Export / import</h3>'+
+  '<p>Export keeps scheduling and review history. Import previews first and merges duplicates instead of doubling them.</p>'+
+  '<div class="actions">'+
+  '<button class="btn" type="button" data-vd="export-json">Export JSON</button>'+
+  '<button class="btn" type="button" data-vd="export-csv">Export CSV</button>'+
+  "</div>"+
+  '<label class="vd-label" for="vdImportText">Import JSON or CSV (Korean, English, example, example English)</label>'+
+  '<textarea id="vdImportText" rows="4" placeholder="Paste export JSON, or CSV lines"></textarea>'+
+  '<div class="actions"><button class="btn" type="button" data-vd="import-preview">Preview import</button></div>'+
+  (importPreview?'<div class="vd-import-preview"><p>'+importPreview.summary+"</p>"+
+   '<div class="actions"><button class="btn primary" type="button" data-vd="import-apply">Apply import</button>'+
+   '<button class="btn" type="button" data-vd="import-cancel">Cancel</button></div></div>':"")+
+  "</div>";
+ return html;
+}
+function editForm(c){
+ return '<form class="vd-card vd-form" id="vdEditForm" data-id="'+esc(c.id)+'">'+
+  "<h3>Edit word</h3>"+
+  '<label class="vd-label">Korean<input name="ko" lang="ko" value="'+esc(c.ko)+'" required></label>'+
+  '<label class="vd-label">Meaning (one meaning)<input name="en" value="'+esc(c.en)+'" required></label>'+
+  '<label class="vd-label">Example sentence<input name="ex" lang="ko" value="'+esc(c.ex)+'"></label>'+
+  '<label class="vd-label">Example meaning<input name="exEn" value="'+esc(c.exEn)+'"></label>'+
+  '<label class="vd-label">Root note (back only)<input name="root" value="'+esc(c.root)+'"></label>'+
+  '<label class="vd-label">Particle frame<input name="particle" value="'+esc(c.particle)+'"></label>'+
+  '<label class="vd-label">Tags (comma separated)<input name="tags" value="'+esc(c.tags.join(", "))+'"></label>'+
+  '<div class="actions"><button class="btn primary" type="submit">Save</button>'+
+  '<button class="btn" type="button" data-vd="edit-cancel">Cancel</button></div></form>';
+}
+function renderAdd(){
+ return '<div class="vd-head"><div><h2>Add a word</h2>'+
+  '<p class="hint" style="margin:0">One meaning per card. It joins the new-word queue and appears within the daily cap.</p></div>'+
+  '<button class="btn" type="button" data-vd="home">Back</button></div>'+
+  '<form class="vd-card vd-form" id="vdAddForm">'+
+  '<label class="vd-label">Korean word or chunk<input name="ko" lang="ko" required placeholder="약속을 지키다"></label>'+
+  '<label class="vd-label">Meaning<input name="en" required placeholder="to keep a promise"></label>'+
+  '<label class="vd-label">Example sentence<input name="ex" lang="ko" placeholder="친구랑 한 약속을 꼭 지켜요."></label>'+
+  '<label class="vd-label">Example meaning<input name="exEn" placeholder="I always keep promises with friends."></label>'+
+  '<div class="actions"><button class="btn primary" type="submit">Add to 단어</button></div></form>';
+}
+function renderCandidates(){
+ var cands=candidates().slice(0,30);
+ var srcLabel={mistakes:"Mistakes",capture:"Capture",drama:"Drama line",
+  saved:"Saved","pre-vocab":"과제 pre-vocab",story:"읽기 story",diary:"일기",
+  course:"Course",frequency:"Frequency"};
+ return '<div class="vd-head"><div><h2>Words from the app</h2>'+
+  '<p class="hint" style="margin:0">Mistakes first, then captures and saved phrases, 과제 pre-vocab, stories, diary and course words. '+
+  'New sessions also draw from this list automatically, five a weekday.</p></div>'+
+  '<button class="btn" type="button" data-vd="home">Back</button></div>'+
+  '<div class="vd-card">'+
+  (cands.length?cands.map(function(c,i){
+   return '<div class="vd-row"><div class="vd-grow"><span lang="ko"><b>'+
+    esc(c.ko)+"</b></span> "+esc(c.en)+
+    '<div class="vd-meta">'+esc(srcLabel[c.src]||c.src)+
+    (c.ex?' · <span lang="ko">'+esc(c.ex)+"</span>":"")+"</div></div>"+
+    '<button class="btn sm" type="button" data-vd-add-cand="'+i+'">Add</button></div>'
+  }).join(""):"<p>Nothing waiting. New words will appear here as you study.</p>")+
+  "</div>";
+}
+function render(){
+ var b=box();if(!b)return;
+ presentToken++;
+ var html;
+ if(view==="session")html=renderSession();
+ else if(view==="browse")html=renderBrowse();
+ else if(view==="add")html=renderAdd();
+ else if(view==="candidates")html=renderCandidates();
+ else if(view==="done")html=renderDone();
+ else html=renderHome();
+ b.innerHTML=html;
+ wire();
+ paintProgressStats();
+}
+function download(name,text,type){
+ try{
+  var blob=new Blob([text],{type:type||"application/json"});
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},400);
+ }catch(e){toast("Export failed in this browser.")}
+}
+function exportJSON(){
+ var s=state();
+ return JSON.stringify({app:"oneul-vocab-drill",v:1,
+  exportedAt:new Date().toISOString(),retention:s.retention,
+  cards:s.cards,logs:s.logs,tomb:s.tomb},null,1);
+}
+function csvCell(x){return '"'+String(x==null?"":x).replace(/"/g,'""')+'"'}
+function exportCSV(){
+ var rows=[["ko","en","ex","exEn","src","tags","state","due","reps","lapses"]];
+ state().cards.forEach(function(c){
+  rows.push([c.ko,c.en,c.ex,c.exEn,c.src,c.tags.join(" "),c.state,c.due,
+   c.reps,c.lapses])});
+ return rows.map(function(r){return r.map(csvCell).join(",")}).join("\n");
+}
+function parseImport(text){
+ text=String(text||"").trim();
+ if(!text)return{error:"Paste something first."};
+ if(text.charAt(0)==="{"||text.charAt(0)==="["){
+  var data;
+  try{data=JSON.parse(text)}catch(e){return{error:"That JSON did not parse."}}
+  var cards=Array.isArray(data)?data:(data.cards||[]);
+  if(!Array.isArray(cards)||!cards.length)
+   return{error:"No cards found in that JSON."};
+  return{cards:cards,logs:Array.isArray(data.logs)?data.logs:[],
+   tomb:Array.isArray(data.tomb)?data.tomb:[]};
+ }
+ var lines=text.split(/\r?\n/).filter(function(l){return l.trim()});
+ var cards=[];
+ lines.forEach(function(line,i){
+  var cells=[],cur="",inQ=false;
+  for(var j=0;j<line.length;j++){
+   var ch=line[j];
+   if(inQ){
+    if(ch==='"'&&line[j+1]==='"'){cur+='"';j++}
+    else if(ch==='"')inQ=false;
+    else cur+=ch;
+   }else if(ch==='"')inQ=true;
+   else if(ch===","){cells.push(cur);cur=""}
+   else cur+=ch;
+  }
+  cells.push(cur);
+  if(i===0&&cells[0].trim().toLowerCase()==="ko")return;
+  if(cells[0]&&cells[1])
+   cards.push({ko:cells[0].trim(),en:cells[1].trim(),
+    ex:(cells[2]||"").trim(),exEn:(cells[3]||"").trim(),
+    src:(cells[4]||"import").trim()||"import"});
+ });
+ if(!cards.length)return{error:"No CSV rows with Korean and English found."};
+ return{cards:cards,logs:[],tomb:[]};
+}
+function previewImport(){
+ var ta=$("vdImportText");
+ var parsed=parseImport(ta?ta.value:"");
+ if(parsed.error){toast(parsed.error);importPreview=null;render();return}
+ var s=state(),fresh=0,merge=0,skip=0;
+ parsed.cards.forEach(function(c){
+  if(!c||!c.ko||!c.en){skip++;return}
+  if(c.level==="B1"&&!b1Open()){skip++;return}
+  if(findCardByKo(c.ko)||
+   s.cards.some(function(x){return x.id===c.id}))merge++;
+  else fresh++;
+ });
+ importPreview={data:parsed,
+  summary:fresh+" new · "+merge+" merged into existing words · "+
+   skip+" skipped"+(parsed.logs.length?
+   " · "+parsed.logs.length+" review logs":"")+
+   ". Nothing changes until you apply."};
+ render();
+}
+function applyImport(){
+ if(!importPreview)return;
+ var parsed=importPreview.data,s=state();
+ var incoming=sanitizeState({retention:s.retention,cards:parsed.cards,
+  logs:parsed.logs,tomb:parsed.tomb});
+ var merged=mergeVocab({vocabDrill:s},{vocabDrill:incoming});
+ if(merged)meta().vocabDrill=merged;
+ importPreview=null;touch();save();
+ toast("Import applied. Duplicates were merged, not doubled.");
+ render();
+}
+function wire(){
+ var b=box();if(!b)return;
+ b.querySelectorAll("[data-vd]").forEach(function(el){
+  el.onclick=function(){
+   var act=el.dataset.vd,card=currentCard();
+   if(act==="start")startSession();
+   else if(act==="home"){view="home";render()}
+   else if(act==="browse"){view="browse";render()}
+   else if(act==="add"){view="add";render()}
+   else if(act==="candidates"){view="candidates";render()}
+   else if(act==="reveal"){
+    revealed=true;render();
+    if(card)playKo(card.ko,0.9);
+    var g=b.querySelector("[data-vd-grade='3']")||
+     b.querySelector("[data-vd-grade='2']");
+    if(g)g.focus({preventScroll:true});
+   }
+   else if(act==="hint"){hintUsed=true;render()}
+   else if(act==="hear"&&card)playKo(card.ko,0.9);
+   else if(act==="hear-slow"&&card)playKo(card.ko,0.65);
+   else if(act==="hear-ex"&&card&&card.ex)playKo(card.ex,0.9);
+   else if(act==="mic")micHint();
+   else if(act==="undo")undoGrade();
+   else if(act==="bury")buryCurrent();
+   else if(act==="suspend-current"&&card){
+    suspendCard(card,"");
+    var sess=state().session;
+    if(sess){sess.i++;sess.updatedAt=Date.now();save()}
+    revealed=false;hintUsed=false;
+    if(sess&&sess.i>=sess.queue.length)finishSession();
+    else{render();maybeAutoplay()}
+    toast("Suspended. Restore it any time in Browse words.");
+   }
+   else if(act==="leave"){view="home";render()}
+   else if(act==="export-json")
+    download("oneul-vocab-drill.json",exportJSON());
+   else if(act==="export-csv")
+    download("oneul-vocab-drill.csv",exportCSV(),"text/csv");
+   else if(act==="import-preview")previewImport();
+   else if(act==="import-apply")applyImport();
+   else if(act==="import-cancel"){importPreview=null;render()}
+   else if(act==="edit-cancel"){editId=null;render()}
+  };
+ });
+ b.querySelectorAll("[data-vd-grade]").forEach(function(el){
+  el.onclick=function(){gradeCard(+el.dataset.vdGrade)};
+ });
+ b.querySelectorAll("[data-vd-ret]").forEach(function(el){
+  el.onclick=function(){
+   var s=state();s.retention=+el.dataset.vdRet;
+   s.retentionAt=Date.now();touch();save();render();
+   toast("Retention preset saved. Future scheduling only.");
+  };
+ });
+ b.querySelectorAll("[data-vd-filter]").forEach(function(el){
+  el.onclick=function(){browseFilter=el.dataset.vdFilter;render()};
+ });
+ var search=$("vdSearch");
+ if(search)search.oninput=function(){
+  browseQuery=search.value;
+  var pos=search.selectionStart;
+  render();
+  var again=$("vdSearch");
+  if(again){again.focus();try{again.setSelectionRange(pos,pos)}catch(e){}}
+ };
+ function cardById(id){
+  return state().cards.find(function(c){return c.id===id})||null;
+ }
+ b.querySelectorAll("[data-vd-edit]").forEach(function(el){
+  el.onclick=function(){
+   editId=el.dataset.vdEdit;view="browse";render();
+   var f=$("vdEditForm");
+   if(f)f.scrollIntoView({block:"nearest"});
+  };
+ });
+ b.querySelectorAll("[data-vd-history]").forEach(function(el){
+  el.onclick=function(){
+   historyId=historyId===el.dataset.vdHistory?null:el.dataset.vdHistory;
+   render();
+  };
+ });
+ b.querySelectorAll("[data-vd-hear-card]").forEach(function(el){
+  el.onclick=function(){var c=cardById(el.dataset.vdHearCard);
+   if(c)playKo(c.ko,0.9)};
+ });
+ b.querySelectorAll("[data-vd-suspend]").forEach(function(el){
+  el.onclick=function(){var c=cardById(el.dataset.vdSuspend);
+   if(c){suspendCard(c,"");render()}};
+ });
+ b.querySelectorAll("[data-vd-suspend30]").forEach(function(el){
+  el.onclick=function(){var c=cardById(el.dataset.vdSuspend30);
+   if(c){suspendCard(c,addDaysKey(todayKey(),30));render();
+    toast("Suspended for 30 days. It will return on a weekday after that.")}};
+ });
+ b.querySelectorAll("[data-vd-restore]").forEach(function(el){
+  el.onclick=function(){var c=cardById(el.dataset.vdRestore);
+   if(c){c.state=c.reps?"review":"new";c.suspendedUntil="";
+    if(c.state==="review"&&(!c.due||c.due<todayKey()))
+     c.due=nextWeekdayKey(todayKey());
+    c.updatedAt=Date.now();touch();save();render()}};
+ });
+ b.querySelectorAll("[data-vd-delete]").forEach(function(el){
+  el.onclick=function(){var c=cardById(el.dataset.vdDelete);
+   if(c&&confirm("Delete "+c.ko+" from 단어? Sync will keep it deleted."))
+    {deleteCard(c);render()}};
+ });
+ b.querySelectorAll("[data-vd-add-cand]").forEach(function(el){
+  el.onclick=function(){
+   var cands=candidates().slice(0,30);
+   var cand=cands[+el.dataset.vdAddCand];
+   if(cand){addCandidate(cand,false);render()}
+  };
+ });
+ var addForm=$("vdAddForm");
+ if(addForm)addForm.onsubmit=function(e){
+  e.preventDefault();
+  var fd=new FormData(addForm);
+  var r=addCandidate({ko:String(fd.get("ko")||"").trim(),
+   en:String(fd.get("en")||"").trim(),
+   ex:String(fd.get("ex")||"").trim(),
+   exEn:String(fd.get("exEn")||"").trim(),src:"manual",tags:["manual"]},false);
+  if(r.ok){view="browse";render()}
+ };
+ var editFormEl=$("vdEditForm");
+ if(editFormEl)editFormEl.onsubmit=function(e){
+  e.preventDefault();
+  var c=cardById(editFormEl.dataset.id);if(!c)return;
+  var fd=new FormData(editFormEl);
+  var ko=String(fd.get("ko")||"").trim(),en=String(fd.get("en")||"").trim();
+  if(!ko||!en){toast("Korean and meaning are both needed.");return}
+  var dup=state().cards.find(function(x){
+   return x.id!==c.id&&normKo(x.ko)===normKo(ko)});
+  if(dup){toast("Another card already has "+ko+". Edit that one instead.");return}
+  c.ko=ko;c.en=en;
+  c.ex=String(fd.get("ex")||"").trim();
+  c.exEn=String(fd.get("exEn")||"").trim();
+  c.root=String(fd.get("root")||"").trim();
+  c.particle=String(fd.get("particle")||"").trim();
+  c.tags=String(fd.get("tags")||"").split(",")
+   .map(function(t){return t.trim()}).filter(Boolean).slice(0,8);
+  c.irregular=IRREGULAR[ko]||c.irregular;
+  c.updatedAt=Date.now();editId=null;touch();save();render();
+  toast("Saved.");
+ };
+}
+function paintProgressStats(){
+ var host=$("pg");if(!host)return;
+ var el=$("vdProgressStats");
+ if(!el){
+  el=document.createElement("section");
+  el.id="vdProgressStats";el.className="card vd-progress";
+  host.appendChild(el);
+ }
+ var st=stats();
+ if(!st.total){
+  el.innerHTML="<h2>단어</h2><p class=\"hint\">No words yet. "+
+   "Practice → 단어 starts with words from your mistakes, 과제 and saved phrases.</p>";
+  return;
+ }
+ el.innerHTML="<h2>단어</h2>"+
+  '<p class="vd-stats"><span><b>'+st.total+"</b> words</span>"+
+  "<span><b>"+st.young+"</b> young</span>"+
+  "<span><b>"+st.mature+"</b> mature</span>"+
+  (st.retention30!==null?"<span><b>"+st.retention30+
+   "%</b> remembered (30 days, "+st.reviews30+" first reviews)</span>":"")+
+  "</p>"+
+  '<p class="hint">Next weekdays, capped at '+REV_CAP+" reviews a day: "+
+  st.forecast.map(function(f){
+   return esc(f.day.slice(5))+" · "+f.n}).join(" · ")+"</p>"+
+  '<p class="hint">By type: '+MODS.map(function(m){
+   var ms=st.modStats[m];
+   return MOD_LABEL[m]+" "+(ms.pass===null?"—":ms.pass+"%")+
+    " ("+ms.n+")"}).join(" · ")+"</p>";
+}
+document.addEventListener("keydown",function(e){
+ var p=pane();
+ if(!p||p.hidden||view!=="session")return;
+ var t=e.target;
+ if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.tagName==="SELECT"||
+  t.isContentEditable))return;
+ if(e.metaKey||e.ctrlKey||e.altKey)return;
+ var card=currentCard();if(!card)return;
+ if((e.key===" "||e.key==="Enter")&&!revealed){
+  e.preventDefault();revealed=true;render();playKo(card.ko,0.9);
+ }else if(revealed&&["1","2","3","4"].indexOf(e.key)>=0){
+  e.preventDefault();gradeCard(+e.key);
+ }else if(e.key==="r"||e.key==="R"){
+  playKo(card.ko,0.9);
+ }else if(e.key==="u"||e.key==="U"){
+  undoGrade();
+ }
+});
+function init(){
+ state(); /* create/sanitize namespace early so backup carries it */
+ render();
+ var p=pane();
+ if(p&&window.MutationObserver)
+  new MutationObserver(function(){if(!p.hidden)render()})
+   .observe(p,{attributes:true,attributeFilter:["hidden"]});
+ var pg=$("pane-progress");
+ if(pg&&window.MutationObserver){
+  new MutationObserver(function(){if(!pg.hidden)paintProgressStats()})
+   .observe(pg,{attributes:true,attributeFilter:["hidden"]});
+  /* renderProgress rewrites #pg; re-seat the stats card after it */
+  var pgBox=$("pg");
+  if(pgBox)new MutationObserver(function(){
+   if(!pg.hidden&&!$("vdProgressStats"))paintProgressStats();
+  }).observe(pgBox,{childList:true});
+ }
+ document.addEventListener("click",function(e){
+  var t=e.target.closest?e.target.closest("[data-tab]"):null;
+  if(t&&t.dataset.tab!=="vocab"){
+   try{if(window.KoreanAudio)window.KoreanAudio.stop()}catch(err){}}
+ });
+ document.addEventListener("visibilitychange",function(){
+  if(document.hidden){
+   try{if(window.KoreanAudio)window.KoreanAudio.stop()}catch(e){}
+   save();
+  }
+ });
+}
+window.__ksbVocab={state:state,render:render,start:startSession,
+ candidates:candidates,add:addCandidate,plan:sessionPlan,stats:stats,
+ grade:gradeCard,undo:undoGrade,exportJSON:exportJSON,exportCSV:exportCSV,
+ parseImport:parseImport,fsrsNext:fsrsNext,intervalFor:intervalFor,
+ retrievability:retrievability,dueDateFor:dueDateFor,
+ sanitize:sanitizeState,merge:mergeVocab,
+ setView:function(v){view=v;render()},
+ get view(){return view},get revealed(){return revealed}};
+if(document.readyState==="loading")
+ document.addEventListener("DOMContentLoaded",init);
+else init();
+})();
+</script>
 </body>
 </html>
