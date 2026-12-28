@@ -3452,7 +3452,7 @@ function renderProgress(){
  try{
   const b1=window.__ksbB1?window.__ksbB1.status():null;
   if(b1){
-   const leg=(name,done,detail,pct)=>`<div style="margin:10px 0"><p style="margin:0 0 4px"><b>${done?"✓":"○"} ${name}</b> · ${detail}</p>
+   const leg=(name,done,detail,pct)=>`<div style="margin:10px 0"><p style="margin:0 0 4px;font-weight:600">${done?"✓":"○"} ${name} · ${detail}</p>
     <div class="meter" role="progressbar" aria-label="${name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div></div>`;
    const weak=FEATS.filter(f=>f.g==="Particles").map(f=>{
      const q=prog.quiz[f.key]||[0,0];return{f,ok:q[0]||0,n:q[1]||0,pct:q[1]?Math.round(q[0]/q[1]*100):null};
@@ -16702,7 +16702,7 @@ function skillRows(model){
   return`<div class="mm-row"><span class="mm-name">${name}</span>
    <span class="mm-bar" role="img" aria-label="${name} estimate ${bandLabel(s.lo,s.hi)}">
     <em style="left:${loPct}%;width:${Math.max(2,hiPct-loPct)}%"></em><i style="width:${pct}%"></i></span>
-   <span class="mm-lvl"><b>${bandLabel(s.lo,s.hi)}</b> · ${Math.round(clamp((s.level-2)/2,0,1)*100)}% to B2 <span class="hint">· ${s.n} answer${s.n===1?"":"s"} · ${s.sources} source${s.sources===1?"":"s"}${s.top&&s.top.length?" · "+esc(s.top.join(", ")):""}</span></span></div>`;
+   <span class="mm-lvl">${bandLabel(s.lo,s.hi)} · ${Math.round(clamp((s.level-2)/2,0,1)*100)}% to B2 · ${s.n} answer${s.n===1?"":"s"} · ${s.sources} source${s.sources===1?"":"s"}${s.top&&s.top.length?" · "+esc(s.top.join(", ")):""}</span></div>`;
  }).join("");
 }
 function cardHTML(model,compact){
@@ -16711,8 +16711,8 @@ function cardHTML(model,compact){
  const pctHi=model.hi==null?null:Math.round(clamp((model.hi-2)/2,0,1)*100);
  const head=model.overall==null
   ?`<h2>Level estimate</h2><p>Not enough evidence yet. Keep studying — this fills in from your existing answers, no extra test.</p>`
-  :`<h2>${bandLabel(model.lo,model.hi)} <span class="hint" style="font-size:.95rem">estimated overall · ${pctB2}% of the way from A2 to B2 (${pctLo}–${pctHi}%) · goal B2 by 31 Dec 2027</span></h2>
-    <p class="hint">${model.weakest?`Weakest right now: <b>${model.weakest.name}</b> (${bandLabel(model.weakest.lo,model.weakest.hi)}). `:""}Estimate from your answers in this app — honest range, not a certificate. A2-only practice cannot prove B2, so the band stays wide until harder evidence exists.</p>`;
+  :`<h2>${bandLabel(model.lo,model.hi)} — estimated overall · ${pctB2}% of the way from A2 to B2 (${pctLo}–${pctHi}%) · goal B2 by 31 Dec 2027</h2>
+    <p class="hint">${model.weakest?`Weakest right now: ${model.weakest.name} (${bandLabel(model.weakest.lo,model.weakest.hi)}). `:""}Estimate from your answers in this app — honest range, not a certificate. A2-only practice cannot prove B2, so the band stays wide until harder evidence exists.</p>`;
  return`<span class="eyebrow">Adaptive mastery model</span>${head}
   ${compact?"":`<div class="mm-rows">${skillRows(model)}</div>`}
   <p class="hint">${paceText(model.pace)}</p>${compact?"":advancedHTML(model)}
