@@ -2827,6 +2827,8 @@ function switchTab(name,focus){
  const bkTab=document.getElementById("tab-backup");if(bkTab)bkTab.hidden=name!=="backup";
  let selTab=null;
  document.querySelectorAll(".tab").forEach(b=>{const on=b.dataset.tab===name;b.setAttribute("aria-selected",on);b.tabIndex=on?0:-1;if(on)selTab=b});
+ const _ae=document.activeElement;
+ if(_ae&&_ae.classList&&_ae.classList.contains("tab")&&_ae!==selTab)_ae.blur();
  document.querySelectorAll("#practiceCard [role=tabpanel]").forEach(p=>p.hidden=p.id!=="pane-"+name);
  if(selTab&&!selTab.hidden){
   if(focus)selTab.focus({preventScroll:true});
@@ -4826,7 +4828,7 @@ function snapHash(d){ /* cyrb53 over canonical JSON, volatile fields excluded */
  return (h2>>>0).toString(16).padStart(8,"0")+(h1>>>0).toString(16).padStart(8,"0")+":"+str.length;
 }
 function pruneSnaps(s,protect){
- const _seen=new Set();for(let i=0;i<s.length;i++){const e=s[i];let k;try{k=e.label+"|"+JSON.stringify(sum(e.d))}catch(_){k=e.label+"|"+e.hash}
+ const _seen=new Set();for(let i=0;i<s.length;i++){const e=s[i];let k;try{k=/^(Before cloud sync|Schedule date confirmed)/.test(e.label||"")?String(e.label).split(" · ")[0]:e.label+"|"+JSON.stringify(sum(e.d))}catch(_){k=e.label+"|"+e.hash}
   if(_seen.has(k)&&e!==protect){s.splice(i,1);i--}else _seen.add(k)}
  const count=k=>s.filter(e=>snapKind(e)===k).length;
  const dropOldest=k=>{for(let i=s.length-1;i>=0;i--){if(s[i]!==protect&&snapKind(s[i])===k){s.splice(i,1);return true}}return false};
@@ -4836,6 +4838,10 @@ function pruneSnaps(s,protect){
  while(s.length>2&&total()>SNAP_BUDGET&&(dropOldest("auto")||dropOldest("keep"))){}
  return s;
 }
+function pruneExisting(){
+ try{const s=snaps(),n=s.length;pruneSnaps(s,null);
+  if(s.length!==n)store.set("ksb_snaps",JSON.stringify(s));return s}
+ catch(e){return snaps()}}
 function writeSnaps(s,protect){ /* store.set swallows quota errors: verify by readback, prune+retry */
  for(;;){
   store.set("ksb_snaps",JSON.stringify(s));
@@ -4850,9 +4856,9 @@ function takeSnap(label,kind){ /* returns "saved"|"dup"|"empty"|"fail" */
  try{
   const d=collect();if(!hasData(d))return "empty";
   const hash=snapHash(d),s=snaps();
-  if(s.some(e=>e.hash===hash||snapHash(e.d)===hash))return "dup";
+  if(s.some(e=>e.hash===hash||snapHash(e.d)===hash)){pruneExisting();return "dup"}
   const _lab=String(label||"Automatic").slice(0,64);
-  if(s[0]&&s[0].label===_lab&&JSON.stringify(sum(s[0].d))===JSON.stringify(sum(d)))return "dup";
+  if(s[0]&&s[0].label===_lab&&JSON.stringify(sum(s[0].d))===JSON.stringify(sum(d))){pruneExisting();return "dup"}
   const entry={t:Date.now(),label:String(label||"Automatic").slice(0,64),
    kind:kind||"keep",hash,bytes:JSON.stringify(d).length,d};
   s.unshift(entry);pruneSnaps(s,entry);
@@ -4901,7 +4907,7 @@ document.addEventListener("visibilitychange",()=>{
    const s=snaps();s.forEach(e=>stripSecrets(e.d));
    try{localStorage.setItem("ksb_snaps",JSON.stringify(s))}catch(e){}
   }}catch(e){}
- const s=snaps(),la=s.find(e=>snapKind(e)==="auto");
+ const s=pruneExisting(),la=s.find(e=>snapKind(e)==="auto");
  if(la)lastAutoSnapAt=la.t;
  if(!s.length||Date.now()-s[0].t>20*36e5)snap("Daily automatic");
 })();
@@ -4926,7 +4932,7 @@ window.restoreData=function(){
 function sum(d){const p=d.prog||{};return `${d.saved.length} saved sentence${d.saved.length===1?"":"s"}, ${(p.hist||[]).length} practice answers, ${(p.miss||[]).length} open mistakes`}
 window.renderBackup=function(){
  const box=$("bk");if(!box)return;
- const _pendingFocus=!!(pending&&(focusPending||(document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#bkPending"))));const d=collect(),lb=+store.get("ksb_lastbackup")||0,S=snaps();
+ const _pendingFocus=!!(pending&&(focusPending||(document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#bkPending"))));const d=collect(),lb=+store.get("ksb_lastbackup")||0,S=pruneExisting();
  const stale=hasData(d)&&(!lb||Date.now()-lb>7*864e5);
  box.innerHTML=`<h2>Backup</h2>${storageOK?"":`<div class="fb bad"><p class="fbh">Saving is blocked in this browser</p><p>Your browser isn't letting this page store data (private window or blocked file storage). Download a backup before you close the tab.</p></div>`}
  ${timeHTML()}
@@ -5838,7 +5844,7 @@ function paintStats(){
  if(_bb){const _lbl=lb?"Backup — last backup "+(window.__ksbAmsKey?window.__ksbAmsKey(lb):new Date(lb).toISOString().slice(0,10)):"Backup — never backed up";
   _bb.setAttribute("aria-label",_lbl);_bb.title=_lbl;}
 }
-function showScreen(name,push){ stopSpeak(); micStopAll();
+function showScreen(name,push){ stopSpeak(); micStopAll(); const _prevScreen=curScreen;
  let _wantTab=null;
  if(typeof name==="string"&&name.includes("/")){const _p=name.split("/");name=_p[0];_wantTab=_p[1]||null}
  if(!NAV.some(n=>n[0]===name)){name="home";_wantTab=null;
@@ -5874,7 +5880,7 @@ function showScreen(name,push){ stopSpeak(); micStopAll();
  if(name==="settings")renderSettings();
  if(name==="practice"){renderHub();
   if(_wantTab)switchTab(_wantTab,false);
-  else if(_sch&&!_sch.free()&&!["strengths","progress","dictation"].includes(window.__ksbTabName||"session")&&!_sch.allowed(window.__ksbTabName||"session")){
+  else if(_sch&&!_sch.free()&&!["strengths","progress","dictation","backup"].includes(window.__ksbTabName||"session")&&!_sch.allowed(window.__ksbTabName||"session")){
    const _first=_sch.requiredToday().find(m=>document.querySelector('.tab[data-tab="'+m+'"]'));
    switchTab(_first||"dictation",false);
   }
@@ -5883,6 +5889,7 @@ function showScreen(name,push){ stopSpeak(); micStopAll();
  paintStats();checkBackupBanner();paintNavActive();
  if(window.__ksbIntegrator2&&window.__ksbIntegrator2.paint)window.__ksbIntegrator2.paint();
  if(window.__ksbHomeAssemble)window.__ksbHomeAssemble();
+ if(name==="home"&&_prevScreen!=="home"){const _hs=document.querySelector("#screen-home > .scroll");if(_hs)_hs.scrollTop=0}
  return true;
 }
 window.addEventListener("hashchange",()=>{const h=location.hash.replace("#","");
@@ -5963,6 +5970,10 @@ window.__ksbB1={status:b1Status,unlocked:()=>b1Status().unlocked,lockedAssignmen
 function hasAnyData(){return saved.length||(prog.hist||[]).length||(prog.miss||[]).length||Object.keys(prog.seen||{}).length}
 function checkBackupBanner(){
  const slot=$id("bannerSlot");if(!slot)return;
+ const _host=document.querySelector("#screen-"+curScreen+" > .scroll");
+ if(_host){if(slot.parentNode!==_host)_host.prepend(slot)}
+ else{const _mc=$id("maincol"),_sc=$id("screens");
+  if(_mc&&_sc&&slot.parentNode!==_mc)_mc.insertBefore(slot,_sc)}
  const lb=+store.get("ksb_lastbackup")||0;
  const stale=hasAnyData()&&(!lb||Date.now()-lb>7*DAYMS)&&Date.now()>(SET.backupSnooze||0);
  if(!stale||curScreen==="practice"){slot.innerHTML="";return}
@@ -6111,6 +6122,7 @@ function renderDashboard(){
   ?`Day ${m.streak.cur} streak — today's Korean is done. Any more is a bonus.`
   :"Continue first — small steps today, in order.";
  let contTitle,contBody,contBtn,contAct;
+ const _hasRes=m=>{try{return m==="course"?!!(window.__ksbCourse&&window.__ksbCourse.resumeInfo&&window.__ksbCourse.resumeInfo()):m==="assignments"?!!(window.__ksbAssignments&&window.__ksbAssignments.resumeInfo&&window.__ksbAssignments.resumeInfo()):m==="conversation"?!!(window.__ksbConversation&&window.__ksbConversation.resumeInfo&&window.__ksbConversation.resumeInfo()):m==="reading"?!!(window.__ksbReading&&window.__ksbReading.resumeInfo&&window.__ksbReading.resumeInfo()):false}catch(e){return false}};
  if(resume){contTitle="Continue your session";contBody=`<p>${Math.min(resume.plan.length,Math.max(resume.i||0,(resume.res||[]).length))} of ${resume.plan.length} done · focus: ${esc(resume.focus||"everyday Korean")}</p>
    <div class="meter"><i style="width:${Math.round(resume.i/resume.plan.length*100)}%"></i></div>`;contBtn="Continue session";contAct="resume"}
  else if(ko){contTitle="Continue building";contBody=`<div class="cont-ko" lang="ko">${esc(ko)}</div><p>Your last sentence is still in the builder.</p>`;contBtn="Open builder";contAct="build"}
@@ -6121,7 +6133,7 @@ function renderDashboard(){
   if(req.length){const m0=req[0],lbl=(sch.MODES[m0]&&sch.MODES[m0].label)||m0;
    contTitle="Today first: "+lbl;
    contBody=`<p>${(()=>{try{const r=sch.state().days[sch.nowDate().getFullYear()+"-"+String(sch.nowDate().getMonth()+1).padStart(2,"0")+"-"+String(sch.nowDate().getDate()).padStart(2,"0")]||{};return req.reduce((a,m)=>a+Math.max(0,(r.need[m]||0)-(r.done[m]||0)),0)}catch(e){return req.length}})()} required session${req.length===1?"":"s"} left today. Start with ${esc(lbl)} — other scheduled modes stay locked today; dictation, 과제, the B1 Entry Test, Saved, Stats, Strengths, Backup and study time stay open.</p>`;
-   const _hasRes=m=>{try{return m==="course"?!!(window.__ksbCourse&&window.__ksbCourse.resumeInfo&&window.__ksbCourse.resumeInfo()):m==="assignments"?!!(window.__ksbAssignments&&window.__ksbAssignments.resumeInfo&&window.__ksbAssignments.resumeInfo()):m==="conversation"?!!(window.__ksbConversation&&window.__ksbConversation.resumeInfo&&window.__ksbConversation.resumeInfo()):m==="reading"?!!(window.__ksbReading&&window.__ksbReading.resumeInfo&&window.__ksbReading.resumeInfo()):false}catch(e){return false}};contBtn=(_hasRes(m0)?"Continue ":"Start ")+lbl;contAct=m0}
+   contBtn=(_hasRes(m0)?"Continue ":"Start ")+lbl;contAct=m0}
   else if(sch&&!sch.free()&&sch.requiredToday().length){
    contTitle="Today's required work is done ✓";
    contBody=`<p>Strict schedule: other scheduled modes stay locked today. Daily dictation, 과제, the B1 Entry Test, Saved, Stats, Strengths, Backup and study time stay open.</p>`;
@@ -6142,6 +6154,7 @@ function renderDashboard(){
      contBtn="Daily dictation";contAct="dictation"}
    }
   }}catch(e){}
+ const _buildLocked=(()=>{try{const s2=window.__ksbSchedule;return !!s2&&!s2.free()&&!s2.allowed("build")}catch(e){return false}})();
  const focusTxt=weak.length?weak.slice(0,2).map(w=>w.f.label).join(" · "):"keeping your A2 solid";
  const listenWeak=skillScore("listen")<=skillScore("read");
  const _grid=$id("dashGrid");
@@ -6149,7 +6162,7 @@ function renderDashboard(){
  _grid.innerHTML=`
  <div class="card wide continue-card"><span class="eyebrow">Continue</span><h2>${contTitle}</h2>${contBody}
   <div class="actions"><button class="btn speak" data-dash="${contAct}" type="button">${contBtn}</button>
-  <button class="btn ghost" data-dash="build" type="button">Build a sentence</button></div>${resumeRowsHTML(contAct==="resume"?"session":contAct==="build"?"builder":contAct)}</div>
+  ${_buildLocked||contAct==="build"?"":'<button class="btn ghost" data-dash="build" type="button">Build a sentence</button>'}</div>${resumeRowsHTML(contAct==="resume"?"session":contAct==="build"?"builder":contAct)}</div>
  <div class="card"><span class="eyebrow">Course · Lessons 26–33 + B1 Entry Test</span><h2>School mode</h2><p>${window.__ksbCourse?window.__ksbCourse.dashSub():"Lessons 26–33, then the B1 Entry Test to unlock B1."}</p><div class="actions"><button class="btn speak" data-dash="course" type="button">Open course</button></div>
     <div class="card"><span class="eyebrow">과제</span><h3>Listening 과제</h3><p class="sub" id="dashAssignmentsSub">${(()=>{const D=window.__KSB_ASSIGNMENTS||[];const tot=D.length||82;const lk=D.filter(a=>b1LockedAssignment(a)).length||(b1.unlocked?0:16);
  const nA2=D.filter(a=>a.section!=="long"&&(a.cefr==="A2"||a.cefr==="A2+")&&!b1LockedAssignment(a)).length;
@@ -14204,7 +14217,7 @@ const WEEK=[
  {day:5,name:"Friday",modes:["game","diary","mistakes"]}
 ];
 const DAYNAME=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-const ALWAYS_TABS=["strengths","progress","dictation"];
+const ALWAYS_TABS=["strengths","progress","dictation","backup"];
 const keyOf=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 /* Online date verification: if online, fetch real time for Europe/Amsterdam
    (timeapi.io, fallback worldtimeapi.org) and run the schedule/benchmark date
@@ -18428,7 +18441,8 @@ function init(){
      ["strengths","progress","backup"].indexOf(name)<0);
    shown[name]=show;
    t.classList.toggle("dp-show",show);
-   var ord=PRIMARY.indexOf(name)>=0?PRIMARY.indexOf(name):50;
+   var ord=PRIMARY.indexOf(name)>=0?PRIMARY.indexOf(name)
+    :(name==="backup"||name==="progress")?7:50;
    if(t.style.order!==String(ord))t.style.order=ord;
    if(!show&&ELSEWHERE.indexOf(name)<0){
     hiddenCount++;
@@ -19473,6 +19487,7 @@ else init();
 .op-tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;border-bottom:1px solid var(--border);scrollbar-width:thin}
 .op-tab{flex:0 0 auto;min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--border);background:var(--surface-2,var(--surface));color:var(--text);cursor:pointer}
 .op-tab[aria-selected="true"]{background:var(--blue,#0969da);color:#fff;border-color:transparent}
+@media(min-width:768px){.op-tabs{flex-wrap:wrap;overflow-x:visible}.op-tab{flex:1 1 auto}}
 .op-body{overflow:auto;padding:16px}
 .op-body .btn,.op-body button.op-act{min-height:44px}
 .op-card{border:1px solid var(--border);border-radius:10px;padding:14px;margin:0 0 12px;background:var(--surface)}
@@ -19776,8 +19791,10 @@ function queueSteps(){
  var required=[];try{required=sched?sched.requiredToday():[]}catch(e){}
  required.forEach(function(mode){
   var done=false;try{done=sched.doneToday(mode)}catch(e){}
-  var _cnt=0,_need=0;try{var _d=sched.state().days[sched.nowDate().toISOString().slice(0,10)]||{};
-    _cnt=(_d.counts&&_d.counts[mode])||0;_need=(sched.MODES&&sched.MODES[mode]&&sched.MODES[mode].count)||0}catch(e){}
+  var _cnt=0,_need=0;try{var _d=sched.state().days[todayKey()]||{};
+    _cnt=Math.max((_d.counts&&_d.counts[mode])||0,
+      !(_d.credited&&_d.credited[mode])?((_d.partialBase&&_d.partialBase[mode])||0):0);
+    _need=(sched.MODES&&sched.MODES[mode]&&sched.MODES[mode].count)||0}catch(e){}
   steps.push({id:"mode:"+mode,kind:"mode",mode:mode,partial:_need?{count:Math.min(_cnt,_need),need:_need}:null,
     label:MODE_LABEL[mode]||mode,detail:_need&&_cnt>0&&!done?(_cnt+"/"+_need+" done, "+Math.max(0,_need-_cnt)+" left"):"Today's scheduled work",done:done})});
  var prodN=Math.min(5,pool().length);
@@ -19839,6 +19856,12 @@ function renderToday(){
  var q=queueState(),steps=queueSteps(),ws=weekdayStreak();
  var doneCount=steps.filter(function(s){
   return s.done||q.steps[s.id]==="done"||q.steps[s.id]==="skipped"}).length;
+ var _partialSum=steps.reduce(function(a,s){return a+(
+   s.partial&&!s.done&&q.steps[s.id]!=="done"&&q.steps[s.id]!=="skipped"
+   ?Math.min(1,s.partial.count/Math.max(1,s.partial.need)):0)},0);
+ var _eff=doneCount+_partialSum;
+ var _pct=Math.min(100,Math.round(100*_eff/Math.max(1,steps.length)));
+ var _effTxt=_eff.toFixed(1).replace(/\.0$/,"");
  var html='<div class="op-card"><h3>Today queue</h3>'
   +'<p class="op-muted">One tap, small steps. Skip is always free — '
   +'unfinished queue steps never become debt. Scheduled work still '
@@ -19848,19 +19871,23 @@ function renderToday(){
   +(ws.weekendBonus?'<span class="op-pill bonus">Weekend bonus</span>':"")
   +'</div><p>Weekday streak: <b>'+ws.cur+"</b>"+(ws.pills.some(function(x){return x.pending})?" · today pending":"")+" · best "+ws.best
   +' <span class="op-muted">(Mon–Fri required work done; weekends never break it)</span></p>'
-  +'<div class="op-bar" aria-label="Queue progress"><div class="op-fill" style="width:'
-  +Math.round(100*(doneCount+steps.reduce(function(a,s){return a+(s.partial&&!s.done?s.partial.count/s.partial.need:0)},0))/Math.max(1,steps.length))+'%"></div></div>'
-  +'<p class="op-muted">'+doneCount+" of "+steps.length+" steps"
+  +'<div class="op-bar" role="progressbar" aria-label="Queue progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+_pct+'"><div class="op-fill" style="width:'
+  +_pct+'%"></div></div>'
+  +'<p class="op-muted">'+_effTxt+" of "+steps.length+" steps"
    +(steps.some(function(s){return s.partial&&s.partial.count>0&&!s.done})?" · "+steps.filter(function(s){return s.partial&&s.partial.count>0&&!s.done}).map(function(s){return s.label+" "+s.partial.count+"/"+s.partial.need+" in progress"}).join(", "):"")
    +"</p></div>";
+ var _schQ=window.__ksbSchedule,_freeQ=!_schQ||_schQ.free();
+ var _LOCKEDQ={produce:1,shadow:1,capture:1,review:1};
  steps.forEach(function(s,i){
   var st=s.done?"done":(q.steps[s.id]||"todo");
+  var _lockedQ=!_freeQ&&!!_LOCKEDQ[s.id]&&st==="todo";
   html+='<div class="op-step '+st+'"><div class="op-grow"><b>'+(i+1)+". "
    +esc(s.label)+'</b><br><span class="op-muted">'+esc(s.detail)
-   +(st==="done"?" · done":st==="skipped"?" · skipped":"")+"</span></div>"
+   +(st==="done"?" · done":st==="skipped"?" · skipped":"")
+   +(_lockedQ?" · locked weekdays — Skip only clears it from today's queue (no debt); it unlocks on the weekend / a free day":"")+"</span></div>"
    +(st==="todo"
      ?'<button class="btn" data-op-go="'+esc(s.id)+'">Start</button>'
-      +'<button class="btn" data-op-skip="'+esc(s.id)+'">Skip</button>'
+      +'<button class="btn" data-op-skip="'+esc(s.id)+'"'+(_lockedQ?' title="Skip (locked today — clears from queue, no debt)" aria-label="Skip (locked today — clears from queue, no debt)"':"")+'>Skip</button>'
      :(s.done&&q.steps[s.id]!=="done"&&q.steps[s.id]!=="skipped"
        ?'<span class="op-muted">Done</span>'
        :'<button class="btn" data-op-undo="'+esc(s.id)+'">Undo</button>'))
@@ -20538,7 +20565,7 @@ function paintHome(){
  var weekend=[0,6].indexOf((window.__ksbNow?window.__ksbNow():new Date()).getDay())>=0;
  card.innerHTML='<h3>Today queue</h3><div class="op-home-row"><p>'
   +(weekend?"Free day · optional ":"Today · small steps · ")
-   +steps.length+" steps · "+doneCount+" done"
+   +steps.length+" steps · "+(doneCount+steps.reduce(function(a,s){return a+(s.partial&&!s.done&&q.steps[s.id]!=="done"&&q.steps[s.id]!=="skipped"?Math.min(1,s.partial.count/Math.max(1,s.partial.need)):0)},0)).toFixed(1).replace(/\.0$/,"")+" done"
    +(steps.some(function(s){return s.partial&&s.partial.count>0&&!s.done})?" · "+steps.filter(function(s){return s.partial&&s.partial.count>0&&!s.done}).map(function(s){return s.label+" "+s.partial.count+"/"+s.partial.need}).join(", "):"")
   +(inbox?" · "+inbox+" capture"+(inbox>1?"s":"")+" waiting":"")
   +'<br><span class="op-muted">Weekday streak '+ws.cur+" · best "+ws.best
@@ -21642,6 +21669,8 @@ new MutationObserver(queue).observe(document.body,{childList:true,subtree:true})
 document.addEventListener("click",function(e){
  var nav=e.target.closest&&e.target.closest('[data-screen="practice"]');
  if(nav&&window.__ksbTabName==="backup"){setTimeout(function(){
+  if(window.__ksbTabName!=="backup")return;
+  if(document.activeElement&&document.activeElement.id==="backupBtn")return;
   var sch=window.__ksbSchedule,req=sch&&sch.requiredToday?sch.requiredToday():[];
   var target=req.find(function(m){return document.querySelector('.tab[data-tab="'+m+'"]')})||"session";
   var tab=document.querySelector('.tab[data-tab="'+target+'"]');if(tab)tab.click();
@@ -21851,5 +21880,8 @@ queue();
    b.textContent=locked?"Open in builder (Sat)":"Open in builder";b.classList.toggle("ghost",!!locked)}catch(e){}},800);
 })();
 </script>
+<style id="live-bugs6-css">
+#bannerSlot .banner{box-shadow:none}
+</style>
 </body>
 </html>
