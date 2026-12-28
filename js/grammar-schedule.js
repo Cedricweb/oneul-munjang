@@ -646,11 +646,24 @@ const B1_PROMPTS=[
  {ko:"드라마를 자막 없이 보면 뭐가 어려울 것 같아요?",en:"No subtitles: what would be hard? Try -(으)면.",chip:"-(으)면"},
  {ko:"한국어를 잘하려면 뭐가 제일 중요하다고 생각해요?",en:"What matters most to get good at Korean? Give reasons.",chip:"-기 때문에"}
 ];
+function promptDayKey(){
+ const d=window.__ksbNow?window.__ksbNow():new Date();
+ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
 function promptOfDay(){
- const d=new Date(),seed=d.getFullYear()*372+(d.getMonth()+1)*31+d.getDate();
- const open=window.__ksbB1&&window.__ksbB1.status().unlocked;
+ const key=promptDayKey(),s=state();
+ const saved=s.promptDay;
+ if(saved&&saved.date===key&&saved.ko){
+  const all=PROMPTS.concat(B1_PROMPTS),hit=all.find(p=>p.ko===saved.ko);
+  if(hit)return hit;
+ }
+ const kp=key.split("-"),seed=(+kp[0])*372+(+kp[1])*31+(+kp[2]);
+ const m=app().ensureMeta();
+ const open=(window.__ksbB1&&window.__ksbB1.status().unlocked)||!!m.b1UnlockedAt||!!(m.b1plus&&m.b1plus.entry&&m.b1plus.entry.passed);
  const pool=open?PROMPTS.concat(B1_PROMPTS):PROMPTS.filter(p=>!["-거든요","-는데","-(으)면","-더라고요","-지만","-다가"].includes(p.chip));
- return pool[seed%pool.length];
+ const pick=pool[seed%pool.length];
+ s.promptDay={date:key,ko:pick.ko};save();
+ return pick;
 }
 function weekInfo(){
  const now=new Date(),dow=(now.getDay()+6)%7; /* Mon=0 */
@@ -793,12 +806,14 @@ function renderDiary(){
  const doneToday=s.diary.some(e=>todayKey(e.at)===todayKey());
  const lowEnjoy=s.enjoy.slice(-2).length===2&&s.enjoy.slice(-2).every(x=>x<3);
  const dots=["월","화","수","목","금","토","일"].map((d,i)=>{
-  const day=todayKey(w.mon+i*DAY);
-  return `<span class="abg-dot${w.days.has(day)?" on":""}" title="${day}">${d}</span>`;
+  const day=todayKey(w.mon+i*DAY),isToday=day===promptDayKey(),done=w.days.has(day);
+  const names=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+  return `<span class="abg-dot${done?" on":""}${isToday?" today":""}" title="${day}${isToday?" · today":""}" aria-label="${names[i]} ${day}${isToday?", today":""}${done?", diary done":""}"${isToday?' aria-current="date"':""}>${d}</span>`;
  }).join("");
  let h=`<div class="abg-card">
   <p class="rvlab">일기 · Diary — 3× a week is plenty, skipping is fine</p>
-  <p class="abg-prompt" lang="ko">${E(p.ko)}</p>
+  <p class="rvlab" id="diaryPromptLabel">Today's prompt · ${E(promptDayKey())} — same prompt all day</p>
+  <p class="abg-prompt" lang="ko" aria-labelledby="diaryPromptLabel">${E(p.ko)}</p>
   <p class="abg-en">${E(p.en)}</p>
   <div class="abg-chips"><span class="abg-chip" lang="ko">${E(p.chip)}</span><span class="abg-chip">3–5 sentences</span><span class="abg-chip">draft first, then check</span></div>
   <div class="abg-week">${dots}<span class="abg-en">${w.count} this week${doneToday?" · done today ✓":""} · no catch-up, no guilt</span></div>
@@ -1651,8 +1666,8 @@ function debtHTML(){
 }
 function todayHTML(){
  const d=nowDate(),day=d.getDay(),rec=todayRec();
- const rows=WEEK.map(w=>`<div class="sched-row${w.day===day?" on":""}"><b>${w.name}</b><span>${[...new Set(w.modes.map(subMode))].map(m=>E(MODES[m].label)+(w.modes.map(subMode).filter(x=>x===m).length>1?" ×"+w.modes.map(subMode).filter(x=>x===m).length:"")).join(" + ")}</span></div>`).join("")
-  +`<div class="sched-row${isWeekend()?" on":""}"><b>Sat / Sun</b><span>Free — everything unlocked, no guilt</span></div>`;
+ const rows=WEEK.map(w=>`<div class="sched-row${w.day===day?" on today":""}"${w.day===day?' aria-current="date" aria-label="Today, '+w.name+'"':""}><b>${w.name}</b><span>${[...new Set(w.modes.map(subMode))].map(m=>E(MODES[m].label)+(w.modes.map(subMode).filter(x=>x===m).length>1?" ×"+w.modes.map(subMode).filter(x=>x===m).length:"")).join(" + ")}</span>${w.day===day?'<span class="badge">Today</span>':""}</div>`).join("")
+  +`<div class="sched-row${isWeekend()?" on today":""}"${isWeekend()?' aria-current="date" aria-label="Today, weekend"':""}><b>Sat / Sun</b><span>Free — everything unlocked, no guilt</span>${isWeekend()?'<span class="badge">Today</span>':""}</div>`;
  const carry=carryToday();
  const carryNote=debtHTML();
  const reqModes=requiredToday();

@@ -3366,7 +3366,11 @@ function merge(a,b){ /* a = current, b = imported */
    if(!cur||score(b)>=score(cur))bm.set(b.month,b)});
   out.benchmarks=[...bm.values()].sort((x,y)=>x.month<y.month?-1:1);
   out.enjoy=((aa.enjoy||[]).length>=(ab.enjoy||[]).length?(aa.enjoy||[]):(ab.enjoy||[])).slice(-60);
-  if(out.diary.length||out.understood.length||out.benchmarks.length||out.skips.length)p.meta.abg=out;
+  const pd=[aa.promptDay,ab.promptDay].filter(x=>x&&typeof x.date==="string"&&x.ko).sort((x,y)=>x.date<y.date?-1:1).pop();
+  if(pd)out.promptDay={date:pd.date,ko:String(pd.ko)};
+  const dem=Math.max(aa.demotionDismissedAt||0,ab.demotionDismissedAt||0);
+  if(dem)out.demotionDismissedAt=dem;
+  if(out.diary.length||out.understood.length||out.benchmarks.length||out.skips.length||out.promptDay)p.meta.abg=out;
  })();
  /* SCHEDULE backup merge: union days/done, confirmation never lost */
  (function(){
@@ -3739,7 +3743,7 @@ window.renderBackup=function(){
  const box=$("bk");if(!box)return;
  const _pendingFocus=!!(pending&&(focusPending||(document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#bkPending"))));const d=collect(),lb=+store.get("ksb_lastbackup")||0,S=pruneExisting();
  const stale=hasData(d)&&(!lb||Date.now()-lb>7*864e5);
- box.innerHTML=`<h2>Backup</h2>${storageOK?"":`<div class="fb bad"><p class="fbh">Saving is blocked in this browser</p><p>Your browser isn't letting this page store data (private window or blocked file storage). Download a backup before you close the tab.</p></div>`}
+ box.innerHTML=`<h2>Backup</h2>${storageOK?"":`<div class="fb bad"><p class="fbh">Saving is blocked in this browser</p><p>Your browser isn't letting this page store data (private window or blocked browser storage). Download a backup before you close the tab.</p></div>`}
  ${timeHTML()}
  <p class="hint">Everything saves automatically in this browser as you go: progress, mistakes, saved sentences, your current sentence and settings. A backup file protects you if you clear browser data or switch device.</p>
  <div class="week"><p><b>Right now:</b> ${esc(sum(d))}, ${esc(fmt(totalMs()))} on the app.</p><p>${lb?"Last backup file: "+ago(lb)+".":"You haven't downloaded a backup file yet."}${stale?" A fresh backup is a good idea.":""}</p></div>

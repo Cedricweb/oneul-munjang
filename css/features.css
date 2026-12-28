@@ -566,6 +566,8 @@ body.reducemotion .story-bubble{animation:none!important}
 .abg-week{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
 .abg-dot{width:34px;height:34px;border-radius:50%;background:var(--surface-3);display:flex;align-items:center;justify-content:center;font-size:.8rem;color:var(--muted)}
 .abg-dot.on{background:var(--ok);color:#101016;font-weight:800}
+.abg-dot.today{outline:2px solid var(--blue,var(--ok));outline-offset:2px;font-weight:800}
+.sched-row.today{box-shadow:inset 3px 0 0 var(--ok)}
 .abg-sent{border:1px solid var(--border);border-radius:16px;padding:12px 14px;margin:10px 0;background:var(--surface-2)}
 .abg-sent .orig{color:var(--muted);text-decoration:line-through;text-decoration-thickness:1px}
 .abg-note{color:var(--muted);font-size:.92rem;margin:6px 0 0}

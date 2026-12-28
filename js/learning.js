@@ -2880,7 +2880,7 @@ function renderSettings(){
  const reports=load();
  box.innerHTML=`<div class="card setgroup"><h2>⚑ Fix-it reports</h2>
   <div class="setrow"><div class="sl"><b>${reports.length} report${reports.length===1?"":"s"} saved</b>
-  <small>Stored only in this browser, not included in backups, never contains your API key. Export and send the file to get them fixed.</small></div>
+  <small>Stored only in this browser, not included in backups, never contains your API key. Download the reports and send them to get them fixed.</small></div>
   <button class="btn sm primary" id="fixitExport" type="button" ${reports.length?"":"disabled"}>Download reports</button>
   <button class="btn sm" id="fixitCopy" type="button" ${reports.length?"":"disabled"}>Copy as text</button>
   <button class="btn sm ghost danger" id="fixitClear" type="button" ${reports.length?"":"disabled"}>Clear all</button></div>
