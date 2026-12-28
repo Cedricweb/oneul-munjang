@@ -2552,7 +2552,7 @@ function applyTheme(){
  document.documentElement.dataset.theme=dark?"dark":"light";
  const _tb=$("themeBtn");if(_tb){_tb.textContent={auto:"Theme: Auto",light:"Theme: Light",dark:"Theme: Dark"}[themeMode];_tb.setAttribute("aria-label",`Color theme: ${themeMode}. Press to change.`)}
 }
-function cycleTheme(){themeMode=cycle(["auto","light","dark"],themeMode,1);store.set("ksb_theme",themeMode);store.set("ksb_prefs_at",String(Date.now()));applyTheme();announce("Theme: "+themeMode)}
+function cycleTheme(){themeMode=cycle(["auto","dark","light"],themeMode,1);store.set("ksb_theme",themeMode);store.set("ksb_prefs_at",String(Date.now()));applyTheme();document.querySelectorAll('[data-set="theme"]').forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.val===themeMode)));const _tq=document.getElementById("themeQuick");if(_tq){_tq.setAttribute("aria-label","Colour theme: "+themeMode+". Press to change.");_tq.title="Theme: "+themeMode}announce("Theme: "+themeMode)}
 if(mq)(mq.addEventListener?mq.addEventListener("change",applyTheme):mq.addListener(applyTheme));
 function setFs(v){
  v=Math.max(.85,Math.min(1.5,Math.round(v*20)/20));
@@ -2817,7 +2817,7 @@ function switchTab(name,focus){
   if(focus)selTab.focus({preventScroll:true});
   selTab.scrollIntoView({inline:"center",block:"nearest",behavior:"auto"});
  }
- if(name==="predict"&&!pq)newQuestion();
+ if(name==="predict"){if(!pq)newQuestion();else renderPredict()}
  if(name==="review")renderReview();
  if(name==="progress")renderProgress();
  if(name==="mistakes")renderMistakes();
@@ -3094,7 +3094,7 @@ function renderPredict(){
  if(q.empty){box.innerHTML=`<div class="qcard"><p class="qprompt">${esc(q.prompt)}</p><p class="hint">${esc(q.rows[0][1])}</p></div>`;$("pstats").textContent="";return}
  box.innerHTML=`<div class="qcard"><p class="qprompt">${esc(q.prompt)}</p>
   <div class="qsent" lang="ko"><span class="sr">Sentence with a gap. </span>${qSentHTML(q)}</div>
-  ${done||SET.english!=="hide"?`<div class="translation${SET.english==="blur"&&!done?" blur-en-wrap":""}"><strong>English</strong>${esc(q.en)}</div>`:""}
+  ${done||(typeof window.__ksbEnglishMode==="function"?window.__ksbEnglishMode():"blur")!=="hide"?`<div class="translation${(typeof window.__ksbEnglishMode==="function"?window.__ksbEnglishMode():"blur")==="blur"&&!done?" blur-en-wrap":""}"><strong>English</strong>${esc(q.en)}</div>`:""}
   <div class="opts" role="group" aria-label="Answer choices">${q.choices.map((c,i)=>`<button type="button" class="opt${done?(c===q.answer?" right":i===q.answered?" wrong":""):""}" data-opt="${i}" lang="ko"${done?" disabled":""}><kbd>${i+1}</kbd>${esc(c)}</button>`).join("")}</div>
   ${fb}</div>`;
  $("pstats").textContent=pstat.n?`Correct ${pstat.ok}/${pstat.n} · streak ${pstat.streak}`:"";
@@ -4007,7 +4007,7 @@ function initPractice(){
  $("ls").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="lsTypeOut"){e.preventDefault();lsCheck()}});
  document.querySelector(".tabs").addEventListener("keydown",e=>{
    const _sch=window.__ksbSchedule;
-   const tabs=[...document.querySelectorAll(".tab:not([hidden])")].filter(b=>b.style.display!=="none"&&getComputedStyle(b).display!=="none"&&(!_sch||["strengths","progress","backup","dictation"].includes(b.dataset.tab)||_sch.allowed(b.dataset.tab)));
+   const tabs=[...document.querySelectorAll(".tab:not([hidden])")].filter(b=>b.style.display!=="none"&&getComputedStyle(b).display!=="none"&&(!_sch||["strengths","progress","dictation"].includes(b.dataset.tab)||_sch.allowed(b.dataset.tab)));
    if(!tabs.length)return;
    const i=Math.max(0,tabs.findIndex(b=>b.dataset.tab===curTab));
   let n=-1;
@@ -4256,7 +4256,7 @@ window.saveUI=function(){
   const prev=jget("ksb_ui")||{};
   const core={structure,tense,st:{...st},sel:{...sel}};
   const changed=JSON.stringify({structure:prev.structure,tense:prev.tense,st:prev.st,sel:prev.sel})!==JSON.stringify(core);
-  const ui={...core,tab:curTab,pfocus:$("pfocus").value,chLevel:$("chLevel").value,lsMode:$("lsMode").value,lsSpeed,splitOn,spokenOn,updatedAt:changed?Date.now():(prev.updatedAt||Date.now()),stepIdx:(typeof stepIdx!=="undefined"?stepIdx:prev.stepIdx)};
+  const ui={...core,tab:curTab==="backup"?(prev.tab&&prev.tab!=="backup"?prev.tab:"session"):curTab,pfocus:$("pfocus").value,chLevel:$("chLevel").value,lsMode:$("lsMode").value,lsSpeed,splitOn,spokenOn,updatedAt:changed?Date.now():(prev.updatedAt||Date.now()),stepIdx:(typeof stepIdx!=="undefined"?stepIdx:prev.stepIdx)};
   store.set("ksb_ui",JSON.stringify(ui));
  }catch(e){}
 };
@@ -4333,7 +4333,7 @@ function writeAll(d){ /* replace semantics; never touches ksb_snaps, ksb_lastbac
 function tot(q){return q&&q[1]||0}
 function mergeTime(x,y){
  x=x||{};y=y||{};const d={};for(const k of new Set([...Object.keys(x.days||{}),...Object.keys(y.days||{})]))d[k]=Math.max((x.days||{})[k]||0,(y.days||{})[k]||0);
- return {days:d,sessions:Math.max(x.sessions||0,y.sessions||0),first:Math.min(x.first||Infinity,y.first||Infinity)===Infinity?Date.now():Math.min(x.first||Infinity,y.first||Infinity)}
+ return {days:d,sessions:Math.max(x.sessions||0,y.sessions||0),sessionsV2:Math.max(x.sessionsV2||0,y.sessionsV2||0),sessionsLegacy:Math.max(x.sessionsLegacy||0,y.sessionsLegacy||0),lastSessionAt:Math.max(x.lastSessionAt||0,y.lastSessionAt||0),first:Math.min(x.first||Infinity,y.first||Infinity)===Infinity?Date.now():Math.min(x.first||Infinity,y.first||Infinity)}
 }
 function merge(a,b){ /* a = current, b = imported */
  const p={seen:{},quiz:{},ch:{done:0,gaveUp:0},rv:{reviewed:0},conf:{},hist:[],miss:[]},pa=a.prog||{},pb=b.prog||{};
@@ -5021,7 +5021,7 @@ function tick(force){
  try{if(window.__ksbB1Plus&&window.__ksbB1Plus.refreshStudyUI)window.__ksbB1Plus.refreshStudyUI()}catch(e){}
 } /* live-polish2b */
 window.ksbTick=tick;
-tm().sessions++;saveProg();
+(function(){var t=tm(),now=Date.now();if(!t.sessionsV2){t.sessionsLegacy=t.sessions||0;t.sessions=1;t.sessionsV2=1;t.lastSessionAt=now}else if(!t.lastSessionAt||now-t.lastSessionAt>30*60000){t.sessions=(t.sessions||0)+1;t.lastSessionAt=now}saveProg()})();
 setInterval(()=>tick(false),5000);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)tick(true);else lastTick=Date.now()});
 window.addEventListener("pagehide",()=>{if(!window.__reloading)tick(true)});
@@ -5472,7 +5472,7 @@ function applySet(){
  const rb=$id("railBtn");
  if(rb){rb.setAttribute("aria-expanded",String(!SET.rail));
   rb.setAttribute("aria-label",SET.rail?"Expand sidebar":"Collapse sidebar");
-  rb.title=SET.rail?"Expand sidebar":"Collapse sidebar";}
+  rb.title=SET.rail?"Expand sidebar":"Collapse sidebar";} const _sw=document.querySelector('[data-setbool="rail"]');if(_sw)_sw.setAttribute("aria-checked",String(!!SET.rail));
 }
 window.__ksbEnglishMode=()=>SET.english;
 window.__ksbAudioSpeed=()=>{const v=parseFloat(SET.audioSpeed);return [0.75,0.85,1,1.2,1.25].includes(v)?v:1};
@@ -5691,7 +5691,7 @@ function hubOf(screen){
  if(screen==="home")return "home";
  if(screen==="course"||screen==="build")return "learn";
  if(screen==="saved")return "progress";
- if(screen==="practice")return window.__ksbTabName==="progress"?"progress":"practice";
+ if(screen==="practice")return window.__ksbTabName==="progress"?"progress":window.__ksbTabName==="backup"?null:"practice";
  if(screen==="conversation"||screen==="reading"||screen==="assignments")return "practice";
  return null;
 }
@@ -5705,22 +5705,22 @@ function paintNavActive(){window.__ksbPaintNav=paintNavActive;
  document.querySelectorAll("[data-screen]").forEach(b=>{
   let on=b.dataset.screen===curScreen;
   if((statsOn||backupOn)&&b.dataset.screen==="practice")on=false;
-  b.classList.toggle("on",on);
+  if(b.classList.contains("on")!==on)b.classList.toggle("on",on);
   if(on){if(b.getAttribute("aria-current")!=="page")b.setAttribute("aria-current","page")}
   else if(b.hasAttribute("aria-current"))b.removeAttribute("aria-current");
  });
  document.querySelectorAll("[data-stats]").forEach(b=>{
-  b.classList.toggle("on",statsOn);
+  if(b.classList.contains("on")!==statsOn)b.classList.toggle("on",statsOn);
   if(statsOn){if(b.getAttribute("aria-current")!=="page")b.setAttribute("aria-current","page")}
   else if(b.hasAttribute("aria-current"))b.removeAttribute("aria-current");
  });
  document.querySelectorAll("[data-hub]").forEach(b=>{
   const on=b.dataset.hub===hub;
-  b.classList.toggle("on",on);
+  if(b.classList.contains("on")!==on)b.classList.toggle("on",on);
   if(on){if(b.getAttribute("aria-current")!=="page")b.setAttribute("aria-current","page")}
   else if(b.hasAttribute("aria-current"))b.removeAttribute("aria-current");
  });
- const _setCur=(el,on)=>{if(!el)return;el.classList.toggle("on",on);
+ const _setCur=(el,on)=>{if(!el)return;if(el.classList.contains("on")!==on)el.classList.toggle("on",on);
   if(on){if(el.getAttribute("aria-current")!=="page")el.setAttribute("aria-current","page")}
   else if(el.hasAttribute("aria-current"))el.removeAttribute("aria-current")};
  _setCur($id("settingsBtn"),curScreen==="settings");
@@ -5832,7 +5832,7 @@ function showScreen(name,push){ stopSpeak(); micStopAll();
  if(name==="settings")renderSettings();
  if(name==="practice"){renderHub();
   if(_wantTab)switchTab(_wantTab,false);
-  else if(_sch&&!_sch.free()&&!["strengths","progress","backup","dictation"].includes(window.__ksbTabName||"session")&&!_sch.allowed(window.__ksbTabName||"session")){
+  else if(_sch&&!_sch.free()&&!["strengths","progress","dictation"].includes(window.__ksbTabName||"session")&&!_sch.allowed(window.__ksbTabName||"session")){
    const _first=_sch.requiredToday().find(m=>document.querySelector('.tab[data-tab="'+m+'"]'));
    switchTab(_first||"dictation",false);
   }
@@ -5948,8 +5948,8 @@ function contribGrid(weeks,homeRecorded){window.__ksbContribGrid=contribGrid;
  const legend=`<div class="contrib-legend" aria-hidden="true"><span>Less</span><i class="cg l0"></i><i class="cg l1"></i><i class="cg l2"></i><i class="cg l3"></i><i class="cg l4"></i><span>More</span></div>`;
  const cell=(t)=>{
   if(t>now)return{html:'<i class="cg future" aria-hidden="true"></i>',recorded:false};
-  const k=todayKey(t.getTime());
-  const ms=(window.__ksbDayMinutes?window.__ksbDayMinutes(k):0)*60000;const ans=hist[k]||0;
+  const k=window.__ksbAmsKey?window.__ksbAmsKey(t.getTime()):todayKey(t.getTime());
+  const ms=Math.max((window.__ksbDayMinutes?window.__ksbDayMinutes(k):0)*60000,(window.__ksbAutoMinutes?window.__ksbAutoMinutes(k):0)*60000);const ans=hist[k]||0;
   const lv=ms>=1200000||ans>=40?4:ms>=600000||ans>=20?3:ms>=180000||ans>=10?2:(ms>30000||ans>=1)?1:0;
   const tip=`${k} · ${Math.round(ms/60000)} min`;
   return{html:`<i class="cg l${lv}" data-tip="${tip}" aria-label="${tip}" tabindex="-1"></i>`,
@@ -5978,13 +5978,13 @@ function contribGrid(weeks,homeRecorded){window.__ksbContribGrid=contribGrid;
   const emptyCells=weekHTML(weeks-2).html+weekHTML(weeks-1).html;
   return `<div class="contrib-cap">Recorded activity · none yet</div><div class="contrib" style="--cg:17px" role="group" aria-label="Recorded activity, none in the last ${weeks} weeks" data-active-weeks="0" data-recorded-days="0" data-shown-weeks="2">${emptyCells}</div><p class="hint" style="margin:4px 0">No recorded activity yet — a short session today starts the grid.</p>${legend}`;
  }
- let cells=weekHTML(first-1).html; /* the one pre-first week */
+ let cells=first>0?weekHTML(first-1).html:""; /* the one pre-first week */
  let activeWeeks=0,recordedDays=0;
  for(let w=first;w<weeks;w++){
   cells+=rendered[w].html;
   if(rendered[w].recordedDays>0){activeWeeks++;recordedDays+=rendered[w].recordedDays}
  }
- const shownWeeks=weeks-first+1;
+ const shownWeeks=Math.min(weeks,weeks-first+(first>0?1:0));
  const label=`Recorded activity, ${recordedDays} day${recordedDays===1?"":"s"} across ${activeWeeks} week${activeWeeks===1?"":"s"} in the last ${weeks} weeks, starting one week before the first recorded activity through the current week`;
   const cg=shownWeeks<=4?17:shownWeeks<=8?15:shownWeeks<=14?13:11;
   return `<div class="contrib-cap">Recorded activity · ${shownWeeks} week${shownWeeks===1?"":"s"} shown</div><div class="contrib" style="--cg:${cg}px" role="group" aria-label="${label}" data-active-weeks="${activeWeeks}" data-recorded-days="${recordedDays}" data-shown-weeks="${shownWeeks}">${cells}</div>${legend}`;
@@ -6074,11 +6074,11 @@ function renderDashboard(){
   const mins=SET.sessionLen===8?"~2 min":SET.sessionLen===20?"~5 min":"~3 min";
   if(req.length){const m0=req[0],lbl=(sch.MODES[m0]&&sch.MODES[m0].label)||m0;
    contTitle="Today first: "+lbl;
-   contBody=`<p>${req.length} required item${req.length===1?"":"s"} left today. Start with ${esc(lbl)} — the rest stays locked today; dictation, the B1 Entry Test and study time stay open.</p>`;
+   contBody=`<p>${req.length} required item${req.length===1?"":"s"} left today. Start with ${esc(lbl)} — the rest stays locked today; dictation, the B1 Entry Test, Saved, Stats, Strengths, Backup and study time stay open.</p>`;
    contBtn="Start "+lbl;contAct=m0}
   else if(sch&&!sch.free()&&sch.requiredToday().length){
    contTitle="Today's required work is done ✓";
-   contBody=`<p>Strict schedule: the rest stays locked until the weekend. Daily dictation, the B1 Entry Test and study time stay open.</p>`;
+   contBody=`<p>Strict schedule: the rest stays locked until the weekend. Daily dictation, the B1 Entry Test, Saved, Stats, Strengths, Backup and study time stay open.</p>`;
    contBtn="Daily dictation";contAct="dictation"}
   else{contTitle="Start today's session";contBody=`<p>A short recommended session (${mins}, ${SET.sessionLen} items), tuned to what you need most.</p>`;contBtn="Start session";contAct="session"}}
  /* Continue must never point at a weekday-locked mode */
@@ -6092,7 +6092,7 @@ function renderDashboard(){
      contBody=`<p>${req2.length} required item${req2.length===1?"":"s"} left today. Your saved work stays saved for the weekend.</p>`;
      contBtn="Start "+lbl;contAct=req2[0]}
     else{contTitle="Today's required work is done ✓";
-     contBody=`<p>Daily dictation, the B1 Entry Test and study time stay open.</p>`;
+     contBody=`<p>Daily dictation, the B1 Entry Test, Saved, Stats, Strengths, Backup and study time stay open.</p>`;
      contBtn="Daily dictation";contAct="dictation"}
    }
   }}catch(e){}
@@ -6358,6 +6358,7 @@ $id("translation").addEventListener("click",()=>{
 function segCtl(key,opts,cur){return `<div class="seg" role="group" aria-label="${key}">${opts.map(([v,t])=>`<button type="button" data-set="${key}" data-val="${v}" aria-pressed="${String(cur)===String(v)}">${t}</button>`).join("")}</div>`}
 function switchCtl(key,on,label){return `<button type="button" class="switch" data-setbool="${key}" role="switch" aria-checked="${!!on}" aria-label="${label}"></button>`}
 function renderSettings(){
+ const _sc=document.querySelector("#screen-settings .scroll");const _st=_sc?_sc.scrollTop:0;
  const _ae=document.activeElement;
  let _focusSel=null;
  if(_ae&&_ae.closest&&_ae.closest("#settingsBox")){
@@ -6368,7 +6369,7 @@ function renderSettings(){
  const lb=+store.get("ksb_lastbackup")||0;
  $id("settingsBox").innerHTML=`
  <div class="card setgroup"><h2>Appearance</h2>
-  <div class="setrow"><div class="sl"><b>Theme</b><small>Dark is true black. Auto follows your device.</small></div>
+  <div class="setrow"><div class="sl"><b>Theme</b><small>Auto follows your device.</small></div>
    ${segCtl("theme",[["auto","Auto"],["dark","Dark"],["light","Light"]],themeMode)}</div>
   <div class="setrow"><div class="sl"><b>Text size</b><small>Korean stays big either way.</small></div>
    <input type="range" id="fs" min="0.85" max="1.5" step="0.05" value="${parseFloat(store.get("ksb_fs"))||1}" aria-label="Text size">
@@ -6487,6 +6488,7 @@ function renderSettings(){
   const target=$id("settingsBox").querySelector(_focusSel);
   if(target)target.focus({preventScroll:true});
  }
+ if(_sc&&_st){_sc.scrollTop=_st;requestAnimationFrame(()=>{_sc.scrollTop=_st});setTimeout(()=>{_sc.scrollTop=_st},350)}
 }
 window.__ksbRenderSettings=renderSettings;
 
@@ -12475,7 +12477,7 @@ const MAP=[
  ["practice","#ss .qcard"],["practice","#ss .rvcard"],["practice","#pq .qcard"],["practice","#ls .qcard"],
  ["practice","#rdq .qcard"],["practice","#fxq .qcard"],["practice","#rv .rvcard"],["practice","#ms .mitem"],
  ["practice","#typeBox .qcard"],["practice","#speakBox .qcard"],["practice","#gameBox .qcard"],
- ["course","#courseRoot .example"],["course","#courseRoot .card"],
+ ["course","#courseRoot .example"],
  ["conversation","#convRoot .conv-bubble"],["conversation","#convRoot .conv-note"],["conversation","#convRoot .conv-reply"],
  ["reading","#readingRoot .rdg-sent"],["reading","#readingRoot .card"],
  ["assignments","#assignmentsRoot .card"]
@@ -14151,7 +14153,7 @@ const WEEK=[
  {day:5,name:"Friday",modes:["game","diary","mistakes"]}
 ];
 const DAYNAME=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-const ALWAYS_TABS=["strengths","progress","backup","dictation"];
+const ALWAYS_TABS=["strengths","progress","dictation"];
 const keyOf=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 /* Online date verification: if online, fetch real time for Europe/Amsterdam
    (timeapi.io, fallback worldtimeapi.org) and run the schedule/benchmark date
@@ -14492,7 +14494,7 @@ function modeBtn(mode){
  const rec=todayRec(),done=doneToday(mode),need=MODES[mode]&&MODES[mode].count;
  const inst=rec.need[mode]>1?" ×"+rec.need[mode]:"";
  const prog=need&&!done?" "+Math.min(rec.counts[mode]||0,need)+"/"+need:"";
- return `<button class="btn ${done?"sched-done":"primary"}" type="button" data-sched-go="${mode}">${done?"✓ ":""}${E(modeLabel(mode))}${inst}${prog}</button>`;
+ return `<button class="btn ${done?"sched-done":"ghost"}" type="button" data-sched-go="${mode}">${done?"✓ ":""}${E(modeLabel(mode))}${inst}${prog}</button>`;
 }
 
 /* ---------- missed-work debt view ----------
@@ -14564,7 +14566,7 @@ function todayHTML(){
  }else{
   const allDone=requiredToday().every(m=>doneToday(m));
   head="Today: "+scheduledOn(d).map(modeLabel).join(" + ")+(allDone?" — all done ✓":"");
-  body=`<p class="abg-en">Strict schedule: only today's modes are open, and the rest stays locked all day — even after you finish. No override except Skip today. Daily dictation, the B1 Entry Test, Saved and Stats stay open every day.</p>${carryNote}${needList}`;
+  body=`<p class="abg-en">Strict schedule: only today's modes are open, and the rest stays locked all day — even after you finish. No override except Skip today. Daily dictation, the B1 Entry Test, Saved, Stats, Strengths and Backup stay open every day.</p>${carryNote}${needList}`;
   actions=`<div class="actions">${requiredToday().map(modeBtn).join("")}
     <button class="btn ghost" type="button" id="schedSkipBtn">Skip today</button></div>
     <p class="hint skip-note">Skip unlocks today's schedule locks only. Unfinished required work carries to the next weekday — nothing is forgiven.</p>`;
@@ -18431,7 +18433,8 @@ function init(){
    var grid=document.createElement("div");grid.className="dp-grid";
    items.forEach(function(t){
     var b=document.createElement("button");b.type="button";
-    b.className="dp-item"+(t.classList.contains("sched-locked")?" sched-locked":"");
+    b.className="dp-item"+(t.classList.contains("sched-locked")?" sched-locked":"");b.dataset.tab=t.dataset.tab;
+    if(t.classList.contains("sched-locked")){b.setAttribute("aria-disabled","true");if(t.title)b.title=t.title}
     b.setAttribute("aria-selected",
      t.getAttribute("aria-selected")==="true"?"true":"false");
     if(t.classList.contains("sched-locked"))
@@ -21073,8 +21076,8 @@ function paint(){
   var chips=[].slice.call(document.querySelectorAll("#mpChips .mp-chip"));
   var selChip=document.querySelector('#mpChips .mp-chip[aria-selected="true"]');
   var idx=selChip?chips.indexOf(selChip):-1;
-  mpBtn.classList.toggle("sel",idx>=7);
-  if(idx>=7){if(mpBtn.getAttribute("aria-current")!=="true")mpBtn.setAttribute("aria-current","true")}
+  mpBtn.classList.toggle("sel",false);
+  if(false){}
   else if(mpBtn.hasAttribute("aria-current"))mpBtn.removeAttribute("aria-current");
  }
  /* bottom-nav hub lock state: Learn locked when course+build locked */
@@ -21235,7 +21238,7 @@ function init(){
  try{
   var hash=(location.hash||"").replace("#","");
   var _savedTab=window.__ksbTab,_s0=sch();
-  if(window.restoreTab&&(!_s0||_s0.free()||["strengths","progress","backup","dictation"].includes(_savedTab)||_s0.allowed(_savedTab)))
+  if(window.restoreTab&&(!_s0||_s0.free()||["strengths","progress","dictation"].includes(_savedTab)||_s0.allowed(_savedTab)))
    window.restoreTab();
   if(hash&&hash!=="home"&&window.__ksbApp)window.__ksbApp.showScreen(hash,false);
   /* Home itself is rendered once by the integrator-3 owner. */
@@ -21525,5 +21528,66 @@ window.__ksbSidebarPolish=polish;
 #homeProgress #entryHomeBtn{margin-top:8px}
 </style>
 
+
+<style id="live-major-css">
+/* live-major: settings alignment, thin scrollbars, one disabled rule, compact report */
+#screen-settings .pad{max-width:820px;margin:0 auto}
+#settingsBox .setgroup,#reductionBox{max-width:760px;margin-left:auto;margin-right:auto;width:100%}
+.scroll,#maincol,#side{scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.scroll::-webkit-scrollbar,#maincol::-webkit-scrollbar{width:8px;height:8px}
+.scroll::-webkit-scrollbar-thumb,#maincol::-webkit-scrollbar-thumb{background:var(--border);border-radius:8px}
+button:disabled,.btn:disabled,select:disabled,input:disabled{opacity:.5!important;cursor:not-allowed!important;filter:none!important;background:var(--surface-2)!important;color:var(--muted)!important;border-color:var(--border)!important;box-shadow:none!important}
+.fixit-btn{min-height:32px!important;padding:4px 10px!important;margin-top:6px}
+#dpMoreMenu .dp-item.sched-locked{opacity:.75}
+#dpMoreMenu .dp-item .unlock-pill{font-size:10px;border:1px solid var(--border);border-radius:999px;padding:1px 6px;color:var(--muted)}
+.setrow.engine-off{opacity:.55}
+#ttsKey{flex:1;min-width:160px}
+@media(max-width:1023px){.setrow-rail{display:flex!important}}
+</style>
+<script id="live-major-js">(function(){"use strict";
+function paint(){
+ /* More locks: aria + unlock pill */
+ document.querySelectorAll("#dpMoreMenu .dp-item").forEach(function(it){
+  var tab=document.querySelector('.tab[data-tab="'+(it.dataset.tab||it.dataset.mode||"")+'"]');
+  var locked=it.classList.contains("sched-locked")||(tab&&tab.classList.contains("sched-locked"));
+  if(locked){if(it.getAttribute("aria-disabled")!=="true")it.setAttribute("aria-disabled","true");if(tab&&tab.title&&it.title!==tab.title)it.title=tab.title;
+   if(!it.querySelector(".unlock-pill")&&tab&&tab.title){var m=/Saturday|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday/.exec(tab.title);
+    if(m){var sp=document.createElement("span");sp.className="unlock-pill";sp.textContent=m[0].slice(0,3);it.appendChild(sp)}}}
+ });
+ document.querySelectorAll("#mpMoreSheet .mp-chip,#mpChips .mp-chip").forEach(function(c){
+  if(c.classList.contains("sched-locked")){if(c.getAttribute("aria-disabled")!=="true")c.setAttribute("aria-disabled","true");
+   if(!c.getAttribute("aria-label"))c.setAttribute("aria-label",c.textContent.replace(/\s+/g," ").trim()+" locked")}
+ });
+ /* voice rows dim inactive engine + test disabled when no builtin */
+ var eng=window.KoreanAudio&&KoreanAudio.getEngine?KoreanAudio.getEngine():"builtin";
+ document.querySelectorAll("#settingsBox .setrow").forEach(function(r){
+  var t=r.textContent||"";
+  if(/Gemini TTS voice|Gemini API key/.test(t))r.classList.toggle("engine-off",eng!=="gemini");
+  if(/Built-in Korean voice/.test(t)&&r.querySelector("#builtinVoice"))r.classList.toggle("engine-off",eng!=="builtin");
+ });
+ var tt=document.getElementById("ttsTest");
+ if(tt&&eng==="builtin"&&window.KoreanAudio&&!KoreanAudio.builtinAvailable()){if(!tt.disabled)tt.disabled=true;if(tt.title!=="No Korean voice on this device yet")tt.title="No Korean voice on this device yet"}
+ document.querySelectorAll("#courseRoot .fixit-btn").forEach(function(b){if(!b.closest(".example"))b.remove()});
+ /* duplicate Build ghost when Continue is Build */
+ var cont=document.querySelector(".continue-card");
+ if(cont){var primary=cont.querySelector(".btn.primary");
+  cont.querySelectorAll("button").forEach(function(b){
+   if(b!==primary&&primary&&b.textContent.trim()===primary.textContent.trim()&&b.style.display!=="none")b.style.display="none"})}
+}
+var t=null;function queue(){clearTimeout(t);t=setTimeout(paint,80)}
+new MutationObserver(queue).observe(document.body,{childList:true,subtree:true});
+document.addEventListener("click",function(e){
+ var nav=e.target.closest&&e.target.closest('[data-screen="practice"]');
+ if(nav&&window.__ksbTabName==="backup"){setTimeout(function(){
+  var sch=window.__ksbSchedule,req=sch&&sch.requiredToday?sch.requiredToday():[];
+  var target=req.find(function(m){return document.querySelector('.tab[data-tab="'+m+'"]')})||"session";
+  var tab=document.querySelector('.tab[data-tab="'+target+'"]');if(tab)tab.click();
+ },120)}
+ queue();
+},true);
+document.querySelectorAll("#courseRoot .fixit-btn").forEach(function(b){if(!b.closest(".example"))b.remove()});
+paint();
+})();
+</script>
 </body>
 </html>
