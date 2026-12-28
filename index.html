@@ -17473,9 +17473,9 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
  #mpMoreSheet[hidden]{display:none!important}
  #mpMoreSheet .mp-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.5)}
  #mpMoreSheet .mp-card{position:absolute;left:12px;right:12px;
-  bottom:calc(12px + env(safe-area-inset-bottom));background:var(--surface);
+  bottom:calc(84px + env(safe-area-inset-bottom));background:var(--surface);
   border:1px solid var(--border);border-radius:12px;padding:14px;
-  max-height:82dvh;overflow-y:auto}
+  max-height:calc(100dvh - 108px);overflow-y:auto}
  #mpMoreSheet .mp-head{display:flex;align-items:center;justify-content:space-between;
   margin-bottom:8px}
  #mpMoreSheet .mp-head b{font-size:15px}
@@ -17540,7 +17540,13 @@ function init(){
   lastSig=sig;
   var ae=document.activeElement,focusLabel=ae&&chips.contains(ae)?ae.textContent.replace(/\s+/g," ").trim():null;
   var sl=chips.scrollLeft;chips.innerHTML="";
-  visibleTabs().forEach(function(t){chips.appendChild(makeChip(t));});
+  /* 단어 second so it is on-screen at phone width, not buried in scroll */
+  var ordered=visibleTabs().map(function(t,i){return{t:t,i:i}})
+   .sort(function(a,b){
+    var pa=a.t.dataset.tab==="session"?0:a.t.dataset.tab==="vocab"?1:a.i+2;
+    var pb=b.t.dataset.tab==="session"?0:b.t.dataset.tab==="vocab"?1:b.i+2;
+    return pa-pb});
+  ordered.forEach(function(o){chips.appendChild(makeChip(o.t));});
   chips.scrollLeft=sl;
   var sel=chips.querySelector('[aria-selected="true"]');
   if(sel)sel.scrollIntoView({block:"nearest",inline:"nearest"});
@@ -17555,8 +17561,13 @@ function init(){
   var grid=document.createElement("div");grid.className="mp-grid";
   body.appendChild(grid);
   tabsBox.querySelectorAll(".tab-group").forEach(function(g){
+   var items=[];
    g.querySelectorAll(".tab").forEach(function(t){
     if(t.hidden||t.style.display==="none")return;
+    items.push(t);});
+   items.sort(function(a,b){
+    return (a.dataset.tab==="vocab"?0:1)-(b.dataset.tab==="vocab"?0:1)});
+   items.forEach(function(t){
     var c=makeChip(t);
     c.addEventListener("click",function(){pickClose();});
     grid.appendChild(c);});});
@@ -18180,6 +18191,11 @@ function init(){
  alignB1Nav();render();annivInjectBadges();celadonApply();
  setTimeout(annivMaybePopup,600);
  /* re-check the date when the app comes back into view (midnight rollover) */
+ window.addEventListener("storage",function(e){
+  if(e.key!=="ksb_progress")return;
+  try{mergeStoredVocab()}catch(err){}
+  render();paintProgressStats();
+ });
  document.addEventListener("visibilitychange",function(){
   if(!document.hidden){annivInjectBadges();annivMaybePopup();}});
  window.addEventListener("pageshow",function(){
@@ -21987,6 +22003,12 @@ document.addEventListener("click",queue,true);window.addEventListener("hashchang
 #pane-vocab .vd-stats b{font-size:1.25rem}
 #pane-vocab .vd-ret{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
 #pane-vocab .vd-ret small{color:var(--muted)}
+#pane-vocab .vd-opt{border-top:1px solid var(--border);margin-top:14px;padding-top:12px}
+#pane-vocab .vd-opt h4{margin:0 0 6px}
+#pane-vocab .vd-opt p{margin:6px 0}
+#pane-vocab .vd-opt .vd-bar{margin:10px 0}
+#pane-vocab .vd-opt-preview{border:1px solid var(--border);border-radius:10px;padding:12px;margin-top:10px;background:var(--surface-2,var(--surface))}
+#pane-vocab .vd-opt-preview p{margin:4px 0}
 #pane-vocab .vd-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border);flex-wrap:wrap}
 #pane-vocab .vd-row:last-child{border-bottom:none}
 #pane-vocab .vd-grow{flex:1 1 220px;min-width:0}
@@ -22031,7 +22053,17 @@ document.addEventListener("click",queue,true);window.addEventListener("hashchang
 #pane-vocab .vd-import-preview{border:1px solid var(--border);border-radius:10px;padding:12px;margin-top:10px}
 .vd-progress .vd-stats{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0}
 .vd-progress .vd-stats b{font-size:1.25rem}
+#pane-vocab .vd-grade small{display:block;line-height:1.35;overflow-wrap:anywhere}
+#pane-vocab .vd-keys{line-height:1.5;overflow-wrap:anywhere}
+#pane-vocab .vd-head .btn{scroll-margin-bottom:110px}
 @media (max-width:767px){
+ #practiceCard #pane-vocab{padding-bottom:110px}
+ #pane-vocab .vd-ret{flex-direction:column;align-items:stretch}
+ #pane-vocab .vd-ret .seg{display:flex;width:100%}
+ #pane-vocab .vd-ret .seg button{flex:1 1 0;padding:8px 6px;min-height:44px;
+  white-space:normal;line-height:1.2}
+ #pane-vocab .vd-tools .seg{display:flex;flex-wrap:wrap;width:100%}
+ #pane-vocab .vd-tools .seg button{flex:1 1 auto;min-height:44px}
  #pane-vocab .vd-ko{font-size:2.1rem}
  #pane-vocab .vd-grades{grid-template-columns:repeat(2,1fr)}
  #pane-vocab .vd-card{padding:13px}
@@ -22055,15 +22087,49 @@ document.addEventListener("click",queue,true);window.addEventListener("hashchang
    - No streak, no XP, no due-count badge, no overdue/debt copy.
    - State: prog.meta.vocabDrill (backup/snapshot/cloud-sync carry it;
      sanitize + append-only review-log union merge wired in backup code).
-   - B1 words stay hidden until B1 is unlocked. Hangul only. */
+   - B1 words stay hidden until B1 is unlocked. Hangul only.
+   - Pick 8: gated FSRS optimiser. Locked until 400 reviews, at most
+     monthly, preview before applying, one-tap revert to published
+     defaults, existing due dates never move. */
 var NEW_CAP=5,REV_CAP=35,PRES_CAP=40,MIN_CAP=10,MAX_INTERVAL=180,LEECH_LAPSES=4;
 var MODS=["recognition","listening","production"];
 var MOD_LABEL={recognition:"Recognition",listening:"Listening",production:"Say it"};
 var GRADE_LABEL=["","Forgot","Effort","Got it","Easy"];
 /* FSRS-5 default weights (open-spaced-repetition), implemented inline so
    the single-file app needs no external library. */
-var W=[0.40255,1.18385,3.173,15.69105,7.1949,0.5345,1.4604,0.0046,1.54575,
- 0.1192,1.01925,1.9395,0.11,0.29605,2.2698,0.2315,2.9898,0.51655,0.6621];
+var W_DEFAULT=[0.40255,1.18385,3.173,15.69105,7.1949,0.5345,1.4604,0.0046,
+ 1.54575,0.1192,1.01925,1.9395,0.11,0.29605,2.2698,0.2315,2.9898,0.51655,
+ 0.6621];
+var W=W_DEFAULT.slice();
+var W_BOUNDS=[[0.1,2],[0.3,4],[0.8,8],[2,40],[3,9],[0.1,1.5],
+ [0.1,2],[0,0.05],[0.7,2.3],[0.02,0.4],[0.3,2],[0.5,5],[0,0.5],[0,0.6],
+ [0.5,3],[0.1,1],[1,4],[0,1],[0,1]];
+var OPT_MIN_REVIEWS=400,OPT_MONTH_MS=30*864e5;
+var optPreview=null,optBusy=false,optMsg="";
+function validWeights(x){
+ if(!Array.isArray(x)||x.length!==19)return false;
+ for(var i=0;i<19;i++){
+  var v=+x[i];
+  if(!isFinite(v)||v<W_BOUNDS[i][0]||v>W_BOUNDS[i][1])return false;
+ }
+ return true;
+}
+function sanitizeFsrs(raw){
+ if(!raw||typeof raw!=="object"||Array.isArray(raw))return null;
+ if(!validWeights(raw.w))return null;
+ function num(v,lo,hi){v=+v;return isFinite(v)?Math.min(hi,Math.max(lo,v)):0}
+ return{w:raw.w.map(function(v){return +v}),
+  at:Math.max(0,Math.floor(+raw.at)||0),
+  reviews:Math.floor(num(raw.reviews,0,1000000)),
+  lossBefore:num(raw.lossBefore,0,10),lossAfter:num(raw.lossAfter,0,10),
+  valBefore:num(raw.valBefore,0,10),valAfter:num(raw.valAfter,0,10)};
+}
+var activeWeightsKey="";
+function syncWeights(s){
+ var target=(s&&s.fsrs&&validWeights(s.fsrs.w))?s.fsrs.w:W_DEFAULT;
+ var key=target.join(",");
+ if(key!==activeWeightsKey){activeWeightsKey=key;W=target.slice()}
+}
 var DECAY=-0.5,FACTOR=19/81;
 var ROOT_MAP={"학":"학 = learn (학교, 학생, 대학)","교":"교 = school/teach (학교, 교사)",
  "병":"병 = illness (병원, 병)","약":"약 = medicine (약국, 약)","음":"음 = sound (음악, 발음)",
@@ -22122,8 +22188,30 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){
 function app(){return window.__ksbApp||{}}
 function prog(){return app().prog||null}
 function meta(){var a=app();return a.ensureMeta?a.ensureMeta():((prog()||{}).meta||{})}
-function save(){try{if(app().saveProg)app().saveProg()}catch(e){}}
+function save(){
+ /* Merge-on-write: union whatever another tab/device already stored
+    before writing, so graded cards/logs can never vanish under a
+    stale whole-progress overwrite. */
+ try{mergeStoredVocab()}catch(e){}
+ try{if(app().saveProg)app().saveProg()}catch(e){}
+}
 function toast(m){try{if(window.toast)window.toast(m)}catch(e){}}
+function mergeStoredVocab(){
+ var raw=null;
+ try{raw=localStorage.getItem("ksb_progress")}catch(e){}
+ if(!raw)return;
+ var stored=null;
+ try{stored=JSON.parse(raw)}catch(e){return}
+ var sv=stored&&stored.meta&&stored.meta.vocabDrill;
+ var cur=meta().vocabDrill;
+ if(!sv||!cur||sv===cur)return;
+ var merged=mergeVocab({vocabDrill:cur},{vocabDrill:sv});
+ if(merged){
+  /* mutate in place: callers hold references across save() */
+  Object.keys(cur).forEach(function(k){if(!(k in merged))delete cur[k]});
+  Object.assign(cur,merged);syncWeights(cur);
+ }
+}
 function b1Open(){try{return !!(window.__ksbB1&&window.__ksbB1.unlocked())}catch(e){return false}}
 function uid(p){return p+"-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,9)}
 function clampNum(x,lo,hi,dflt){x=+x;return isFinite(x)?Math.min(hi,Math.max(lo,x)):dflt}
@@ -22146,7 +22234,8 @@ function nextWeekdayKey(k){var x=k;while(!isWeekdayKey(x))x=addDaysKey(x,1);retu
 
 /* ---------- state / sanitize / merge ---------- */
 function blankState(){return{v:1,retention:0.88,retentionAt:0,cards:[],logs:[],
- tomb:[],days:{},session:null,lastDay:"",newPause:0,updatedAt:0,quarantined:0}}
+ tomb:[],days:{},session:null,lastDay:"",newPause:0,updatedAt:0,quarantined:0,
+ fsrs:null,fsrsAt:0,fsrsLastOptAt:0,logTomb:[]}}
 function state(){
  var m=meta();
  if(!m.vocabDrill||typeof m.vocabDrill!=="object"||Array.isArray(m.vocabDrill))
@@ -22157,6 +22246,11 @@ function state(){
  if(!Array.isArray(s.tomb))s.tomb=[];
  if(!s.days||typeof s.days!=="object"||Array.isArray(s.days))s.days={};
  if([0.85,0.88,0.90].indexOf(+s.retention)<0)s.retention=0.88;
+ /* corrupt optimiser params quarantine to published defaults */
+ s.fsrs=sanitizeFsrs(s.fsrs);
+ s.fsrsAt=Math.max(0,Math.floor(+s.fsrsAt)||0);
+ s.fsrsLastOptAt=Math.max(0,Math.floor(+s.fsrsLastOptAt)||0);
+ syncWeights(s);
  return s;
 }
 function touch(){state().updatedAt=Date.now()}
@@ -22197,6 +22291,10 @@ function sanitizeState(raw){
  if(!raw||typeof raw!=="object"||Array.isArray(raw))return s;
  if([0.85,0.88,0.90].indexOf(+raw.retention)>=0)s.retention=+raw.retention;
  s.retentionAt=Math.max(0,Math.floor(+raw.retentionAt)||0);
+ s.fsrs=sanitizeFsrs(raw.fsrs);
+ if(raw.fsrs&&!s.fsrs)q++; /* corrupt params quarantined to defaults */
+ s.fsrsAt=Math.max(0,Math.floor(+raw.fsrsAt)||0);
+ s.fsrsLastOptAt=Math.max(0,Math.floor(+raw.fsrsLastOptAt)||0);
  var seenId={},seenKo={};
  (Array.isArray(raw.cards)?raw.cards:[]).slice(0,5000).forEach(function(x){
   var c=sanitizeCard(x);
@@ -22221,8 +22319,17 @@ function sanitizeState(raw){
    at:Math.max(0,Math.floor(+l.at)||0),grade:g,
    mod:MODS.indexOf(l.mod)>=0?l.mod:"recognition",
    elapsed:clampNum(l.elapsed,0,36500,0),
-   interval:clampNum(l.interval,0,MAX_INTERVAL,0)})});
+   interval:clampNum(l.interval,0,MAX_INTERVAL,0),
+   due:/^\d{4}-\d{2}-\d{2}$/.test(l.due||"")?l.due:""})});
  s.logs.sort(function(a,b){return a.at-b.at});
+ var ltSeen={};
+ (Array.isArray(raw.logTomb)?raw.logTomb:[]).slice(-2000).forEach(function(t){
+  if(t&&typeof t==="object"&&cleanStr(t.id,80)&&!ltSeen[t.id]){
+   ltSeen[t.id]=1;
+   s.logTomb.push({id:cleanStr(t.id,80),
+    at:Math.max(0,Math.floor(+t.at)||0)})}});
+ if(s.logTomb.length)
+  s.logs=s.logs.filter(function(l){return !ltSeen[l.id]});
  var tombSeen={};
  (Array.isArray(raw.tomb)?raw.tomb:[]).slice(-2000).forEach(function(t){
   if(t&&typeof t==="object"&&cleanStr(t.id,80)&&!tombSeen[t.id]){
@@ -22246,6 +22353,7 @@ function sanitizeState(raw){
   s.session={date:raw.session.date,queue:qids,
    i:Math.floor(clampNum(raw.session.i,0,qids.length,0)),
    pres:Math.floor(clampNum(raw.session.pres,0,400,0)),
+   ver:Math.floor(clampNum(raw.session.ver,0,1000000,0)),
    startedAt:Math.max(0,Math.floor(+raw.session.startedAt)||0),
    updatedAt:Math.max(0,Math.floor(+raw.session.updatedAt)||0),
    repeats:(raw.session.repeats&&typeof raw.session.repeats==="object"&&
@@ -22270,14 +22378,30 @@ window.__ksbVocabSanitize=function(m){
 function mergeVocab(ma,mb){
  var a=sanitizeState(ma&&ma.vocabDrill),b=sanitizeState(mb&&mb.vocabDrill);
  if(!a.cards.length&&!a.logs.length&&!b.cards.length&&!b.logs.length&&
-  !a.tomb.length&&!b.tomb.length)return null;
+  !a.tomb.length&&!b.tomb.length&&!a.fsrs&&!b.fsrs&&
+  !a.fsrsAt&&!b.fsrsAt&&!a.fsrsLastOptAt&&!b.fsrsLastOptAt&&
+  !a.logTomb.length&&!b.logTomb.length)return null;
  var out=blankState();
  var retWin=(b.retentionAt||0)>(a.retentionAt||0)?b:a;
  out.retention=retWin.retention;out.retentionAt=Math.max(a.retentionAt,b.retentionAt);
+ /* optimiser params: later fsrsAt wins. Revert writes fsrs:null with a
+    fresh fsrsAt, so an older tuned copy cannot resurrect it. Equal
+    timestamps break ties deterministically so merge(a,b)==merge(b,a). */
+ var fsrsWin;
+ if((b.fsrsAt||0)!==(a.fsrsAt||0))fsrsWin=(b.fsrsAt||0)>(a.fsrsAt||0)?b:a;
+ else fsrsWin=JSON.stringify(b.fsrs||null)>=JSON.stringify(a.fsrs||null)?b:a;
+ out.fsrs=fsrsWin.fsrs?JSON.parse(JSON.stringify(fsrsWin.fsrs)):null;
+ out.fsrsAt=Math.max(a.fsrsAt||0,b.fsrsAt||0);
+ out.fsrsLastOptAt=Math.max(a.fsrsLastOptAt||0,b.fsrsLastOptAt||0);
  /* logs: append-only union by id */
  var logById={};
  a.logs.concat(b.logs).forEach(function(l){if(!logById[l.id])logById[l.id]=l});
+ var ltById={};
+ a.logTomb.concat(b.logTomb).forEach(function(t){
+  if(!ltById[t.id]||t.at>ltById[t.id].at)ltById[t.id]=t});
+ out.logTomb=Object.keys(ltById).map(function(k){return ltById[k]});
  out.logs=Object.keys(logById).map(function(k){return logById[k]})
+  .filter(function(l){return !ltById[l.id]})
   .sort(function(x,y){return x.at-y.at}).slice(-20000);
  var lastLogAt={};
  out.logs.forEach(function(l){
@@ -22294,7 +22418,13 @@ function mergeVocab(ma,mb){
   var cur=cardById[c.id];
   if(!cur){cardById[c.id]={card:JSON.parse(JSON.stringify(c)),side:side};return}
   var curLog=lastLogAt[c.id]||0;
-  var winNew=(c.updatedAt||0)>(cur.card.updatedAt||0);
+  /* graded state must never be replaced by a stale ungraded copy:
+     higher reps wins first, then later update */
+  var winNew=(c.reps||0)!==(cur.card.reps||0)
+   ?(c.reps||0)>(cur.card.reps||0)
+   :(c.updatedAt||0)!==(cur.card.updatedAt||0)
+    ?(c.updatedAt||0)>(cur.card.updatedAt||0)
+    :JSON.stringify(c)>JSON.stringify(cur.card);
   var winner=winNew?c:cur.card,loser=winNew?cur.card:c;
   var merged=JSON.parse(JSON.stringify(winner));
   (loser.examples||[]).forEach(function(e){
@@ -22333,9 +22463,24 @@ function mergeVocab(ma,mb){
   var x=a.days[k]||{},y=b.days[k]||{};
   out.days[k]={new:Math.max(x.new||0,y.new||0),
    rev:Math.max(x.rev||0,y.rev||0),pres:Math.max(x.pres||0,y.pres||0)}});
- /* session: later updatedAt wins */
+ /* session: furthest-progressed wins (a stale tab cannot rewind or
+    resurrect a finished session with a different ungraded set) */
  var sa=a.session,sb=b.session;
- out.session=!sa?sb:!sb?sa:((sb.updatedAt||0)>(sa.updatedAt||0)?sb:sa);
+ function finishedElsewhere(sess,other){
+  if(!sess)return false;
+  var rec=(other.days||{})[sess.date]||{};
+  return (other.lastDay||"")>=sess.date&&(rec.pres||0)>=(sess.pres||0)&&
+   (rec.pres||0)>0&&(sess.updatedAt||0)<(other.updatedAt||0);
+ }
+ if(sa&&sb){
+  if((sb.ver||0)!==(sa.ver||0))out.session=(sb.ver||0)>(sa.ver||0)?sb:sa;
+  else if((sb.pres||0)!==(sa.pres||0))out.session=(sb.pres||0)>(sa.pres||0)?sb:sa;
+  else if((sb.updatedAt||0)!==(sa.updatedAt||0))
+   out.session=(sb.updatedAt||0)>(sa.updatedAt||0)?sb:sa;
+  else out.session=JSON.stringify(sb)>=JSON.stringify(sa)?sb:sa;
+ }else if(sa)out.session=finishedElsewhere(sa,b)?null:sa;
+ else if(sb)out.session=finishedElsewhere(sb,a)?null:sb;
+ else out.session=null;
  out.lastDay=[a.lastDay,b.lastDay].sort().pop()||"";
  out.newPause=Math.max(a.newPause||0,b.newPause||0);
  out.updatedAt=Math.max(a.updatedAt||0,b.updatedAt||0);
@@ -22346,8 +22491,8 @@ window.__ksbVocabMerge=mergeVocab;
 
 /* ---------- FSRS-5 core ---------- */
 function normKo(s){return String(s||"").replace(/[\s.,?!…~'"“”‘’()[\]]/g,"").toLowerCase()}
-function initS(g){return Math.max(0.1,W[g-1])}
-function initD(g){return clampNum(W[4]-Math.exp(W[5]*(g-1))+1,1,10,5)}
+function initS(g,w){w=w||W;return Math.max(0.1,w[g-1])}
+function initD(g,w){w=w||W;return clampNum(w[4]-Math.exp(w[5]*(g-1))+1,1,10,5)}
 function retrievability(S,elapsed){
  if(!(S>0))return 0;
  return Math.pow(1+FACTOR*Math.max(0,elapsed)/S,DECAY);
@@ -22357,48 +22502,53 @@ function intervalFor(S,retention){
  var ivl=S/FACTOR*(Math.pow(retention,1/DECAY)-1);
  return clampNum(Math.round(ivl),1,MAX_INTERVAL,1);
 }
-function nextDifficulty(D,g){
- var dD=-W[6]*(g-3);
+function nextDifficulty(D,g,w){
+ w=w||W;
+ var dD=-w[6]*(g-3);
  var dPrime=D+dD*(10-D)/9;
- var dNext=W[7]*initD(4)+(1-W[7])*dPrime;
+ var dNext=w[7]*initD(4,w)+(1-w[7])*dPrime;
  return clampNum(dNext,1,10,D);
 }
-function recallStability(S,D,R,g){
- var hard=g===2?W[15]:1,easy=g===4?W[16]:1;
- var inc=Math.exp(W[8])*(11-D)*Math.pow(S,-W[9])*
-  (Math.exp(W[10]*(1-R))-1)*hard*easy;
+function recallStability(S,D,R,g,w){
+ w=w||W;
+ var hard=g===2?w[15]:1,easy=g===4?w[16]:1;
+ var inc=Math.exp(w[8])*(11-D)*Math.pow(S,-w[9])*
+  (Math.exp(w[10]*(1-R))-1)*hard*easy;
  return Math.max(0.1,S*(1+inc));
 }
-function forgetStability(S,D,R){
- var s=W[11]*Math.pow(D,-W[12])*(Math.pow(S+1,W[13])-1)*
-  Math.exp(W[14]*(1-R));
+function forgetStability(S,D,R,w){
+ w=w||W;
+ var s=w[11]*Math.pow(D,-w[12])*(Math.pow(S+1,w[13])-1)*
+  Math.exp(w[14]*(1-R));
  return clampNum(Math.min(s,S),0.1,36500,0.1);
 }
-function shortTermStability(S,g){
- return Math.max(0.1,S*Math.exp(W[17]*(g-3+W[18])));
+function shortTermStability(S,g,w){
+ w=w||W;
+ return Math.max(0.1,S*Math.exp(w[17]*(g-3+w[18])));
 }
 /* Pure preview/apply: returns {S,D,interval,state} for a grade today.
    interval 0 = 10-minute learning/relearning step (repeat in session). */
-function fsrsNext(card,g,elapsed,retention){
+function fsrsNext(card,g,elapsed,retention,w){
+ w=(w&&validWeights(w))?w:W;
  var st=card.state;
  if(st==="new"||!(card.S>0)){
-  var S0=initS(g),D0=initD(g);
+  var S0=initS(g,w),D0=initD(g,w);
   if(g===1)return{S:S0,D:D0,interval:0,state:"learning"};
   return{S:S0,D:D0,interval:intervalFor(S0,retention),state:"review"};
  }
- var D=nextDifficulty(card.D||5,g);
+ var D=nextDifficulty(card.D||5,g,w);
  var S;
  if(elapsed<1&&(st==="learning"||st==="relearning")){
-  S=shortTermStability(card.S,g);
+  S=shortTermStability(card.S,g,w);
   if(g===1)return{S:S,D:D,interval:0,state:st};
   return{S:S,D:D,interval:intervalFor(S,retention),state:"review"};
  }
  var R=retrievability(card.S,elapsed);
  if(g===1){
-  S=forgetStability(card.S,D,R);
+  S=forgetStability(card.S,D,R,w);
   return{S:S,D:D,interval:0,state:"relearning"};
  }
- S=recallStability(card.S,D,R,g);
+ S=recallStability(card.S,D,R,g,w);
  return{S:S,D:D,interval:intervalFor(S,retention),state:"review"};
 }
 function seededFuzz(card,interval){
@@ -22424,6 +22574,252 @@ function dueDateFor(card,interval,fromKey){
   if(load<bestLoad){bestLoad=load;best=day}
  }
  return best;
+}
+
+
+/* ---------- gated FSRS optimiser (pick 8) ----------
+   Honest fitting: replay every card's review sequence under candidate
+   weights, score pass/fail log-loss on reviews with elapsed>=1 day,
+   fit on the first 80% (chronological), accept only if the held-out
+   last 20% also improves. Bounded coordinate descent from the
+   published defaults with L2 regularisation toward them; same-day
+   weights (17,18) stay frozen because same-day repeats carry no
+   retention signal. Applying never moves existing due dates. */
+function optSequences(logs){
+ var s=state(),known={};
+ s.cards.forEach(function(c){known[c.id]=1});
+ (s.tomb||[]).forEach(function(t){known[t.id]=1});
+ var byCard={};
+ (logs||[]).forEach(function(l){
+  if(!l||!l.cardId||!known[l.cardId])return; /* orphan merge artefact */
+  (byCard[l.cardId]=byCard[l.cardId]||[]).push(l);
+ });
+ return Object.keys(byCard).map(function(id){
+  return byCard[id].slice().sort(function(a,b){
+   return (a.at-b.at)||String(a.day).localeCompare(String(b.day))});
+ }).filter(function(seq){
+  /* partial/imported history: first observed log must be the first review */
+  if(!seq.length||(seq[0].elapsed||0)!==0)return false;
+  return seq.every(function(l){
+   return /^\d{4}-\d{2}-\d{2}$/.test(l.day||"")});
+ });
+}
+function replayPoints(logs,w,retention){
+ var points=[];
+ optSequences(logs).forEach(function(seq){
+  var S=0,D=5,st="new",scoredDay={};
+  seq.forEach(function(l){
+   var g=Math.floor(clampNum(l.grade,1,4,3));
+   var elapsed=clampNum(l.elapsed,0,36500,0);
+   if(S>0&&elapsed>=1&&elapsed<=365&&!scoredDay[l.day]){
+    scoredDay[l.day]=1; /* two-device same-day double-score guard */
+    var R=Math.min(0.999,Math.max(0.001,retrievability(S,elapsed)));
+    var y=g>1?1:0;
+    points.push({at:l.at||0,y:y,p:R,cardId:l.cardId,
+     loss:-(y*Math.log(R)+(1-y)*Math.log(1-R))});
+   }
+   var nxt=fsrsNext({state:st,S:S,D:D},g,elapsed,retention,w);
+   S=nxt.S;D=nxt.D;st=nxt.state;
+  });
+ });
+ points.sort(function(a,b){return a.at-b.at});
+ return points;
+}
+function lossSplit(points){
+ var n=points.length;
+ if(!n)return{train:null,val:null,all:null,n:0,trainN:0,valN:0};
+ var cut=Math.max(1,Math.floor(n*0.8));
+ function mean(a){return a.length?
+  a.reduce(function(t,p){return t+p.loss},0)/a.length:null}
+ function brier(a){return a.length?
+  a.reduce(function(t,p){return t+(p.p-p.y)*(p.p-p.y)},0)/a.length:null}
+ return{train:mean(points.slice(0,cut)),val:mean(points.slice(cut)),
+  all:mean(points),brierVal:brier(points.slice(cut)),
+  n:n,trainN:cut,valN:n-cut};
+}
+function fitWeights(logs,retention){
+ var basePoints=replayPoints(logs,W_DEFAULT,retention);
+ var base=lossSplit(basePoints);
+ var fails=basePoints.filter(function(p){return !p.y}).length;
+ var distinct={};basePoints.forEach(function(p){distinct[p.cardId]=1});
+ var spanDays=basePoints.length?
+  (basePoints[basePoints.length-1].at-basePoints[0].at)/864e5:0;
+ if(base.n<200||fails<20||base.n-fails<20||
+  Object.keys(distinct).length<40||spanDays<21)
+  return{ok:false,reason:"not-enough-signal",points:base.n,fails:fails};
+ var lambda=1/Math.max(100,base.trainN);
+ /* fit only the six identifiable weights at this n; freeze the rest
+    (hint-contaminated, Easy-count, difficulty-path and same-day weights) */
+ var fitIdx=[0,2,8,9,10,11];
+ var priorScale={0:0.2,2:1.6,8:0.35,9:0.08,10:0.35,11:1.0};
+ function objective(w){
+  var ls=lossSplit(replayPoints(logs,w,retention));
+  if(ls.train===null||!isFinite(ls.train))return Infinity;
+  var reg=0;
+  fitIdx.forEach(function(i){
+   var d=(w[i]-W_DEFAULT[i])/priorScale[i];reg+=d*d;
+  });
+  return ls.train+lambda*reg;
+ }
+ var w=W_DEFAULT.slice(),best=objective(w);
+ [0.5,0.35,0.25,0.18,0.12,0.08,0.05,0.03].forEach(function(scale){
+  var improved=true,rounds=0;
+  while(improved&&rounds<2){
+   improved=false;rounds++;
+   fitIdx.forEach(function(i){
+    var step=Math.max(0.005,Math.abs(W_DEFAULT[i]))*scale;
+    [1,-1].forEach(function(dir){
+     var cand=w.slice();
+     cand[i]=clampNum(cand[i]+dir*step,W_BOUNDS[i][0],W_BOUNDS[i][1],
+      W_DEFAULT[i]);
+     var o=objective(cand);
+     if(o<best-1e-7){w=cand;best=o;improved=true}
+    });
+   });
+  }
+ });
+ if(!validWeights(w))return{ok:false,reason:"invalid-weights",points:base.n};
+ return{ok:true,weights:w,points:base.n,fails:fails,
+  base:base,fitted:lossSplit(replayPoints(logs,w,retention))};
+}
+function workloadPreview(wBefore,wAfter){
+ var s=state(),tk=todayKey();
+ var active=s.cards.filter(function(c){
+  return c.state!=="suspended"&&c.state!=="new"&&c.S>0});
+ function summarise(w){
+  /* representative stabilities: current S values were estimated under
+     the old weights and often saturate the 180-day cap, which would
+     hide the real interval change */
+  var ivls=[1,3,7,21,60].map(function(S){
+   var nxt=fsrsNext({state:"review",S:S,D:5},3,S,s.retention,w);
+   return Math.max(1,nxt.interval||1);
+  });
+  var sorted=ivls.slice().sort(function(a,b){return a-b});
+  var median=sorted[Math.floor(sorted.length/2)];
+  var perCard=ivls.reduce(function(t,x){return t+7/x},0)/ivls.length;
+  var perWeek=Math.min(175,perCard*Math.max(1,active.length));
+  return{meanInterval:median,perWeek:perWeek,cards:active.length};
+ }
+ return{before:summarise(wBefore),after:summarise(wAfter)};
+}
+function optimiserStatus(){
+ var s=state(),now=Date.now();
+ var reviews=s.logs.length;
+ var nextOptAt=s.fsrsLastOptAt?s.fsrsLastOptAt+OPT_MONTH_MS:0;
+ return{reviews:reviews,unlocked:reviews>=OPT_MIN_REVIEWS,
+  optimised:!!s.fsrs,fsrs:s.fsrs,lastOptAt:s.fsrsLastOptAt||0,
+  nextOptAt:nextOptAt,
+  canOptimise:reviews>=OPT_MIN_REVIEWS&&now>=nextOptAt};
+}
+function computeOptimisation(){
+ var s=state(),st=optimiserStatus();
+ if(!st.unlocked)
+  return{ok:false,reason:"locked",reviews:st.reviews,
+   message:"Locked until "+OPT_MIN_REVIEWS+" reviews — you have "+
+    st.reviews+"."};
+ if(!st.canOptimise)
+  return{ok:false,reason:"monthly",reviews:st.reviews,
+   message:"Scheduling was checked recently. Next check after "+
+    keyOf(new Date(st.nextOptAt))+"."};
+ /* monthly clock starts at the check, not only on apply: repeated
+    checking until noise passes would be fishing */
+ s.fsrsLastOptAt=Date.now();touch();save();
+ var fit=fitWeights(s.logs,s.retention);
+ if(!fit.ok)
+  return{ok:false,reason:fit.reason,reviews:st.reviews,
+   message:"Not enough clear pass/fail history yet to tune safely. "+
+    "Keeping the current scheduling."};
+ var current=lossSplit(replayPoints(s.logs,W,s.retention));
+ var improves=fit.fitted.val!==null&&current.val!==null&&
+  fit.fitted.val<current.val-0.003&&fit.fitted.all<current.all&&
+  (fit.fitted.brierVal===null||current.brierVal===null||
+   fit.fitted.brierVal<=current.brierVal+0.001);
+ if(!improves)
+  return{ok:false,reason:"no-improvement",reviews:st.reviews,
+   message:"Checked your "+st.reviews+" reviews — the current "+
+    "scheduling already fits you as well as a tuned version would. "+
+    "Nothing changed."};
+ return{ok:true,weights:fit.weights,reviews:st.reviews,
+  points:fit.points,lossBefore:current.all,lossAfter:fit.fitted.all,
+  valBefore:current.val,valAfter:fit.fitted.val,
+  workload:workloadPreview(W,fit.weights),computedAt:Date.now()};
+}
+function applyOptimisation(){
+ if(!optPreview||!optPreview.ok)return false;
+ var s=state(),st=optimiserStatus();
+ if(!st.unlocked||Date.now()-optPreview.computedAt>3600e3)return false;
+ s.fsrs={w:optPreview.weights.slice(),at:Date.now(),
+  reviews:optPreview.reviews,lossBefore:optPreview.lossBefore,
+  lossAfter:optPreview.lossAfter,valBefore:optPreview.valBefore,
+  valAfter:optPreview.valAfter};
+ s.fsrsAt=Date.now(); /* monthly clock already set at check time */
+ optPreview=null;optMsg="";
+ touch();save();syncWeights(s);render();
+ toast("Scheduling tuned. Existing due dates did not move.");
+ return true;
+}
+function revertOptimisation(){
+ var s=state();
+ s.fsrs=null;s.fsrsAt=Date.now(); /* tombstone: older tuned copy loses */
+ optPreview=null;optMsg="";
+ touch();save();syncWeights(s);render();
+ toast("Back to the published default scheduling.");
+ return true;
+}
+function renderOptimiser(){
+ var st=optimiserStatus();
+ var html='<div class="vd-opt"><h4>Scheduling optimiser</h4>';
+ if(!st.unlocked){
+  var pct=Math.min(100,Math.round(100*st.reviews/OPT_MIN_REVIEWS));
+  html+="<p>Locked until <b>"+OPT_MIN_REVIEWS+" reviews</b> — you have <b>"+
+   st.reviews+" of "+OPT_MIN_REVIEWS+"</b>. Then it can tune how often "+
+   "words return, using your own review history. Until then the "+
+   "published defaults are safer than guessing.</p>"+
+   '<div class="vd-bar" role="progressbar" aria-valuemin="0" '+
+   'aria-valuemax="'+OPT_MIN_REVIEWS+'" aria-valuenow="'+
+   Math.min(st.reviews,OPT_MIN_REVIEWS)+
+   '" aria-label="Reviews toward optimiser unlock"><span style="width:'+
+   pct+'%"></span></div>';
+ }else if(st.optimised){
+  html+="<p>Tuned on <b>"+esc(keyOf(new Date(st.fsrs.at)))+"</b> from <b>"+
+   st.fsrs.reviews+" reviews</b>. Only future scheduling uses it — "+
+   "existing due dates never move.</p>";
+ }else{
+  html+="<p>Unlocked with <b>"+st.reviews+" reviews</b>. It checks "+
+   "whether tuning beats the published defaults on reviews it did not "+
+   "train on, shows a preview first, and changes nothing unless you apply.</p>";
+ }
+ if(optMsg)html+='<p role="status">'+esc(optMsg)+"</p>";
+ if(optPreview&&optPreview.ok){
+  var wl=optPreview.workload;
+  html+='<div class="vd-opt-preview" role="status">'+
+   "<p><b>Preview — nothing applied yet</b></p>"+
+   "<p>Prediction error on held-out reviews (lower is better): "+
+   optPreview.valBefore.toFixed(3)+" → "+optPreview.valAfter.toFixed(3)+"</p>"+
+   "<p>Median interval after Got it: "+
+   wl.before.meanInterval.toFixed(1)+" → "+
+   wl.after.meanInterval.toFixed(1)+" days</p>"+
+   "<p>Estimated reviews a week: "+wl.before.perWeek.toFixed(1)+" → "+
+   wl.after.perWeek.toFixed(1)+"</p>"+
+   "<p>Existing due dates will not move. Revert any time.</p>"+
+   '<div class="actions">'+
+   '<button class="btn primary" type="button" data-vd-opt="apply">Apply tuned scheduling</button>'+
+   '<button class="btn" type="button" data-vd-opt="cancel">Cancel</button>'+
+   "</div></div>";
+ }else{
+  html+='<div class="actions">';
+  if(st.unlocked&&st.canOptimise)
+   html+='<button class="btn" type="button" data-vd-opt="check"'+
+    (optBusy?" disabled":"")+">"+
+    (optBusy?"Checking…":"Check for better scheduling")+"</button>";
+  else if(st.unlocked)
+   html+="<span>Next check after <b>"+
+    esc(keyOf(new Date(st.nextOptAt)))+"</b> (monthly at most).</span>";
+  if(st.optimised)
+   html+='<button class="btn" type="button" data-vd-opt="revert">Revert to defaults</button>';
+  html+="</div>";
+ }
+ return html+"</div>";
 }
 
 /* ---------- card creation / intake ---------- */
@@ -22512,7 +22908,8 @@ function candidates(){
   cand._prio=prio;out.push(cand);
  }
  /* 1. mistakes: short chunks, or the correct answer with its sentence */
- try{(p.miss||[]).slice().sort(function(a,b){return (b.n||1)-(a.n||1)})
+ try{(p.miss||[]).slice().sort(function(a,b){
+   return ((b.n||1)-(a.n||1))||String(a.k||"").localeCompare(String(b.k||""))})
   .forEach(function(m){
    if(!m||!m.ko)return;
    var filled=String(m.ko).replace(/_{2,}|□|○/g,m.ans||"");
@@ -22531,7 +22928,8 @@ function candidates(){
   var caps=(meta().plus&&meta().plus.captures)||[];
   caps.slice().sort(function(a,b){
    var rank={learning:0,saved:1,inbox:2};
-   return (rank[a.status]||2)-(rank[b.status]||2)})
+   return ((rank[a.status]||2)-(rank[b.status]||2))||
+    ((a.at||0)-(b.at||0))||String(a.id||a.ko).localeCompare(String(b.id||b.ko))})
    .forEach(function(c){
     if(c&&c.ko&&c.en)push({ko:c.ko,en:c.en,ex:"",exEn:"",
      src:c.source==="drama"?"drama":"capture",tags:["capture"]},2)});
@@ -22656,6 +23054,7 @@ function buildQueue(plan){
 }
 var view="home",revealed=false,hintUsed=false,grading=false,presentToken=0;
 var browseQuery="",browseFilter="all",editId=null,historyId=null;
+var editReturn="browse";
 var importPreview=null,micHeard="",audioNote="";
 function currentCard(){
  var s=state(),sess=s.session;
@@ -22677,7 +23076,7 @@ function startSession(){
  var plan=sessionPlan();
  var queue=buildQueue(plan);
  if(!queue.length){view="home";render();return}
- s.session={date:tk,queue:queue,i:0,pres:0,startedAt:Date.now(),
+ s.session={date:tk,queue:queue,i:0,pres:0,ver:1,startedAt:Date.now(),
   updatedAt:Date.now(),repeats:{},undo:null};
  if(s.newPause>0)s.newPause--;
  s.lastDay=tk;touch();save();
@@ -22721,12 +23120,16 @@ function gradeCard(g){
    card.due=tk; /* 10-minute step: repeat later this session */
   }
   var log={id:uid("log"),cardId:card.id,day:tk,at:Date.now(),grade:g,
-   mod:mod,elapsed:elapsed,interval:interval};
+   mod:mod,elapsed:elapsed,interval:interval,due:card.due,
+   hint:!!hintUsed};
   s.logs.push(log);
   if(s.logs.length>20000)s.logs=s.logs.slice(-20000);
+  var alreadyToday=s.logs.some(function(l){
+   return l.cardId===card.id&&l.day===tk&&l.id!==log.id});
   rec.pres++;sess.pres++;
-  if(wasNew&&!(sess.repeats[card.id]>0))rec.new++;
-  else if(!wasNew)rec.rev++;
+  /* requeue repeats are presentations, not new words or reviews */
+  if(wasNew&&!alreadyToday)rec.new++;
+  else if(!wasNew&&!alreadyToday)rec.rev++;
   /* requeue learning/relearning step, max 3 repeats, session cap holds */
   var repeats=sess.repeats[card.id]||0;
   sess.i++;
@@ -22738,6 +23141,8 @@ function gradeCard(g){
    card.due=nextWeekdayKey(addDaysKey(tk,1));
    card.state=card.state==="learning"?"learning":"relearning";
   }
+  log.due=card.due;
+  sess.ver=(sess.ver||0)+1;
   sess.undo={cardId:card.id,prevCard:prevCard,prevSess:prevSess,
    prevRec:prevRec,logId:log.id,date:tk};
   sess.updatedAt=Date.now();s.lastDay=tk;touch();save();
@@ -22758,8 +23163,14 @@ function undoGrade(){
  var idx=s.cards.findIndex(function(c){return c.id===u.cardId});
  if(idx>=0)s.cards[idx]=u.prevCard;
  s.logs=s.logs.filter(function(l){return l.id!==u.logId});
+ /* tombstone so merge-on-write/sync cannot resurrect the undone log */
+ if(!Array.isArray(s.logTomb))s.logTomb=[];
+ s.logTomb.push({id:u.logId,at:Date.now()});
  s.days[u.date]=u.prevRec;
+ var curVer=(sess.ver||0);
  s.session=u.prevSess;
+ s.session.ver=curVer+1; /* intentional rewind beats stored copy */
+ s.session.updatedAt=Date.now();
  s.session.undo=null;
  touch();save();
  view="session";revealed=true;hintUsed=false;micHeard="";audioNote="";
@@ -22772,7 +23183,7 @@ function buryCurrent(){
  card.buried=todayKey();
  card.due=nextWeekdayKey(addDaysKey(todayKey(),1));
  card.updatedAt=Date.now();
- sess.i++;sess.updatedAt=Date.now();touch();save();
+ sess.i++;sess.ver=(sess.ver||0)+1;sess.updatedAt=Date.now();touch();save();
  revealed=false;hintUsed=false;micHeard="";audioNote="";
  if(sess.i>=sess.queue.length)finishSession();else{render();maybeAutoplay()}
  toast("Not today — it will come back on a weekday.");
@@ -22879,6 +23290,10 @@ function stats(){
  var first=Object.keys(firstByDay).map(function(k){return firstByDay[k]});
  var pass=first.filter(function(l){return l.grade>1}).length;
  var retention30=first.length?Math.round(100*pass/first.length):null;
+ var oldest=first.length?first.map(function(l){return l.day}).sort()[0]:"";
+ var span=oldest?diffDays(oldest,tk):0;
+ var retentionLabel=span>=28?"remembered (30 days)"
+  :span>=7?"remembered (last "+(span+1)+" days)":"remembered so far";
  var forecast=[],d=nextWeekdayKey(tk);
  for(var i=0;i<7;i++){
   var day=d;
@@ -22896,7 +23311,8 @@ function stats(){
     return l.grade>1}).length/logs.length):null};
  });
  return{total:s.cards.length,active:active.length,young:young,mature:mature,
-  retention30:retention30,reviews30:first.length,forecast:forecast,
+  retention30:retention30,retentionLabel:retentionLabel,
+  reviews30:first.length,forecast:forecast,
   modStats:modStats,
   leeches:s.cards.filter(function(c){
    return c.lapses>=LEECH_LAPSES&&c.state!=="suspended"})};
@@ -22953,7 +23369,7 @@ function renderHome(){
   "<span><b>"+st.young+"</b> young</span>"+
   "<span><b>"+st.mature+"</b> mature</span>"+
   (st.retention30!==null?"<span><b>"+st.retention30+
-   "%</b> remembered (30 days)</span>":"")+"</p>"+
+   "%</b> "+st.retentionLabel+"</span>":"")+"</p>"+
   '<div class="actions">'+
   '<button class="btn" type="button" data-vd="browse">Browse words</button>'+
   '<button class="btn" type="button" data-vd="add">Add a word</button>'+
@@ -22961,7 +23377,8 @@ function renderHome(){
   "</div>"+
   '<div class="vd-ret"><span>How much to remember when a word returns:</span>'+
   retentionSeg()+
-  '<small>Changing this only affects future scheduling.</small></div></div>';
+  '<small>Changing this only affects future scheduling.</small></div>'+
+  renderOptimiser()+"</div>";
  return html;
 }
 function clozeOf(card){
@@ -22973,9 +23390,14 @@ function intervalPreview(card,g){
  var tk=todayKey();
  var elapsed=card.last?Math.max(0,diffDays(card.last,tk)):0;
  var nxt=fsrsNext(card,g,elapsed,state().retention);
- if(nxt.interval===0)return "10 min";
+ if(nxt.interval===0)return "10 min · again soon";
  var ivl=seededFuzz(Object.assign({},card,{reps:card.reps+1}),nxt.interval);
- return ivl===1?"1 day":ivl+" days";
+ /* show the actual return day (weekend roll included), matching history */
+ var due=dueDateFor(card,ivl,tk);
+ var days=Math.max(1,diffDays(tk,due));
+ var label=days===1?"1 day":days+" days";
+ var feel=g===2?" · shaky":g===3?" · solid":g===4?" · strong":"";
+ return label+feel;
 }
 function renderSession(){
  var s=state(),sess=s.session,card=currentCard();
@@ -23071,20 +23493,25 @@ function renderSession(){
      '><b>'+GRADE_LABEL[g]+"</b><small>"+
      (capped?"hint used":intervalPreview(card,g))+"</small></button>"}).join("")+
    "</div>"+
-   '<p class="vd-keys">Forgot = did not recall · Effort = recalled with effort</p>';
+   '<p class="vd-keys">Forgot = did not recall · Effort = recalled '+
+   'with effort · Got it = recalled · Easy = instant</p>';
  }
  html+="</div>";
  return html;
 }
 function renderDone(){
  var rec=dayRec(todayKey()),st=stats();
+ var repeats=Math.max(0,rec.pres-rec.new-rec.rev);
  return '<div class="vd-card"><h3>단어 done for today</h3>'+
-  "<p>"+rec.pres+" cards · "+rec.new+" new · "+rec.rev+" reviews. "+
-  "Words return on weekdays when you are about to forget them.</p>"+
+  "<p>"+rec.pres+(rec.pres===1?" presentation":" presentations")+" · "+
+  rec.new+" new · "+rec.rev+(rec.rev===1?" review":" reviews")+
+  (repeats?" · including "+repeats+
+   (repeats===1?" repeat":" repeats"):"")+
+  ". Words return on weekdays when you are about to forget them.</p>"+
   '<p class="vd-stats"><span><b>'+st.total+"</b> words</span>"+
   "<span><b>"+st.mature+"</b> mature</span>"+
   (st.retention30!==null?"<span><b>"+st.retention30+
-   "%</b> remembered (30 days)</span>":"")+"</p>"+
+   "%</b> "+st.retentionLabel+"</span>":"")+"</p>"+
   '<div class="actions"><button class="btn" type="button" data-vd="home">Back</button>'+
   '<button class="btn" type="button" data-vd="browse">Browse words</button></div></div>';
 }
@@ -23095,7 +23522,9 @@ function cardRow(c){
   (s.logs.filter(function(l){return l.cardId===c.id}).slice(-12).reverse()
    .map(function(l){
     return "<div>"+esc(l.day)+" · "+esc(MOD_LABEL[l.mod]||l.mod)+" · "+
-     GRADE_LABEL[l.grade]+(l.interval?" · next "+l.interval+"d":" · 10 min")+
+     GRADE_LABEL[l.grade]+(l.due&&l.due>l.day?
+      " · next "+diffDays(l.day,l.due)+"d · returns "+l.due:
+      l.interval?" · next "+l.interval+"d":" · 10 min")+
      "</div>"}).join("")||"No reviews yet.")+"</div>":"";
  return '<div class="vd-row vd-browse-row"><div class="vd-grow">'+
   '<span lang="ko"><b>'+esc(c.ko)+"</b></span> "+esc(c.en)+
@@ -23230,7 +23659,8 @@ function exportJSON(){
  var s=state();
  return JSON.stringify({app:"oneul-vocab-drill",v:1,
   exportedAt:new Date().toISOString(),retention:s.retention,
-  cards:s.cards,logs:s.logs,tomb:s.tomb},null,1);
+  fsrs:s.fsrs,fsrsAt:s.fsrsAt,fsrsLastOptAt:s.fsrsLastOptAt,
+  cards:s.cards,logs:s.logs,tomb:s.tomb,logTomb:s.logTomb},null,1);
 }
 function csvCell(x){return '"'+String(x==null?"":x).replace(/"/g,'""')+'"'}
 function exportCSV(){
@@ -23250,7 +23680,10 @@ function parseImport(text){
   if(!Array.isArray(cards)||!cards.length)
    return{error:"No cards found in that JSON."};
   return{cards:cards,logs:Array.isArray(data.logs)?data.logs:[],
-   tomb:Array.isArray(data.tomb)?data.tomb:[]};
+   tomb:Array.isArray(data.tomb)?data.tomb:[],
+   fsrs:data.fsrs||null,fsrsAt:+data.fsrsAt||0,
+   fsrsLastOptAt:+data.fsrsLastOptAt||0,
+   logTomb:Array.isArray(data.logTomb)?data.logTomb:[]};
  }
  var lines=text.split(/\r?\n/).filter(function(l){return l.trim()});
  var cards=[];
@@ -23299,7 +23732,9 @@ function applyImport(){
  if(!importPreview)return;
  var parsed=importPreview.data,s=state();
  var incoming=sanitizeState({retention:s.retention,cards:parsed.cards,
-  logs:parsed.logs,tomb:parsed.tomb});
+  logs:parsed.logs,tomb:parsed.tomb,fsrs:parsed.fsrs||null,
+  fsrsAt:parsed.fsrsAt||0,fsrsLastOptAt:parsed.fsrsLastOptAt||0,
+  logTomb:parsed.logTomb||[]});
  var merged=mergeVocab({vocabDrill:s},{vocabDrill:incoming});
  if(merged)meta().vocabDrill=merged;
  importPreview=null;touch();save();
@@ -23333,7 +23768,7 @@ function wire(){
    else if(act==="suspend-current"&&card){
     suspendCard(card,"");
     var sess=state().session;
-    if(sess){sess.i++;sess.updatedAt=Date.now();save()}
+    if(sess){sess.i++;sess.ver=(sess.ver||0)+1;sess.updatedAt=Date.now();save()}
     revealed=false;hintUsed=false;
     if(sess&&sess.i>=sess.queue.length)finishSession();
     else{render();maybeAutoplay()}
@@ -23347,11 +23782,35 @@ function wire(){
    else if(act==="import-preview")previewImport();
    else if(act==="import-apply")applyImport();
    else if(act==="import-cancel"){importPreview=null;render()}
-   else if(act==="edit-cancel"){editId=null;render()}
+   else if(act==="edit-cancel"){
+    editId=null;
+    view=(editReturn==="session"&&state().session)?"session":"browse";
+    render();
+   }
   };
  });
  b.querySelectorAll("[data-vd-grade]").forEach(function(el){
   el.onclick=function(){gradeCard(+el.dataset.vdGrade)};
+ });
+ b.querySelectorAll("[data-vd-opt]").forEach(function(el){
+  el.onclick=function(){
+   var act=el.dataset.vdOpt;
+   if(act==="check"&&!optBusy){
+    optBusy=true;optMsg="";render();
+    setTimeout(function(){
+     var r;
+     try{r=computeOptimisation()}
+     catch(e){r={ok:false,message:"The check failed safely. Nothing changed."}}
+     optBusy=false;
+     if(r.ok){optPreview=r;optMsg=""}
+     else{optPreview=null;optMsg=r.message||"Nothing changed."}
+     render();
+    },30);
+   }
+   else if(act==="apply")applyOptimisation();
+   else if(act==="cancel"){optPreview=null;optMsg="";render()}
+   else if(act==="revert")revertOptimisation();
+  };
  });
  b.querySelectorAll("[data-vd-ret]").forEach(function(el){
   el.onclick=function(){
@@ -23376,6 +23835,8 @@ function wire(){
  }
  b.querySelectorAll("[data-vd-edit]").forEach(function(el){
   el.onclick=function(){
+   editReturn=view;
+   browseQuery="";browseFilter="all"; /* stale search must not hide it */
    editId=el.dataset.vdEdit;view="browse";render();
    var f=$("vdEditForm");
    if(f)f.scrollIntoView({block:"nearest"});
@@ -23447,7 +23908,10 @@ function wire(){
   c.tags=String(fd.get("tags")||"").split(",")
    .map(function(t){return t.trim()}).filter(Boolean).slice(0,8);
   c.irregular=IRREGULAR[ko]||c.irregular;
-  c.updatedAt=Date.now();editId=null;touch();save();render();
+  c.updatedAt=Date.now();editId=null;touch();save();
+  /* back to the session card, hint cap and reveal state intact */
+  view=(editReturn==="session"&&state().session)?"session":"browse";
+  render();
   toast("Saved.");
  };
 }
@@ -23470,11 +23934,19 @@ function paintProgressStats(){
   "<span><b>"+st.young+"</b> young</span>"+
   "<span><b>"+st.mature+"</b> mature</span>"+
   (st.retention30!==null?"<span><b>"+st.retention30+
-   "%</b> remembered (30 days, "+st.reviews30+" first reviews)</span>":"")+
+   "%</b> "+st.retentionLabel+" ("+st.reviews30+
+   (st.reviews30===1?" first review":" first reviews")+")</span>":"")+
   "</p>"+
   '<p class="hint">Next weekdays, capped at '+REV_CAP+" reviews a day: "+
   st.forecast.map(function(f){
    return esc(f.day.slice(5))+" · "+f.n}).join(" · ")+"</p>"+
+  '<p class="hint">Scheduling optimiser: '+
+  (function(){var o=optimiserStatus();
+   return o.optimised?("tuned from "+o.fsrs.reviews+
+     " reviews — revert in Practice → 단어")
+    :o.unlocked?"unlocked — check in Practice → 단어"
+    :("locked until "+OPT_MIN_REVIEWS+" reviews ("+o.reviews+" so far)")})()+
+  "</p>"+
   '<p class="hint">By type: '+MODS.map(function(m){
    var ms=st.modStats[m];
    return MOD_LABEL[m]+" "+(ms.pass===null?"—":ms.pass+"%")+
@@ -23533,6 +24005,14 @@ window.__ksbVocab={state:state,render:render,start:startSession,
  parseImport:parseImport,fsrsNext:fsrsNext,intervalFor:intervalFor,
  retrievability:retrievability,dueDateFor:dueDateFor,
  sanitize:sanitizeState,merge:mergeVocab,
+ optimiser:{status:optimiserStatus,compute:computeOptimisation,
+  apply:applyOptimisation,revert:revertOptimisation,
+  fit:fitWeights,replayLoss:function(logs,w,retention){
+   return lossSplit(replayPoints(logs,w||W,retention||state().retention))},
+  validWeights:validWeights,
+  defaults:function(){return W_DEFAULT.slice()},
+  weights:function(){return W.slice()},
+  preview:function(){return optPreview}},
  setView:function(v){view=v;render()},
  get view(){return view},get revealed(){return revealed}};
 if(document.readyState==="loading")
