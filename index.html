@@ -5712,6 +5712,7 @@ function finishedActivityToday(m,tk){
   const sch=m.schedule&&m.schedule.days&&m.schedule.days[tk];
   if(sch&&sch.done&&Object.values(sch.done).some(v=>(+v||0)>0))return true;
   const vd=m.vocabDrill;
+  if(vd&&vd.days&&vd.days[tk]&&vd.days[tk].done)return true;
   if(vd&&!vd.session&&vd.lastDay===tk&&vd.days&&vd.days[tk]&&(vd.days[tk].pres||0)>0)return true;
   const lastToday=o=>o&&Object.values(o).some(x=>x&&x.lastAt&&todayKey(x.lastAt)===tk);
   if(lastToday(m.conversation&&m.conversation.scenarios))return true;
@@ -5896,10 +5897,11 @@ function buildNav(){
  }));
  paintNavActive();
 }
-function streakDisplay(m){window.__ksbStreakDisplay=streakDisplay;
+function streakDisplay(m){
  const tk=todayKey(),yd=new Date();yd.setDate(yd.getDate()-1);const yk=todayKey(yd.getTime());
  return (m.streak.last===tk||m.streak.last===yk)?(m.streak.cur||0):0;
 }
+window.__ksbStreakDisplay=streakDisplay;
 function paintStats(){
  try{reconcileStreak()}catch(e){}
  const m=ensureMeta(),lv=levelOf(m.xp),doneToday=m.streak.last===todayKey();
@@ -12113,7 +12115,8 @@ function complete(){
   }
   c.review=c.review.slice(-60);
   app().saveProg();
-  try{run.xp=app().awardXP(xp,null,{mode:"conversation",kind:"production",round:true,correct:true});app().touchStreak()}catch(e){run.xp=xp}if(window.autoSnap)autoSnap("After 대화 · "+run.sc.titleKo);view={name:"summary"};renderSummary();
+  try{app().touchStreak()}catch(e){}
+  try{run.xp=app().awardXP(xp,null,{mode:"conversation",kind:"production",round:true,correct:true})}catch(e){run.xp=xp}if(window.autoSnap)autoSnap("After 대화 · "+run.sc.titleKo);view={name:"summary"};renderSummary();
 }
 function summaryPhrases(){
   if(run.sc.summaryPhrases)return run.sc.summaryPhrases;
@@ -12533,8 +12536,9 @@ function finish(){
   if(passed){if(!it.passedAt)it.passedAt=Date.now();it.reviewDueAt=Date.now()+14*864e5}
   run.score=score;run.passed=passed;run.correct=correct;
   try{
-    if(passed){const firstXp=!it.xpAwarded;it.xpAwarded=true;save();run.xp=app().awardXP(firstXp?25:10,null,{mode:"reading",kind:"recognition",feat:"skill:read",correct:true,round:true});app().touchStreak()}
-    else{run.xp=app().awardXP(5,null,{mode:"reading",kind:"recognition",feat:"skill:read",correct:false,round:true});app().touchStreak()}
+    try{app().touchStreak()}catch(e2){}
+    if(passed){const firstXp=!it.xpAwarded;it.xpAwarded=true;save();run.xp=app().awardXP(firstXp?25:10,null,{mode:"reading",kind:"recognition",feat:"skill:read",correct:true,round:true})}
+    else{run.xp=app().awardXP(5,null,{mode:"reading",kind:"recognition",feat:"skill:read",correct:false,round:true})}
   }catch(e){}
   const s=state();s.updatedAt=Date.now();save();if(window.autoSnap)autoSnap("After 읽기 · "+st.titleKo+(passed?"":" (not yet)"));
   view={name:"summary"};renderSummary();
@@ -18088,7 +18092,7 @@ function annivStatsHTML(yrs){
   var cleared=Math.max(0,Math.floor(+meta.mistakesCleared)||0);
   var rows=[["Study time",study],["Answers",ans.toLocaleString()],
    ["Accuracy",acc],
-   ["Streak",(streak.cur||0)+" days · best "+(streak.longest||0)],
+   ["Streak",(window.__ksbStreakDisplay&&meta.streak?window.__ksbStreakDisplay(meta):0)+" days · best "+(streak.longest||0)],
    ["과제 done",asg],["Mistakes cleared",cleared]];
   return '<dl class="anniv-stats">'+rows.map(function(r){
    return "<div><dt>"+r[0]+"</dt><dd>"+r[1]+"</dd></div>";}).join("")+"</dl>";
@@ -20882,7 +20886,9 @@ function status(card){
   return["Monthly",""];
  }
  if(/Streak & XP/.test(t)){
-  m=t.match(/(\d+)-day streak/);
+  m=t.match(/Daily streak (\d+) days?/);
+  var g2=document.getElementById("greetingSub");
+  if(g2&&/today's Korean is done/.test(g2.textContent))return["✓ Done","done"];
   return m&&+m[1]>0?["Active","done"]:["Start",""];
  }
  return["",""];
@@ -22165,7 +22171,8 @@ document.addEventListener("click",queue,true);window.addEventListener("hashchang
      one meaning + example + English gloss, root field on the back only,
      Forgot/Effort/Got it/Easy + undo/bury/suspend/edit/search/history,
      leech flag at 4 lapses, export/import with dedupe preview.
-   - No streak, no XP, no due-count badge, no overdue/debt copy.
+   - No XP/badge/debt copy; finishing counts as the day's finished
+     activity for the daily streak (pres>0 only).
    - State: prog.meta.vocabDrill (backup/snapshot/cloud-sync carry it;
      sanitize + append-only review-log union merge wired in backup code).
    - B1 words stay hidden until B1 is unlocked. Hangul only.
@@ -22429,7 +22436,8 @@ function sanitizeState(raw){
    if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&v&&typeof v==="object")
     s.days[k]={new:Math.floor(clampNum(v.new,0,50,0)),
      rev:Math.floor(clampNum(v.rev,0,200,0)),
-     pres:Math.floor(clampNum(v.pres,0,400,0))}})}
+     pres:Math.floor(clampNum(v.pres,0,400,0)),
+     done:v.done?1:0}})}
  if(raw.session&&typeof raw.session==="object"&&
   /^\d{4}-\d{2}-\d{2}$/.test(raw.session.date||"")&&
   Array.isArray(raw.session.queue)){
@@ -22550,7 +22558,8 @@ function mergeVocab(ma,mb){
  dayKeys.forEach(function(k){
   var x=a.days[k]||{},y=b.days[k]||{};
   out.days[k]={new:Math.max(x.new||0,y.new||0),
-   rev:Math.max(x.rev||0,y.rev||0),pres:Math.max(x.pres||0,y.pres||0)}});
+   rev:Math.max(x.rev||0,y.rev||0),pres:Math.max(x.pres||0,y.pres||0),
+   done:(x.done||y.done)?1:0}});
  /* session: furthest-progressed wins (a stale tab cannot rewind or
     resurrect a finished session with a different ungraded set) */
  var sa=a.session,sb=b.session;
@@ -23232,10 +23241,24 @@ function sessionPlan(){
 }
 function buildQueue(plan){
  var queue=[],revs=plan.reviews.map(function(c){return c.id});
- var cands=candidates(),newIds=[];
- for(var i=0;i<plan.newCount&&i<cands.length;i++){
+ var cands=candidates(),newIds=[],tk=todayKey();
+ var rank={};REQUEUE.forEach(function(r,i){rank[normKo(r.ko)]=i});
+ function take(id){
+  if(newIds.length<plan.newCount&&newIds.indexOf(id)<0)newIds.push(id)}
+ /* existing ungraded new cards first (requeue order, then oldest):
+    created-but-unreached cards must never strand outside the queue */
+ state().cards.filter(function(c){
+  return c.state==="new"&&!c.reps&&!(c.buried&&c.buried>=tk)&&
+   (c.level!=="B1"||b1Open())})
+ .sort(function(a,b){
+  var ra=rank[normKo(a.ko)],rb=rank[normKo(b.ko)];
+  return (ra===undefined?99:ra)-(rb===undefined?99:rb)||
+   (a.createdAt||0)-(b.createdAt||0)||
+   String(a.id).localeCompare(String(b.id))})
+ .forEach(function(c){take(c.id)});
+ for(var i=0;i<cands.length&&newIds.length<plan.newCount;i++){
   var r=addCandidate(cands[i],true);
-  if(r.ok&&r.card)newIds.push(r.card.id);
+  if(r.ok&&r.card)take(r.card.id);
  }
  var ni=0;
  revs.forEach(function(id,idx){
@@ -23283,8 +23306,10 @@ function startSession(){
 function finishSession(){
  var s=state();
  var sess=s.session;
+ var rec=dayRec(todayKey()),counted=(rec.pres||0)>0;
+ if(counted)rec.done=1;
  s.session=null;s.lastDay=todayKey();touch();save();
- try{if(app().touchStreak)app().touchStreak();
+ try{if(counted&&app().touchStreak)app().touchStreak();
   if(app().paintStats)app().paintStats()}catch(e){}
  view="done";
  try{if(window.autoSnap)window.autoSnap("After 단어 · "+todayKey());
