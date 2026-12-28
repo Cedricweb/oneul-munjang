@@ -5699,6 +5699,40 @@ function touchStreak(){
  if(s.last===tk)return;
  s.cur=s.last===yk?s.cur+1:1;s.longest=Math.max(s.longest||0,s.cur);s.last=tk;saveProg();paintStats();
 }
+/* Retroactive streak repair (2026-12-28): a finished activity today
+   counts even if it finished before the streak hook existed (단어
+   pre-fix) or arrived by sync merge. Evidence only, never invented:
+   schedule done checkmarks, 단어 finished today (presentations logged,
+   no session in progress), 대화/읽기/과제 finished today (lastAt),
+   dictation finished today, diary entry today, 10 answers today.
+   Idempotent; header/Home/Progress all read the same streak after. */
+function finishedActivityToday(m,tk){
+ try{
+  if(m.answersDay&&m.answersDay.date===tk&&(m.answersDay.n||0)>=10)return true;
+  const sch=m.schedule&&m.schedule.days&&m.schedule.days[tk];
+  if(sch&&sch.done&&Object.values(sch.done).some(v=>(+v||0)>0))return true;
+  const vd=m.vocabDrill;
+  if(vd&&!vd.session&&vd.lastDay===tk&&vd.days&&vd.days[tk]&&(vd.days[tk].pres||0)>0)return true;
+  const lastToday=o=>o&&Object.values(o).some(x=>x&&x.lastAt&&todayKey(x.lastAt)===tk);
+  if(lastToday(m.conversation&&m.conversation.scenarios))return true;
+  if(lastToday(m.reading&&m.reading.items))return true;
+  if(lastToday(m.assignments&&m.assignments.items))return true;
+  const dic=m.dictation&&m.dictation.days&&m.dictation.days[tk];
+  if(dic&&((dic.total||0)>0||dic.done||dic.finishedAt))return true;
+  const diary=(m.abg&&m.abg.diary)||[];
+  if(diary.some(e=>e&&e.at&&todayKey(e.at)===tk))return true;
+ }catch(e){}
+ return false;
+}
+function reconcileStreak(){
+ const m=ensureMeta(),tk=todayKey(),s=m.streak;
+ if(s.last===tk)return false;
+ if(!finishedActivityToday(m,tk))return false;
+ const yd=new Date();yd.setDate(yd.getDate()-1);const yk=todayKey(yd.getTime());
+ s.cur=s.last===yk?(s.cur||0)+1:1;
+ s.longest=Math.max(s.longest||0,s.cur);s.last=tk;saveProg();
+ return true;
+}
 function noteAnswerDay(){
  const m=ensureMeta(),tk=todayKey();
  if(m.answersDay.date!==tk)m.answersDay={date:tk,n:0};
@@ -5867,6 +5901,7 @@ function streakDisplay(m){window.__ksbStreakDisplay=streakDisplay;
  return (m.streak.last===tk||m.streak.last===yk)?(m.streak.cur||0):0;
 }
 function paintStats(){
+ try{reconcileStreak()}catch(e){}
  const m=ensureMeta(),lv=levelOf(m.xp),doneToday=m.streak.last===todayKey();
  $id("streakPill").innerHTML=`<span class="flame${doneToday?"":" off"}">${ICONS.flame}</span>${streakDisplay(m)}`;
  $id("streakPill").title=doneToday?"Daily streak — done today":"Daily streak — 10 answers or one finished activity today; weekends count";$id("streakPill").setAttribute("aria-label",$id("streakPill").title);
@@ -6165,6 +6200,7 @@ function wireResumeRows(){
  });
 }
 function renderDashboard(){
+ try{reconcileStreak()}catch(e){}
  const h=(window.__ksbNow?window.__ksbNow():new Date()).getHours();
  $id("greeting").textContent=(h>=5&&h<12)?"좋은 아침이에요":(h>=18&&h<23)?"좋은 저녁이에요":"안녕하세요";
  const m=ensureMeta(),lv=levelOf(m.xp),weak=weakFeats(3),a2=a2Mastery(),b1=b1Status();b1CheckCelebrate();
@@ -6314,13 +6350,13 @@ function renderSearch(q){
  searchItems=[];
  let h="";
  const _vo=window.__ksbSchedule&&!window.__ksbSchedule.free();
- const _hint=_vo?`<p class="hint" style="padding:10px 14px 0">View-only today (strict schedule) — look up meanings freely; opening unlocks at the weekend or if you skip today.</p>`:"";
+ const _hint=_vo?`<p class="hint" style="padding:10px 14px 0">단어 results open today. Other results are view-only today (strict schedule) — look up meanings freely; opening them unlocks at the weekend or if you skip today.</p>`:"";
  if(!q)h=_hint+`<p class="hint" style="padding:14px">Try a Korean word, an English meaning, a grammar topic like “past”, or a saved sentence.</p><div style="display:flex;gap:8px;flex-wrap:wrap;padding:0 14px 14px">${["학교 · school","먹다 · to eat","past · grammar"].map(x=>`<button type="button" class="btn sm ghost" data-search-example="${x.split(" ·")[0]}">${x}</button>`).join("")}</div>`;
  const item=(inner)=>{const i=searchItems.length-1;
   return `<button type="button" class="sr-item" role="option" id="sr-opt-${i}" aria-selected="false" tabindex="-1" data-sri="${i}">${inner}</button>`};
  if(vocabHits.length){h+=`<div role="group" aria-label="단어"><div class="sr-group" aria-hidden="true">단어 · app vocab drill</div>`+vocabHits.slice(0,10).map(w=>{
    searchItems.push({kind:"vocab",w});
-   return item(`<span class="ko" lang="ko">${esc(w.ko)}</span><small>${esc(w.en)} · ${w.inDeck?"in your 단어 deck":"waiting in 단어"}</small>`).replace('class="sr-item"','class="sr-item vd-search-item"')}).join("")+"</div>"}
+   return item(`<span class="ko" lang="ko">${esc(w.ko)}</span><small>${esc(w.en)} · ${w.pool==="waiting"?"waiting pool · not in your words yet":"in your words"}</small>`).replace('class="sr-item"','class="sr-item vd-search-item"')}).join("")+"</div>"}
  if(words.length){h+=`<div role="group" aria-label="Words"><div class="sr-group" aria-hidden="true">Words</div>`+words.slice(0,14).map(w=>{
    searchItems.push({kind:"word",...w});
    return item(`<span class="dot" style="background:${SLOT_DOT[w.slot]}"></span><span class="ko" lang="ko">${esc(w.it.ko)}</span><small>${esc(w.it.gl)} · ${slotName[w.slot]}</small>`)}).join("")+"</div>"}
@@ -6335,7 +6371,7 @@ function renderSearch(q){
  const resBox=$id("searchResults");
  resBox.setAttribute("role",searchItems.length?"listbox":"presentation");
  resBox.innerHTML=h;searchSel=0;paintSearchSel();
- $id("searchResults").querySelectorAll("[data-sri]").forEach(b=>{if(_vo)b.setAttribute("aria-disabled","true");b.onclick=()=>pickSearch(+b.dataset.sri)});
+ $id("searchResults").querySelectorAll("[data-sri]").forEach(b=>{const _it=searchItems[+b.dataset.sri];if(_vo&&!(_it&&_it.kind==="vocab"))b.setAttribute("aria-disabled","true");b.onclick=()=>pickSearch(+b.dataset.sri)});
  $id("searchResults").querySelectorAll("[data-search-example]").forEach(b=>b.onclick=()=>{$id("searchInput").value=b.dataset.searchExample;renderSearch(b.dataset.searchExample);$id("searchInput").focus()});
 }
 function paintSearchSel(){
@@ -6354,7 +6390,7 @@ function paintSearchSel(){
 function pickSearch(i){
  const it=searchItems[i];if(!it)return;
  if(it.kind==="vocab"){closeSearch(false);showScreen("practice");switchTab("vocab",true);
-  try{if(window.__ksbVocab&&window.__ksbVocab.search)window.__ksbVocab.search(it.w.ko)}catch(e){}
+  try{if(window.__ksbVocab&&window.__ksbVocab.search)window.__ksbVocab.search(it.w)}catch(e){}
   return}
  const _sch=window.__ksbSchedule;
  if(_sch&&!_sch.free()){if(window.toast)toast("🔒 Search is view-only on weekdays — strict schedule");return}
@@ -8332,7 +8368,7 @@ renderSearch=function(q){
  if(!wordHits.length&&!sentHits.length)return;
  const box=$id("searchResults");
  if(!searchItems.length)box.innerHTML=""; /* drop the "Nothing for…" line */
- let h=`<div class="sr-group">From your deck</div>`;
+ let h=`<div class="sr-group">From your Anki deck (separate from 단어)</div>`;
  h+=wordHits.map(w=>{
   searchItems.push({kind:"anki-word",w});
   return`<button type="button" class="sr-item" data-sri="${searchItems.length-1}"><span class="ko" lang="ko">${esc(w.ko)}</span><small>${esc(w.en)}</small><span class="anki-tag ${w.state}">${w.state==="mature"?"seen before":w.state}</span></button>`;
@@ -8342,7 +8378,10 @@ renderSearch=function(q){
   return`<button type="button" class="sr-item" data-sri="${searchItems.length-1}"><span><span class="ko" lang="ko">${esc(s.ko)}</span><br><small>${esc(s.en)}</small></span><span class="anki-tag ${s.state}">${s.state==="mature"?"seen before":s.state}</span></button>`;
  }).join("");
  box.insertAdjacentHTML("beforeend",h);
- box.querySelectorAll("[data-sri]").forEach(b=>b.onclick=()=>pickSearch(+b.dataset.sri));
+ box.querySelectorAll("[data-sri]").forEach(b=>{const _it=searchItems[+b.dataset.sri];
+  if(window.__ksbSchedule&&!window.__ksbSchedule.free()&&!(_it&&_it.kind==="vocab"))b.setAttribute("aria-disabled","true");
+  else b.removeAttribute("aria-disabled");
+  b.onclick=()=>pickSearch(+b.dataset.sri)});
  paintSearchSel();
 };
 const _ankiPickSearch=pickSearch;
@@ -9488,7 +9527,7 @@ const startHash=(location.hash||"").replace("#","");
 showScreen(NAV.some(n=>n[0]===startHash)?startHash:"home",false);
 applySteps();applyBlur();renderSaved();paintStats();checkBackupBanner();
 
-window.toast=toast;window.__ksbSavePhrase=(ko,en,meta)=>{en=String(en||'').trim()||('Say it in Korean'+(meta?' · '+meta:''));if(!saved.some(x=>x.ko===ko)){saved.unshift({id:uid(),ko,en,meta:meta||'과제',box:1,due:0});persist();renderSaved();paintStats();toast('Phrase saved to Review')}else{const ex=saved.find(x=>x.ko===ko);if(ex&&!String(ex.en||'').trim()){ex.en=en;persist();renderSaved()}}return true};window.__ksbApp={showScreen,startRS,resumeRS,renderDashboard,makeComposer,weakFeats,levelOf,ensureMeta,awardXP,touchStreak,noteAnswerDay,paintStats,saveProg,makeComposer,hangulKeyboardHTML,wireKeyboard,typeOutHTML,QWERTY,micStopAll,micGrade,micCloseProtect,gradeVoice,normVoice,speakingDiff,speakingDiffHTML,recordSpeaking,get RS(){return RS},get SET(){return SET},get prog(){return prog},get saved(){return saved}};
+window.toast=toast;window.__ksbSavePhrase=(ko,en,meta)=>{en=String(en||'').trim()||('Say it in Korean'+(meta?' · '+meta:''));if(!saved.some(x=>x.ko===ko)){saved.unshift({id:uid(),ko,en,meta:meta||'과제',box:1,due:0});persist();renderSaved();paintStats();toast('Phrase saved to Review')}else{const ex=saved.find(x=>x.ko===ko);if(ex&&!String(ex.en||'').trim()){ex.en=en;persist();renderSaved()}}return true};window.__ksbApp={showScreen,startRS,resumeRS,renderDashboard,makeComposer,weakFeats,levelOf,ensureMeta,awardXP,touchStreak,reconcileStreak,noteAnswerDay,paintStats,saveProg,makeComposer,hangulKeyboardHTML,wireKeyboard,typeOutHTML,QWERTY,micStopAll,micGrade,micCloseProtect,gradeVoice,normVoice,speakingDiff,speakingDiffHTML,recordSpeaking,get RS(){return RS},get SET(){return SET},get prog(){return prog},get saved(){return saved}};
 })();
 </script>
 
@@ -22376,10 +22415,14 @@ function sanitizeState(raw){
  (Array.isArray(raw.tomb)?raw.tomb:[]).slice(-2000).forEach(function(t){
   if(t&&typeof t==="object"&&cleanStr(t.id,80)&&!tombSeen[t.id]){
    tombSeen[t.id]=1;
-   s.tomb.push({id:cleanStr(t.id,80),at:Math.max(0,Math.floor(+t.at)||0)})}});
+   s.tomb.push({id:cleanStr(t.id,80),ko:cleanStr(t.ko,60),
+    at:Math.max(0,Math.floor(+t.at)||0)})}});
  s.cards=s.cards.filter(function(c){
   var t=s.tomb.find(function(x){return x.id===c.id});
   return !(t&&t.at>=c.updatedAt)});
+ s.tomb=s.tomb.filter(function(t){
+  return !(t.ko&&s.cards.some(function(c){
+   return normKo(c.ko)===normKo(t.ko)&&(c.createdAt||0)>t.at}))});
  if(raw.days&&typeof raw.days==="object"&&!Array.isArray(raw.days)){
   Object.keys(raw.days).sort().slice(-400).forEach(function(k){
    var v=raw.days[k];
@@ -22499,6 +22542,9 @@ function mergeVocab(ma,mb){
  out.cards=Object.keys(byKo).map(function(k){return byKo[k]})
   .filter(function(c){
    var t=tombById[c.id];return !(t&&t.at>=c.updatedAt)});
+ out.tomb=out.tomb.filter(function(t){
+  return !(t.ko&&out.cards.some(function(c){
+   return normKo(c.ko)===normKo(t.ko)&&(c.createdAt||0)>t.at}))});
  /* days counters: max per day */
  var dayKeys=new Set(Object.keys(a.days).concat(Object.keys(b.days)));
  dayKeys.forEach(function(k){
@@ -23014,6 +23060,8 @@ function addCandidate(cand,quiet){
   return{ok:true,merged:true,card:existing};
  }
  var card=makeCard(cand);
+ s.tomb=(s.tomb||[]).filter(function(t){
+  return !(t.ko&&normKo(t.ko)===normKo(card.ko))});
  s.cards.push(card);touch();save();
  if(!quiet)toast("Added to 단어: "+card.ko);
  return{ok:true,card:card};
@@ -23025,9 +23073,19 @@ function exampleFor(ko,sentences){
  }
  return{ex:"",exEn:""};
 }
+/* Words graded in the first live session then lost to the pre-fix
+   overwrite, with no snapshot to restore from. They re-enter intake
+   as NEW cards (reps 0, no invented grades) near the front for an
+   existing learner; a fresh learner keeps the normal order. Deleted
+   words (tombstone with ko) never re-enter. */
+var REQUEUE=[
+ {ko:"회의",en:"meeting",ex:"회의가 세 시에 있어요.",exEn:"The meeting is at three."},
+ {ko:"건강",en:"health",ex:"건강이 제일 중요해요.",exEn:"Health is the most important thing."},
+ {ko:"환경",en:"environment",ex:"환경이 깨끗해요.",exEn:"The environment is clean."}];
 function candidates(){
  var s=state(),p=prog()||{},out=[],seen={};
  s.cards.forEach(function(c){seen[normKo(c.ko)]=1});
+ (s.tomb||[]).forEach(function(t){if(t.ko)seen[normKo(t.ko)]=1});
  function push(cand,prio){
   if(!cand||!cand.ko||!cand.en)return;
   cand.ko=String(cand.ko).trim();cand.en=String(cand.en).trim();
@@ -23067,6 +23125,11 @@ function candidates(){
  try{(app().saved||[]).forEach(function(x){
   if(x&&x.ko&&x.en&&!/^Say it in Korean/.test(x.en))
    push({ko:x.ko,en:x.en,ex:"",exEn:"",src:"saved",tags:["saved"]},2)})}catch(e){}
+ /* 2.5 requeue: lost-then-absent words, existing learners only */
+ if(s.cards.length||s.logs.length)
+  REQUEUE.forEach(function(r){
+   push({ko:r.ko,en:r.en,ex:r.ex,exEn:r.exEn,src:"requeue",
+    tags:["back in queue"]},2.5)});
  /* 3. 과제 pre-vocab from open assignments, frequent words first */
  try{
   var asg=window.__KSB_ASSIGNMENTS||[];
@@ -23184,7 +23247,10 @@ function buildQueue(plan){
 }
 var view="home",revealed=false,hintUsed=false,grading=false,presentToken=0;
 var browseQuery="",browseFilter="all",editId=null,historyId=null,browseKeep=0;
-function enterBrowse(){browseQuery="";browseFilter="all";historyId=null;view="browse"}
+var browseFocusId="",candQuery="",candKeep=0;
+function enterBrowse(){browseQuery="";browseFilter="all";historyId=null;
+ browseFocusId="";view="browse"}
+function enterCandidates(){candQuery="";view="candidates"}
 var editReturn="browse";
 var importPreview=null,micHeard="",audioNote="";
 function currentCard(){
@@ -23328,7 +23394,7 @@ function suspendCard(card,until){
 function deleteCard(card){
  var s=state();
  s.cards=s.cards.filter(function(c){return c.id!==card.id});
- s.tomb.push({id:card.id,at:Date.now()});
+ s.tomb.push({id:card.id,ko:card.ko,at:Date.now()});
  if(s.session)s.session.queue=s.session.queue.filter(function(id){return id!==card.id});
  touch();save();
 }
@@ -23407,7 +23473,8 @@ function strengthLabel(c){
 }
 function stats(){
  var s=state(),tk=todayKey();
- var active=s.cards.filter(function(c){return c.state!=="suspended"});
+ var active=s.cards.filter(function(c){
+  return c.state!=="suspended"&&(c.level!=="B1"||b1Open())});
  var young=0,mature=0;
  active.forEach(function(c){
   var ivl=c.due&&c.last?diffDays(c.last,c.due):0;
@@ -23451,7 +23518,9 @@ function stats(){
    pass:logs.length?Math.round(100*logs.filter(function(l){
     return l.grade>1}).length/logs.length):null};
  });
- return{total:s.cards.length,active:active.length,young:young,mature:mature,
+ return{total:s.cards.filter(function(c){
+   return c.level!=="B1"||b1Open()}).length,
+  active:active.length,young:young,mature:mature,
   retention30:retention30,retentionLabel:retentionLabel,
   reviews30:first.length,introduced:introduced,forecast:forecast,
   modStats:modStats,
@@ -23517,7 +23586,7 @@ function renderHome(){
   '<div class="actions">'+
   '<button class="btn" type="button" data-vd="browse">Browse words</button>'+
   '<button class="btn" type="button" data-vd="add">Add a word</button>'+
-  '<button class="btn" type="button" data-vd="candidates">Words from the app</button>'+
+  '<button class="btn" type="button" data-vd="candidates">Waiting pool</button>'+
   "</div>"+
   '<div class="vd-ret"><span>How much to remember when a word returns:</span>'+
   retentionSeg()+
@@ -23691,7 +23760,10 @@ function cardRow(c){
 function renderBrowse(){
  var s=state();
  var q=browseQuery.trim().toLowerCase();
- var list=s.cards.filter(function(c){
+ var visible=s.cards.filter(function(c){
+  return c.level!=="B1"||b1Open()});
+ var list=visible.filter(function(c){
+  if(browseFocusId)return c.id===browseFocusId;
   if(browseFilter==="leech"&&!(c.lapses>=LEECH_LAPSES&&c.state!=="suspended"))
    return false;
   if(browseFilter==="suspended"&&c.state!=="suspended")return false;
@@ -23701,8 +23773,8 @@ function renderBrowse(){
    .indexOf(q)>=0;
  }).sort(function(a,b){return String(a.due||"9999").localeCompare(String(b.due||"9999"))});
  var html='<div class="vd-head"><div><h2>Your words</h2>'+
-  '<p class="hint" style="margin:0">'+s.cards.length+
-  ' words. Search, edit, suspend or delete — deleting keeps a tombstone so sync does not bring it back.</p></div>'+
+  '<p class="hint" style="margin:0">'+visible.length+
+  ' words in your words. Search, edit, suspend or delete — deleting keeps a tombstone so sync does not bring it back. Words not added yet live in the waiting pool.</p></div>'+
   '<button class="btn" type="button" data-vd="home">Back</button></div>'+
   '<div class="vd-tools"><input id="vdSearch" type="search" autocomplete="off" placeholder="Search Korean, English, source, tag" value="'+
   esc(browseQuery)+'" aria-label="Search words">'+
@@ -23760,21 +23832,25 @@ function renderAdd(){
   '<div class="actions"><button class="btn primary" type="submit">Add to 단어</button></div></form>';
 }
 function renderCandidates(){
- var cands=candidates().slice(0,30);
+ var all=candidates();
+ var cands=candQuery?all.filter(function(c){
+   return normKo(c.ko)===normKo(candQuery)}):all.slice(0,30);
  var srcLabel={mistakes:"Mistakes",capture:"Capture",drama:"Drama line",
   saved:"Saved","pre-vocab":"과제 pre-vocab",story:"읽기 story",diary:"일기",
-  course:"Course",frequency:"Frequency"};
- return '<div class="vd-head"><div><h2>Words from the app</h2>'+
-  '<p class="hint" style="margin:0">Mistakes first, then captures and saved phrases, 과제 pre-vocab, stories, diary and course words. '+
-  'New sessions also draw from this list automatically, five a weekday.</p></div>'+
+  course:"Course",frequency:"Frequency",requeue:"Back in queue"};
+ return '<div class="vd-head"><div><h2>Waiting pool</h2>'+
+  '<p class="hint" style="margin:0">'+(candQuery?
+   "In the waiting pool — not in your words yet. Add it now, or leave it and new sessions will reach it in order.":
+   'Words from the app, waiting to join your words. Mistakes first, then captures and saved phrases, 과제 pre-vocab, stories, diary and course words. '+
+   'New sessions also draw from this list automatically, five a weekday.')+'</p></div>'+
   '<button class="btn" type="button" data-vd="home">Back</button></div>'+
   '<div class="vd-card">'+
-  (cands.length?cands.map(function(c,i){
+  (cands.length?cands.map(function(c){
    return '<div class="vd-row"><div class="vd-grow"><span lang="ko"><b>'+
     esc(c.ko)+"</b></span> "+esc(c.en)+
-    '<div class="vd-meta">'+esc(srcLabel[c.src]||c.src)+
+    '<div class="vd-meta">waiting pool · '+esc(srcLabel[c.src]||c.src)+
     (c.ex?' · <span lang="ko">'+esc(c.ex)+"</span>":"")+"</div></div>"+
-    '<button class="btn sm" type="button" data-vd-add-cand="'+i+'">Add</button></div>'
+    '<button class="btn sm" type="button" data-vd-add-cand="'+esc(c.ko)+'">Add</button></div>'
   }).join(""):"<p>Nothing waiting. New words will appear here as you study.</p>")+
   "</div>";
 }
@@ -23896,7 +23972,7 @@ function wire(){
    else if(act==="home"){view="home";render()}
    else if(act==="browse"){enterBrowse();render()}
    else if(act==="add"){view="add";render()}
-   else if(act==="candidates"){view="candidates";render()}
+   else if(act==="candidates"){enterCandidates();render()}
    else if(act==="reveal"){
     revealed=true;render();
     if(card)playKo(card.ko,0.9);
@@ -23966,11 +24042,11 @@ function wire(){
   };
  });
  b.querySelectorAll("[data-vd-filter]").forEach(function(el){
-  el.onclick=function(){browseFilter=el.dataset.vdFilter;render()};
+  el.onclick=function(){browseFilter=el.dataset.vdFilter;browseFocusId="";render()};
  });
  var search=$("vdSearch");
  if(search)search.oninput=function(){
-  browseQuery=search.value;
+  browseQuery=search.value;browseFocusId="";
   var pos=search.selectionStart;
   render();
   var again=$("vdSearch");
@@ -24021,9 +24097,15 @@ function wire(){
  });
  b.querySelectorAll("[data-vd-add-cand]").forEach(function(el){
   el.onclick=function(){
-   var cands=candidates().slice(0,30);
-   var cand=cands[+el.dataset.vdAddCand];
-   if(cand){addCandidate(cand,false);render()}
+   var cand=candidates().find(function(c){
+    return normKo(c.ko)===normKo(el.dataset.vdAddCand)});
+   if(!cand){render();return}
+   var wasFiltered=!!candQuery;
+   var r=addCandidate(cand,false);
+   if(wasFiltered&&r.ok&&r.card){
+    enterBrowse();browseQuery=r.card.ko;browseFocusId=r.card.id;
+    browseKeep=Date.now()+2000;render();
+   }else render();
   };
  });
  var addForm=$("vdAddForm");
@@ -24156,6 +24238,7 @@ function init(){
    if(!p.hidden){
     try{recoverFromSnapshots()}catch(e){}
     if(view==="browse"&&Date.now()>browseKeep)enterBrowse();
+    if(view==="candidates"&&Date.now()>candKeep)candQuery="";
     render();
    }})
    .observe(p,{attributes:true,attributeFilter:["hidden"]});
@@ -24203,18 +24286,25 @@ window.__ksbVocab={state:state,render:render,start:startSession,
   state().cards.forEach(function(c){
    if(c.level==="B1"&&!b1Open())return;
    if(c.ko.toLowerCase().indexOf(q)>=0||c.en.toLowerCase().indexOf(q)>=0){
-    seen[normKo(c.ko)]=1;out.push({ko:c.ko,en:c.en,inDeck:true})}});
+    seen[normKo(c.ko)]=1;
+    out.push({ko:c.ko,en:c.en,pool:"words",id:c.id,src:c.src})}});
   var now=Date.now(),self=window.__ksbVocab.searchWords;
   if(!self._c||now-self._at>5000){
    self._c=candidates();self._at=now}
   self._c.forEach(function(c){
    if(seen[normKo(c.ko)])return;
    if(c.ko.toLowerCase().indexOf(q)>=0||c.en.toLowerCase().indexOf(q)>=0)
-    out.push({ko:c.ko,en:c.en,inDeck:false})});
+    out.push({ko:c.ko,en:c.en,pool:"waiting",src:c.src})});
   return out.slice(0,10);
  },
- search:function(ko){
-  enterBrowse();browseQuery=String(ko||"");browseKeep=Date.now()+2000;render();
+ search:function(hit){
+  if(hit&&typeof hit==="object"&&hit.pool==="waiting"){
+   view="candidates";candQuery=hit.ko;candKeep=Date.now()+2000;render();return;
+  }
+  enterBrowse();
+  browseQuery=String((hit&&hit.ko)||hit||"");
+  browseFocusId=(hit&&hit.id)||"";
+  browseKeep=Date.now()+2000;render();
  },
  get view(){return view},get revealed(){return revealed}};
 if(document.readyState==="loading")
