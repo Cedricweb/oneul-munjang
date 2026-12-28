@@ -1251,8 +1251,19 @@ const rand=a=>a[Math.floor(Math.random()*a.length)];
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const reduceMotion=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
 const scrollToEl=(el,block)=>{if(!el)return;el.scrollIntoView({behavior:reduceMotion?"auto":"smooth",block:block||"center"})};
-let srTimer=null;
-function announce(msg){clearTimeout(srTimer);srTimer=setTimeout(()=>{$("sr").textContent="";setTimeout(()=>$("sr").textContent=msg,30)},350)}
+let srTimer=null,srClearTimer=null;
+function clearAnnounce(){clearTimeout(srTimer);clearTimeout(srClearTimer);const el=$("sr");if(el)el.textContent=""}
+window.__ksbClearAnnounce=clearAnnounce;
+function announce(msg){
+ const text=String(msg||"").replace(/\.{2,}/g,".").replace(/([.!?])\s+\./g,"$1").trim();
+ clearTimeout(srTimer);clearTimeout(srClearTimer);
+ if(!text){clearAnnounce();return}
+ srTimer=setTimeout(()=>{const el=$("sr");if(!el)return;el.textContent="";
+  setTimeout(()=>{el.textContent=text;
+   /* Announcements are transient: never leave a stale sentence in the
+      live region to be read on unrelated surfaces. */
+   clearTimeout(srClearTimer);
+   srClearTimer=setTimeout(()=>{if(el.textContent===text)el.textContent=""},5000)},30)},350)}
 
 /* ================= Korean morphology engine ================= */
 const HG={dec(ch){const c=ch.charCodeAt(0)-0xAC00;return{l:Math.floor(c/588),v:Math.floor((c%588)/28),t:c%28}},comp(l,v,t){return String.fromCharCode(0xAC00+l*588+v*28+t)}};
@@ -2249,7 +2260,7 @@ function renderSentence(){
    const s=t2.map(t=>(t.slot==="V"||t.slot==="N")?`<i class="${slotCls[t.slot]}">${esc(t.text)}</i>`:esc(t.text)).join(" ")+punct();
    return `<button type="button" class="trow${k===tense?" cur":""}" data-settense="${k}" aria-pressed="${k===tense}"><span class="tl">${TN[k].label}</span><span class="ts" lang="ko">${s}</span></button>`;
   }).join("");
-  announce(`Korean: ${plain(tk,true)}. English: ${en}`);
+  if(window.__screen==="build")announce(`Korean: ${plain(tk,true)} English: ${en}`);
   trackSeen(a);
  }else{
   const miss=missing(a);
@@ -2257,7 +2268,7 @@ function renderSentence(){
   $("translation").textContent="";
   const msg=a.S==null&&a.O==null&&a.V==null?"Pick words and your sentence will start to appear here.":"Still needed: "+miss.join(", ")+".";
   $("tenseNote").textContent=msg;
-  announce(plain(tk.filter(t=>!t.ph),false)+(plain(tk.filter(t=>!t.ph),false)?". ":"")+msg);
+  if(window.__screen==="build")announce(plain(tk.filter(t=>!t.ph),false)+(plain(tk.filter(t=>!t.ph),false)?". ":"")+msg);
  }
  if(_tokFocus&&document.activeElement!==_ae){
   const _nt=document.querySelector('#sentence [data-tok="'+_tokFocus+'"],#sentence [data-goto="'+_tokFocus+'"]')||document.querySelector("#sentence .token,#sentence .ph-big");
@@ -2834,7 +2845,7 @@ function switchTab(name,focus){
   if(window.toast)toast("🔒 "+((_sch.MODES[name]&&_sch.MODES[name].label)||name)+(_sch.free()?" is locked until B1 is unlocked":" unlocks "+_sch.unlockText(name)+" — strict schedule"));
   return false}
  if(window.__ksbApp&&window.__ksbApp.micStopAll)window.__ksbApp.micStopAll();
- if(curTab!==name&&window.__ksbClearToast)window.__ksbClearToast();
+ if(curTab!==name){if(window.__ksbClearToast)window.__ksbClearToast();if(window.__ksbClearAnnounce)window.__ksbClearAnnounce()}
  curTab=name;window.__ksbTabName=name;window.__ksbNavGen=(window.__ksbNavGen||0)+1;try{history.replaceState(null,"","#practice/"+name)}catch(e){}
  const bkTab=document.getElementById("tab-backup");if(bkTab)bkTab.hidden=name!=="backup";
  let selTab=null;
@@ -5945,7 +5956,7 @@ function showScreen(name,push){ window.__ksbNavGen=(window.__ksbNavGen||0)+1; st
    name="home";_wantTab=null;
   }
  }
- if(_prevScreen!==name&&typeof clearToast==="function")clearToast();
+ if(_prevScreen!==name){if(typeof clearToast==="function")clearToast();if(window.__ksbClearAnnounce)window.__ksbClearAnnounce()}
  curScreen=name;window.__screen=name;
  document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id==="screen-"+name));
  paintNavActive();
@@ -22196,6 +22207,10 @@ document.addEventListener("click",queue,true);window.addEventListener("hashchang
 #pane-vocab textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2,var(--surface));color:var(--text);font-size:14px;margin:6px 0 10px}
 #pane-vocab .vd-history{color:var(--muted);font-size:.9rem;margin-top:6px;line-height:1.6}
 #pane-vocab .vd-import-preview{border:1px solid var(--border);border-radius:10px;padding:12px;margin-top:10px}
+.vd-progress{margin:12px 0}
+.vd-progress h2{margin:0 0 8px}
+.vd-progress .hint{margin:6px 0}
+.vd-progress .hint:last-child{margin-bottom:0}
 .vd-progress .vd-stats{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0}
 .vd-progress .vd-stats b{font-size:1.25rem}
 #pane-vocab .vd-grade small{display:block;line-height:1.35;overflow-wrap:anywhere}
@@ -22366,6 +22381,17 @@ function validDay(k){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(k||"");if(!m)return 
 function cleanGloss(x){return String(x||"").trim().replace(/^correct form\s*[—-]\s*/i,"").replace(/\.+$/,"").trim()}
 function isLeech(c){return c&&c.lapses>=LEECH_LAPSES&&c.state!=="suspended"&&(c.level!=="B1"||b1Open())}
 function matchQuery(q,fields){q=String(q||"").trim().toLowerCase().replace(/[.,!?;:'"()\[\]]/g," ");var toks=q.split(/\s+/).filter(Boolean);if(!toks.length)return true;var hay=fields.filter(Boolean).join(" ").toLowerCase();var nko=normKo(hay);return toks.every(function(t){return hay.indexOf(t)>=0||nko.indexOf(normKo(t))>=0})}
+function matchReason(q,fields){
+ q=String(q||"").trim().toLowerCase().replace(/[.,!?;:'"()\[\]]/g," ");
+ var toks=q.split(/\s+/).filter(Boolean);if(!toks.length)return"";
+ var labels=[];
+ fields.forEach(function(f){
+  var hay=String(f[1]||"").toLowerCase(),nko=normKo(hay);
+  if(toks.some(function(t){return hay.indexOf(t)>=0||nko.indexOf(normKo(t))>=0}))
+   labels.push(f[0]);
+ });
+ return labels.join(" + ");
+}
 function ensurePeriod(x){x=String(x||"").trim();return x?x.replace(/\.+$/,"")+".":""}
 
 /* ---------- Amsterdam dates (study days) ---------- */
@@ -23369,7 +23395,7 @@ function buildQueue(plan){
 var view="home",revealed=false,hintUsed=false,grading=false,presentToken=0;
 var showText=false,audioFallback=false,audioUnavailable=false,importText="",candSearch="",browseFocusControl="";
 function stopAudio(){try{if(window.KoreanAudio&&window.KoreanAudio.stop)window.KoreanAudio.stop()}catch(e){}}
-function clearSr(){try{var el=$("sr");if(el)el.textContent=""}catch(e){}}
+function clearSr(){try{if(window.__ksbClearAnnounce)window.__ksbClearAnnounce();else{var el=$("sr");if(el)el.textContent=""}}catch(e){}}
 function invalidateSearchCache(){try{if(window.__ksbVocab&&window.__ksbVocab.searchWords)window.__ksbVocab.searchWords._c=null}catch(e){}}
 function presentOf(sess,card){
  if(!sess||!card)return null;
@@ -23573,8 +23599,11 @@ function undoGrade(){
  return true;
 }
 function advanceAfterAction(sess,card){
- sess.queue=sess.queue.filter(function(id,idx){return idx<=sess.i||id!==card.id});
- if(Array.isArray(sess.mods))sess.mods=sess.mods.slice(0,sess.queue.length);
+ var kept=sess.queue.map(function(id,idx){return idx})
+  .filter(function(idx){return idx<=sess.i||sess.queue[idx]!==card.id});
+ sess.queue=kept.map(function(idx){return sess.queue[idx]});
+ if(Array.isArray(sess.mods))
+  sess.mods=kept.map(function(idx){return sess.mods[idx]});
  sess.i++;sess.present=null;sess.ver=(sess.ver||0)+1;sess.updatedAt=Date.now();
 }
 function buryCurrent(){
@@ -23612,7 +23641,11 @@ function suspendCard(card,until){
  var sess=state().session;
  if(sess&&sess.queue[sess.i]!==card.id){
   var before=sess.i;
-  sess.queue=sess.queue.filter(function(id,idx){return idx<before||id!==card.id});
+  var kept=sess.queue.map(function(id,idx){return idx})
+   .filter(function(idx){return idx<before||sess.queue[idx]!==card.id});
+  sess.queue=kept.map(function(idx){return sess.queue[idx]});
+  if(Array.isArray(sess.mods))
+   sess.mods=kept.map(function(idx){return sess.mods[idx]});
  }
 }
 function deleteCard(card){
@@ -23621,7 +23654,11 @@ function deleteCard(card){
  s.tomb.push({id:card.id,ko:card.ko,at:Date.now()});
  if(sess){
   var removedBefore=sess.queue.slice(0,sess.i).filter(function(id){return id===card.id}).length;
-  sess.queue=sess.queue.filter(function(id){return id!==card.id});
+  var kept=sess.queue.map(function(id,idx){return idx})
+   .filter(function(idx){return sess.queue[idx]!==card.id});
+  sess.queue=kept.map(function(idx){return sess.queue[idx]});
+  if(Array.isArray(sess.mods))
+   sess.mods=kept.map(function(idx){return sess.mods[idx]});
   sess.i=Math.max(0,sess.i-removedBefore);
   if(sess.present&&sess.present.cardId===card.id)sess.present=null;
  }
@@ -23812,13 +23849,13 @@ function renderHome(){
    (st.leeches.length>5?'<div class="actions"><button class="btn" type="button" data-vd="browse-leech">See all in Browse · Needs fixing</button></div>':"")+"</div>";
  }
  html+='<div class="vd-card"><h3>Your words</h3>'+
-  '<p class="vd-stats"><span><b>'+st.total+"</b> word"+(st.total===1?"":"s")+"</span>"+
-  "<span><b>"+st.young+"</b> young</span>"+
-  "<span><b>"+st.mature+"</b> mature</span>"+
+  '<p class="vd-stats"><span><b>'+st.total+"</b> word"+(st.total===1?"":"s")+"</span> "+
+  "<span><b>"+st.young+"</b> young</span> "+
+  "<span><b>"+st.mature+"</b> mature</span> "+
   (st.retention30!==null?"<span><b>"+st.retention30+
    "%</b> "+st.retentionLabel+"</span>"
    :st.introduced?"<span><b>"+st.introduced+"</b> introduced · "+
-    "retention shows after first returns</span>":"")+"</p>"+
+    "retention shows once words return on a later day</span>":"")+"</p>"+
   '<div class="actions">'+
   '<button class="btn" type="button" data-vd="browse">Browse words</button>'+
   '<button class="btn" type="button" data-vd="add">Add a word</button>'+
@@ -23963,12 +24000,12 @@ function renderDone(){
   (repeats?" · including "+repeats+
    (repeats===1?" repeat":" repeats"):"")+
   ". Words return on weekdays when you are about to forget them.</p>"+
-  '<p class="vd-stats"><span><b>'+st.total+"</b> word"+(st.total===1?"":"s")+"</span>"+
-  "<span><b>"+st.mature+"</b> mature</span>"+
+  '<p class="vd-stats"><span><b>'+st.total+"</b> word"+(st.total===1?"":"s")+"</span> "+
+  "<span><b>"+st.mature+"</b> mature</span> "+
   (st.retention30!==null?"<span><b>"+st.retention30+
    "%</b> "+st.retentionLabel+"</span>"
    :st.introduced?"<span><b>"+st.introduced+"</b> introduced · "+
-    "retention shows after first returns</span>":"")+"</p>"+
+    "retention shows once words return on a later day</span>":"")+"</p>"+
   '<div class="actions">'+(state().journal&&state().journal.length?
    '<button class="btn" type="button" data-vd="undo">Undo last</button>':"")+
   '<button class="btn" type="button" data-vd="home">Back</button>'+
@@ -24044,8 +24081,9 @@ function renderBrowse(){
   '<label class="vd-label" for="vdImportText">Import JSON or CSV (Korean, English, example, example English)</label>'+
   '<textarea id="vdImportText" rows="4" placeholder="Paste export JSON, or CSV lines">'+esc(importText)+'</textarea>'+
   '<div class="actions"><button class="btn" type="button" data-vd="import-preview">Preview import</button></div>'+
-  (importPreview?'<div class="vd-import-preview"><p>'+importPreview.summary+"</p>"+
-   '<div class="actions"><button class="btn primary" type="button" data-vd="import-apply">Apply import</button>'+
+  (importPreview?'<div class="vd-import-preview" role="status"><p>'+importPreview.summary+"</p>"+
+   '<div class="actions"><button class="btn primary" type="button" data-vd="import-apply"'+
+   (importPreview.changes>0?"":" disabled title=\"Nothing to apply\"")+'>Apply import</button>'+
    '<button class="btn" type="button" data-vd="import-cancel">Cancel</button></div></div>':"")+
   "</div>";
  return html;
@@ -24094,13 +24132,17 @@ function renderCandidates(){
    "New sessions draw from this list automatically, five a weekday.")+'</p></div>'+
    (candQuery&&cands.length?'<button class="btn primary" type="button" id="vdDirectAdd" data-vd-add-cand="'+esc(cands[0].ko)+'" aria-label="Add '+esc(cands[0].ko)+" ("+esc(cands[0].en)+') to 단어">Add '+esc(cands[0].ko)+'</button>':"")+
    '<button class="btn" type="button" data-vd="home">Back</button></div>'+
-   (candQuery?"":'<div class="vd-tools"><input id="vdCandSearch" type="search" autocomplete="off" placeholder="Search waiting pool — Korean or English" value="'+esc(candSearch)+'" aria-label="Search waiting pool"></div>')+
+   (candQuery?"":'<div class="vd-tools"><input id="vdCandSearch" type="search" autocomplete="off" placeholder="Search waiting pool — word, meaning, example, source or tag" value="'+esc(candSearch)+'" aria-label="Search waiting pool"></div>')+
    '<div class="vd-card">'+
    (cands.length?cands.map(function(c){
    return '<div class="vd-row"><div class="vd-grow"><span lang="ko"><b>'+
     esc(c.ko)+"</b></span> "+esc(c.en)+
     '<div class="vd-meta">waiting pool · '+esc(srcLabel[c.src]||c.src)+
-    (c.ex?' · <span lang="ko">'+esc(c.ex)+"</span>":"")+"</div></div>"+
+    (c.ex?' · <span lang="ko">'+esc(c.ex)+"</span>":"")+
+    (candSearch?'<br>Matched: '+esc(matchReason(candSearch,
+      [["Korean",c.ko],["meaning",c.en],["example",c.ex],
+       ["example meaning",c.exEn],["source",srcLabel[c.src]||c.src],
+       ["tag",(c.tags||[]).join(" ")]])||"search"):"")+"</div></div>"+
     (candQuery?"":'<button class="btn sm" type="button" data-vd-add-cand="'+esc(c.ko)+'" aria-label="Add '+esc(c.ko)+" ("+esc(c.en)+') to 단어">Add</button>')+'</div>'
   }).join(""):already?
    "<p>That word is already in your words.</p>"+
@@ -24122,6 +24164,7 @@ function render(){
  b.innerHTML=html;
  wire();
   if(candFocusAdd&&view==="candidates"){
+   candFocusAdd=false;
    var _da=$("vdDirectAdd");
    if(_da&&document.activeElement!==_da)_da.focus({preventScroll:true})}
   if(browseFocusRow&&view==="browse"){
@@ -24175,10 +24218,10 @@ function parseCSVRows(text){
   else if(ch===","){row.push(cur);cur=""}
   else if(ch==="\n"||ch==="\r"){
    if(ch==="\r"&&text[i+1]==="\n")i++;
-   row.push(cur);cur="";if(row.some(function(x){return x.trim()}))rows.push(row);row=[];
+   row.push(cur);cur="";if(row.some(function(x){return x.trim()})||row.length>1)rows.push(row);row=[];
   }else cur+=ch;
  }
- row.push(cur);if(row.some(function(x){return x.trim()}))rows.push(row);
+ row.push(cur);if(row.some(function(x){return x.trim()})||row.length>1)rows.push(row);
  return rows;
 }
 function parseImport(text){
@@ -24188,32 +24231,39 @@ function parseImport(text){
   var data;
   try{data=JSON.parse(text)}catch(e){return{error:"That JSON did not parse."}}
   var cards=Array.isArray(data)?data:(data.cards||[]);
-  if(!Array.isArray(cards)||!cards.length)return{error:"No cards found in that JSON."};
+  if(!Array.isArray(cards))return{error:"No cards found in that JSON."};
+  if(!cards.length&&!(Array.isArray(data.logs)&&data.logs.length)&&
+     !(Array.isArray(data.tomb)&&data.tomb.length)&&
+     !(Array.isArray(data.logTomb)&&data.logTomb.length)&&!data.fsrs)
+   return{error:"No cards found in that JSON."};
   return{cards:cards,logs:Array.isArray(data.logs)?data.logs:[],
    tomb:Array.isArray(data.tomb)?data.tomb:[],fsrs:data.fsrs||null,
    fsrsAt:+data.fsrsAt||0,fsrsLastOptAt:+data.fsrsLastOptAt||0,
    logTomb:Array.isArray(data.logTomb)?data.logTomb:[],dropped:0};
  }
- var rows=parseCSVRows(text),cards=[],dropped=0;
+ var rows=parseCSVRows(text),cards=[],dropped=0,rejected=[];
  rows.forEach(function(cells,i){
   cells=cells.map(function(x){return x.trim()});
   if(i===0&&/^(ko|korean)$/i.test(cells[0]||""))return;
-  if(!cells[0]||!cells[1]){dropped++;return}
+  if(!cells[0]||!cells[1]){dropped++;
+   if(rejected.length<5)rejected.push((cells.join(",")||"blank row")+
+    " — "+(!cells[0]?"no Korean word":"no English meaning"));return}
   cards.push({ko:cells[0],en:cells[1],ex:cells[2]||"",exEn:cells[3]||"",
    src:cells[4]||"import",tags:(cells[5]||"").split(/\s+/).filter(Boolean),
    state:CARD_STATES.indexOf(cells[6])>=0?cells[6]:"new",
    due:validDay(cells[7])?cells[7]:"",reps:Math.floor(clampNum(cells[8],0,100000,0)),
    lapses:Math.floor(clampNum(cells[9],0,100000,0))});
  });
- if(!cards.length)return{error:"No CSV rows with Korean and English found."};
- return{cards:cards,logs:[],tomb:[],dropped:dropped};
+ if(!cards.length&&!dropped)
+  return{error:"No CSV rows with Korean and English found."};
+ return{cards:cards,logs:[],tomb:[],dropped:dropped,rejected:rejected};
 }
 function previewImport(){
  var ta=$("vdImportText");importText=ta?ta.value:importText;
  var parsed=parseImport(importText);
  if(parsed.error){toast(parsed.error);importPreview=null;render();
   var again=$("vdImportText");if(again)again.focus();return}
- var s=state(),fresh=0,merge=0,skip=parsed.dropped||0,seen={},samples=[],rejected=[];
+ var s=state(),fresh=0,merge=0,skip=parsed.dropped||0,seen={},samples=[],rejected=(parsed.rejected||[]).slice();
  parsed.cards.forEach(function(c){
   var why=validImportCard(c);
   if(why){skip++;if(rejected.length<5)rejected.push(String((c&&c.ko)||"?")+" — "+why);return}
@@ -24223,21 +24273,42 @@ function previewImport(){
   else fresh++;
   seen[k]=1;
  });
- var validLogs=(parsed.logs||[]).filter(function(l){
-  return l&&typeof l.id==="string"&&typeof l.cardId==="string"}).length;
+ var validLogList=(parsed.logs||[]).filter(function(l){
+  return l&&typeof l.id==="string"&&typeof l.cardId==="string"});
+ var validLogs=validLogList.length;
  var badLogs=(parsed.logs||[]).length-validLogs;
- importPreview={data:parsed,fresh:fresh,merge:merge,
+ var knownLogs={},knownTomb={},knownLogTomb={};
+ s.logs.forEach(function(l){knownLogs[l.id]=1});
+ (s.logTomb||[]).forEach(function(t){knownLogTomb[t.id]=1});
+ (s.tomb||[]).forEach(function(t){knownTomb[t.id]=1});
+ var newLogs=validLogList.filter(function(l){
+  return !knownLogs[l.id]&&!knownLogTomb[l.id]}).length;
+ var newTomb=(parsed.tomb||[]).filter(function(t){
+  return t&&typeof t.id==="string"&&!knownTomb[t.id]}).length;
+ var newLogTomb=(parsed.logTomb||[]).filter(function(t){
+  return t&&typeof t.id==="string"&&!knownLogTomb[t.id]}).length;
+ var fsrsChange=parsed.fsrs&&sanitizeFsrs(parsed.fsrs)&&
+  (+parsed.fsrsAt||0)>(s.fsrsAt||0)?1:0;
+ var changes=fresh+merge+newLogs+newTomb+newLogTomb+fsrsChange;
+ importPreview={data:parsed,fresh:fresh,merge:merge,changes:changes,
+  source:importText,
   summary:fresh+" new · "+merge+" merged into existing words · "+skip+" skipped"+
    (validLogs?" · "+validLogs+" review logs":"")+(badLogs?" · "+badLogs+" bad logs skipped":"")+
-   ". B1 cards import hidden until B1 unlock. Nothing changes until you apply."+
+   (changes?". B1 cards import hidden until B1 unlock. Nothing changes until you apply."
+    :". Nothing to apply.")+
    (samples.length?"<br>First rows: "+samples.map(esc).join(" · "):"")+
    (rejected.length?"<br>Rejected: "+rejected.map(esc).join(" · "):"")};
  render();
- var apply=document.querySelector('[data-vd="import-apply"]');
- if(apply)apply.focus({preventScroll:true});
+ if(changes>0){
+  var apply=document.querySelector('[data-vd="import-apply"]');
+  if(apply)apply.focus({preventScroll:true});
+ }else{
+  var taAgain=$("vdImportText");
+  if(taAgain)taAgain.focus({preventScroll:true});
+ }
 }
 function applyImport(){
- if(!importPreview)return;
+ if(!importPreview||!(importPreview.changes>0))return;
  var parsed=importPreview.data,s=state(),before=s.cards.length;
  var cleanCards=parsed.cards.filter(function(c){return !validImportCard(c)});
  var incoming=sanitizeState({retention:s.retention,cards:cleanCards,
@@ -24332,7 +24403,14 @@ function wire(){
   el.onclick=function(){browseFilter=el.dataset.vdFilter;browseFocusId="";render();var n=b.querySelector('[data-vd-filter="'+browseFilter+'"]');if(n)n.focus({preventScroll:true})};
  });
  var imp=$("vdImportText");
- if(imp)imp.oninput=function(){importText=imp.value};
+ if(imp)imp.oninput=function(){
+  importText=imp.value;
+  if(importPreview&&importPreview.source!==importText){
+   importPreview=null;
+   var stale=b.querySelector(".vd-import-preview");
+   if(stale)stale.remove();
+  }
+ };
  var candS=$("vdCandSearch");
  if(candS)candS.oninput=function(){
   candSearch=candS.value;var pos=candS.selectionStart;render();
@@ -24398,7 +24476,11 @@ function wire(){
    b.querySelectorAll("[data-vd-add-cand]").forEach(function(x){x.disabled=true});
    var cand=candidates().find(function(c){
     return normKo(c.ko)===normKo(el.dataset.vdAddCand)});
-   if(!cand){vdAdding=false;render();return}
+   if(!cand){vdAdding=false;render();
+    var cs0=$("vdCandSearch");
+    if(cs0)cs0.focus({preventScroll:true});
+    else{var h0=b.querySelector("h2");if(h0){h0.tabIndex=-1;h0.focus({preventScroll:true})}}
+    return}
    var wasFiltered=!!candQuery;
    var r=addCandidate(cand,false);
    vdAdding=false;
@@ -24406,8 +24488,10 @@ function wire(){
     enterBrowse();browseQuery=r.card.ko;browseFocusId=r.card.id;
     browseKeep=Date.now()+2000;browseFocusRow=true;render();
    }else{render();
-    var next=b.querySelector("[data-vd-add-cand]");
-    if(next)next.focus({preventScroll:true});
+    /* Never focus the next Add: a stray Enter would add another word. */
+    var cs=$("vdCandSearch");
+    if(cs){cs.focus({preventScroll:true});
+     try{cs.setSelectionRange(cs.value.length,cs.value.length)}catch(e){}}
     else{var h=b.querySelector("h2");if(h){h.tabIndex=-1;h.focus({preventScroll:true})}}
    }
   };
@@ -24453,7 +24537,8 @@ function paintProgressStats(){
  if(!el){
   el=document.createElement("section");
   el.id="vdProgressStats";el.className="card vd-progress";
-  host.appendChild(el);
+  var acts=host.querySelector(".pg-actions");
+  if(acts)host.insertBefore(el,acts);else host.appendChild(el);
  }
  var st=stats();
  if(!st.total){
@@ -24462,14 +24547,14 @@ function paintProgressStats(){
   return;
  }
  el.innerHTML="<h2>단어 · app vocab drill</h2>"+
-  '<p class="vd-stats"><span><b>'+st.total+"</b> word"+(st.total===1?"":"s")+"</span>"+
-  "<span><b>"+st.young+"</b> young</span>"+
-  "<span><b>"+st.mature+"</b> mature</span>"+
+  '<p class="vd-stats"><span><b>'+st.total+"</b> word"+(st.total===1?"":"s")+"</span> "+
+  "<span><b>"+st.young+"</b> young</span> "+
+  "<span><b>"+st.mature+"</b> mature</span> "+
   (st.retention30!==null?"<span><b>"+st.retention30+
    "%</b> "+st.retentionLabel+" ("+st.reviews30+
-   (st.reviews30===1?" first return":" first returns")+")</span>"
+   (st.reviews30===1?" first try on a return day":" first tries on return days")+")</span>"
    :st.introduced?"<span><b>"+st.introduced+"</b> introduced · "+
-    "retention shows after first returns</span>":"")+
+    "retention shows once words return on a later day</span>":"")+
   "</p>"+
   '<p class="hint">Next weekdays (today included; holidays count as '+
   "weekdays here — missed days just move along, no debt), up to "+
@@ -24487,10 +24572,13 @@ function paintProgressStats(){
     :o.unlocked?"unlocked — check in 과제 → 단어 (under 과제)"
     :("locked until "+OPT_MIN_REVIEWS+" reviews ("+o.reviews+" review"+(o.reviews===1?"":"s")+" so far)")})()+
   "</p>"+
-  '<p class="hint">By type (first returns only): '+MODS.map(function(m){
-   var ms=st.modStats[m];
-   return MOD_LABEL[m]+" "+(ms.pass===null?"—":ms.pass+"%")+
-    " ("+ms.n+")"}).join(" · ")+"</p>";
+  (st.reviews30?
+   '<p class="hint">By type (first try on each return day): '+MODS.map(function(m){
+    var ms=st.modStats[m];
+    return MOD_LABEL[m]+" "+(ms.pass===null?"—":ms.pass+"%")+
+     " ("+ms.n+(ms.n===1?" first try on a return day":" first tries on return days")+")"}).join(" · ")+"</p>"
+   :'<p class="hint">By type: no return days yet — today\'s introductions '+
+    "count here when they come back on a later weekday.</p>");
 }
 document.addEventListener("keydown",function(e){
  var p=pane();
@@ -24546,11 +24634,25 @@ function repairSentenceCards(){
  });
  if(changed){touch();save()}
 }
+function resetEntry(){
+ /* Entering 단어 lands on the landing, not a stale sub-view: clear
+    searches/filters/edit/import draft and scroll. An in-progress
+    session itself is preserved (Continue on the landing).
+    Intentional global-search landings set browseKeep/candKeep. */
+ if(Date.now()<=Math.max(browseKeep,candKeep))return false;
+ view="home";browseQuery="";browseFilter="all";browseFocusId="";
+ historyId=null;editId=null;candQuery="";candSearch="";
+ importText="";importPreview=null;candFocusAdd=false;
+ clearSr();stopAudio();
+ var p=pane();if(p)p.scrollTop=0;
+ return true;
+}
 function init(){
  state();repairSentenceCards(); /* create/sanitize namespace early so backup carries it */
  try{recoverFromSnapshots()}catch(e){}
- browseQuery="";browseFilter="all";
- render();
+ browseQuery="";browseFilter="all";importText="";importPreview=null;
+ clearSr();render();
+ var p0=pane();if(p0)p0.scrollTop=0;
  paintHomeLink();
  var grid=$("dashGrid");
  if(grid&&window.MutationObserver)
@@ -24561,9 +24663,12 @@ function init(){
   new MutationObserver(function(){
    if(!p.hidden){
     try{recoverFromSnapshots()}catch(e){}
-    if(view==="browse"&&Date.now()>browseKeep)enterBrowse();
-    if(view==="candidates"&&Date.now()>candKeep)candQuery="";
+    resetEntry();
+    p.scrollTop=0;
     render();
+   }else{
+    clearSr();stopAudio();
+    importText="";importPreview=null;micHeard="";audioNote="";optMsg="";
    }})
    .observe(p,{attributes:true,attributeFilter:["hidden"]});
  var pg=$("pane-progress");
@@ -24580,6 +24685,12 @@ function init(){
   var t=e.target.closest?e.target.closest("[data-tab]"):null;
   if(t&&t.dataset.tab!=="vocab"){
    try{if(window.KoreanAudio)window.KoreanAudio.stop()}catch(err){}}
+  /* Re-tapping 단어 while already in it returns to the landing. */
+  var nav=e.target.closest?
+   e.target.closest('[data-tab="vocab"],[data-vocab-nav]'):null;
+  if(nav&&pane()&&!pane().hidden&&resetEntry()){
+   render();pane().scrollTop=0;
+  }
  });
  document.addEventListener("visibilitychange",function(){
   if(document.hidden){
