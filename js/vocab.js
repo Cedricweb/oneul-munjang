@@ -411,7 +411,7 @@ function nextWeekdayKey(k){var x=k;while(!isWeekdayKey(x))x=addDaysKey(x,1);retu
 /* ---------- state / sanitize / merge ---------- */
 function blankState(){return{v:1,retention:0.88,retentionAt:0,cards:[],logs:[],
  tomb:[],days:{},session:null,lastDay:"",newPause:0,updatedAt:0,quarantined:0,
- fsrs:null,fsrsAt:0,fsrsLastOptAt:0,logTomb:[],journal:[]}}
+ fsrs:null,fsrsAt:0,fsrsLastOptAt:0,logTomb:[],journal:[],exEnShown:true}}
 function state(){
  var m=meta();
  if(!m.vocabDrill||typeof m.vocabDrill!=="object"||Array.isArray(m.vocabDrill))
@@ -474,7 +474,7 @@ function sanitizeJournal(raw){
    cardId:cleanStr(u.cardId,80),prevCard:pc,
    prevSess:(u.prevSess&&typeof u.prevSess==="object")?(function(x){var c=JSON.parse(JSON.stringify(x));delete c.journal;delete c.undo;return c})(u.prevSess):null,
    prevRec:(u.prevRec&&typeof u.prevRec==="object")?{new:Math.floor(clampNum(u.prevRec.new,0,50,0)),rev:Math.floor(clampNum(u.prevRec.rev,0,200,0)),pres:Math.floor(clampNum(u.prevRec.pres,0,400,0)),done:u.prevRec.done?1:0,revNo:Math.floor(clampNum(u.prevRec.revNo,0,1000000,0))}:null,
-   prevPresent:(u.prevPresent&&typeof u.prevPresent==="object")?{i:Math.floor(clampNum(u.prevPresent.i,0,80,0)),cardId:cleanStr(u.prevPresent.cardId,80),mod:MODS.indexOf(u.prevPresent.mod)>=0?u.prevPresent.mod:"",hint:!!u.prevPresent.hint,revealed:!!u.prevPresent.revealed,showText:!!u.prevPresent.showText,audioFallback:!!u.prevPresent.audioFallback}:null,
+   prevPresent:(u.prevPresent&&typeof u.prevPresent==="object")?{i:Math.floor(clampNum(u.prevPresent.i,0,80,0)),cardId:cleanStr(u.prevPresent.cardId,80),mod:MODS.indexOf(u.prevPresent.mod)>=0?u.prevPresent.mod:"",hint:!!u.prevPresent.hint,revealed:!!u.prevPresent.revealed,showText:!!u.prevPresent.showText,audioFallback:!!u.prevPresent.audioFallback,exEnShown:u.prevPresent.exEnShown!==false}:null,
    logId:cleanStr(u.logId,80),date:validDay(u.date)?u.date:"",at:Math.max(0,Math.floor(+u.at)||0)};
  }).filter(function(u){return u.prevCard});
 }
@@ -496,6 +496,7 @@ function sanitizeState(raw){
   var k=normKo(c.ko);
   if(seenKo[k]){ /* duplicate word: merge examples into first, quarantine rest */
    var first=seenKo[k];
+   if(c.ex&&first.ex===c.ex&&!first.exEn&&c.exEn)first.exEn=c.exEn;
    if(c.ex&&first.examples.length<6&&
     !first.examples.some(function(e){return e.ko===c.ex}))
     first.examples.push({ko:c.ex,en:c.exEn,src:c.src});
@@ -559,11 +560,14 @@ function sanitizeState(raw){
     !Array.isArray(raw.session.repeats))?raw.session.repeats:{},
    present:{i:Math.floor(clampNum(pr.i,0,80,0)),cardId:cleanStr(pr.cardId,80),mod:MODS.indexOf(pr.mod)>=0?pr.mod:"",
     hint:!!pr.hint,revealed:!!pr.revealed,showText:!!pr.showText,
-    audioFallback:!!pr.audioFallback},
+    audioFallback:!!pr.audioFallback,exEnShown:pr.exEnShown!==false},
+   newWords:Array.isArray(raw.session.newWords)?raw.session.newWords.slice(0,10).map(function(w){return{ko:cleanStr(w&&w.ko,120),en:cleanStr(w&&w.en,240)}}).filter(function(w){return w.ko}):[],
+   newWordsSeen:!!raw.session.newWordsSeen,
    journal:sanitizeJournal(raw.session.journal),
    undo:(raw.session.undo&&typeof raw.session.undo==="object")?raw.session.undo:null};
  }
  s.journal=sanitizeJournal(raw.journal);
+ s.exEnShown=raw.exEnShown!==false;
  s.lastDay=validDay(raw.lastDay)?raw.lastDay:"";
  s.newPause=Math.floor(clampNum(raw.newPause,0,10,0));
  s.updatedAt=Math.max(0,Math.floor(+raw.updatedAt)||0);
@@ -701,6 +705,7 @@ function mergeVocab(ma,mb){
  }else if(sa)out.session=finishedElsewhere(sa,b)?null:sa;
  else if(sb)out.session=finishedElsewhere(sb,a)?null:sb;
  else out.session=null;
+ out.exEnShown=(b.updatedAt||0)>(a.updatedAt||0)?b.exEnShown!==false:a.exEnShown!==false;
  out.lastDay=[a.lastDay,b.lastDay].sort().pop()||"";
  out.newPause=Math.max(a.newPause||0,b.newPause||0);
  out.journal=(b.updatedAt||0)>(a.updatedAt||0)?b.journal:a.journal;
@@ -1085,7 +1090,7 @@ function renderOptimiser(){
    st.reviews+" of "+OPT_MIN_REVIEWS+". Then it can tune how often "+
    "words return, using your own review history. Until then the "+
    "published defaults are safer than guessing.</p>"+
-   '<div class="vd-bar" role="progressbar" aria-valuemin="0" '+
+  '<div class="vd-bar" role="progressbar" aria-valuemin="0" '+
    'aria-valuemax="'+OPT_MIN_REVIEWS+'" aria-valuenow="'+
    Math.min(st.reviews,OPT_MIN_REVIEWS)+
    '" aria-label="Reviews toward optimiser unlock"><span style="width:'+
@@ -1776,7 +1781,9 @@ function sessionPlan(){
   reviews:revs,newCount:news,pauseNew:pauseNew,
   doneToday:rec,total:revs.length+news};
 }
+var lastNewWords=[];
 function buildQueue(plan){
+ lastNewWords=[];
  var queue=[],revs=plan.reviews.map(function(c){return c.id});
  var cands=candidates(),newIds=[],tk=todayKey();
  var rank={};REQUEUE.forEach(function(r,i){rank[normKo(r.ko)]=i});
@@ -1795,8 +1802,15 @@ function buildQueue(plan){
  .forEach(function(c){take(c.id)});
  for(var i=0;i<cands.length&&newIds.length<plan.newCount;i++){
   var r=addCandidate(cands[i],true);
-  if(r.ok&&r.card&&!r.merged)take(r.card.id);
+  if(r.ok&&r.card&&!r.merged){take(r.card.id);
+   if(newIds.indexOf(r.card.id)>=0)lastNewWords.push({ko:r.card.ko,en:r.card.en});}
  }
+ /* existing ungraded new cards introduced today count as new too */
+ newIds.forEach(function(id){
+  var c=state().cards.find(function(x){return x.id===id});
+  if(c&&!lastNewWords.some(function(w){return normKo(w.ko)===normKo(c.ko)}))
+   lastNewWords.push({ko:c.ko,en:c.en});
+ });
  var ni=0;
  revs.forEach(function(id,idx){
   queue.push(id);
@@ -1807,6 +1821,7 @@ function buildQueue(plan){
 }
 var view="home",revealed=false,hintUsed=false,grading=false,presentToken=0;
 var showText=false,audioFallback=false,audioUnavailable=false,importText="",candSearch="",browseFocusControl="";
+var exEnShown=true;
 function stopAudio(){try{if(window.KoreanAudio&&window.KoreanAudio.stop)window.KoreanAudio.stop()}catch(e){}}
 function clearSr(){try{if(window.__ksbClearAnnounce)window.__ksbClearAnnounce();else{var el=$("sr");if(el)el.textContent=""}}catch(e){}}
 function invalidateSearchCache(){try{if(window.__ksbVocab&&window.__ksbVocab.searchWords)window.__ksbVocab.searchWords._c=null}catch(e){}}
@@ -1815,7 +1830,7 @@ function presentOf(sess,card){
  if(!Array.isArray(sess.mods))sess.mods=[];
  if(!sess.mods[sess.i])sess.mods[sess.i]=MODS[card.mod%3];
  if(!sess.present||sess.present.cardId!==card.id||sess.present.i!==sess.i)
-  sess.present={i:sess.i,cardId:card.id,mod:sess.mods[sess.i],hint:false,revealed:false,showText:false,audioFallback:false};
+  sess.present={i:sess.i,cardId:card.id,mod:sess.mods[sess.i],hint:false,revealed:false,showText:false,audioFallback:false,exEnShown:state().exEnShown!==false};
  sess.present.mod=sess.mods[sess.i];
  return sess.present;
 }
@@ -1823,13 +1838,13 @@ function syncPresent(){
  var sess=state().session,card=currentCardRaw();
  if(!sess||!card)return null;
  var pr=presentOf(sess,card);
- hintUsed=!!pr.hint;revealed=!!pr.revealed;showText=!!pr.showText;audioFallback=!!pr.audioFallback;
+ hintUsed=!!pr.hint;revealed=!!pr.revealed;showText=!!pr.showText;audioFallback=!!pr.audioFallback;exEnShown=pr.exEnShown!==false;
  return pr;
 }
 function persistPresent(){
  var sess=state().session,card=currentCardRaw();if(!sess||!card)return;
  var pr=presentOf(sess,card);
- pr.hint=hintUsed;pr.revealed=revealed;pr.showText=showText;pr.audioFallback=audioFallback;
+ pr.hint=hintUsed;pr.revealed=revealed;pr.showText=showText;pr.audioFallback=audioFallback;pr.exEnShown=exEnShown;state().exEnShown=exEnShown;
  sess.ver=(sess.ver||0)+1;sess.updatedAt=Date.now();touch();save();
 }
 function currentMod(card){
@@ -1868,6 +1883,11 @@ function startSession(){
   s.newPause=Math.max(s.newPause||0,3);
  }
  if(s.session&&s.session.date===tk&&s.session.i<s.session.queue.length){
+  if(!Array.isArray(s.session.newWords)||!s.session.newWords.length)
+   s.session.newWords=s.session.queue.map(function(id){
+    return s.cards.find(function(c){return c.id===id})})
+    .filter(function(c){return c&&c.state==="new"&&!c.reps})
+    .slice(0,10).map(function(c){return{ko:c.ko,en:c.en}});
   view="session";micHeard="";audioNote="";audioUnavailable=false;
   if(Date.now()-(s.session.startedAt||0)>MIN_CAP*60000)s.session.startedAt=Date.now();
   syncPresent();clearSr();render();maybeAutoplay();return;
@@ -1877,11 +1897,14 @@ function startSession(){
  if(!queue.length){view="home";render();return}
  s.session={date:tk,queue:queue,mods:queue.map(function(id){
    var c=s.cards.find(function(x){return x.id===id});return c?MODS[c.mod%3]:"recognition"}),
-  i:0,pres:0,ver:1,startedAt:Date.now(),updatedAt:Date.now(),repeats:{},journal:[],undo:null,present:null};
+  i:0,pres:0,ver:1,startedAt:Date.now(),updatedAt:Date.now(),repeats:{},journal:[],undo:null,present:null,newWords:lastNewWords.slice(0,10),newWordsSeen:false};
  s.journal=[];
  if(s.newPause>0)s.newPause--;
  s.lastDay=tk;touch();save();
  view="session";revealed=false;hintUsed=false;showText=false;audioFallback=false;micHeard="";audioNote="";audioUnavailable=false;syncPresent();clearSr();render();maybeAutoplay();
+ if(lastNewWords.length)toast(lastNewWords.length+" new word"+
+  (lastNewWords.length===1?"":"s")+" added today: "+
+  lastNewWords.map(function(w){return w.ko}).join(", ")+".");
 }
 function finishSession(){
  var s=state();
@@ -1980,7 +2003,20 @@ function undoGrade(){
  var u=journal[journal.length-1];
  var idx=s.cards.findIndex(function(c){return c.id===u.cardId});
  var curRev=idx>=0?(s.cards[idx].rev||0):0;
- if(idx>=0&&u.prevCard){s.cards[idx]=JSON.parse(JSON.stringify(u.prevCard));
+ if(idx>=0&&u.prevCard){
+  var curCard=s.cards[idx];
+  s.cards[idx]=JSON.parse(JSON.stringify(u.prevCard));
+  /* Undo reverts scheduling only: field edits made after the grade
+     (meaning, example, example translation, root, particle, tags)
+     must not be wiped by restoring the pre-grade snapshot. */
+  (curCard.editedFields||[]).forEach(function(f){
+   if(curCard[f]!==undefined)s.cards[idx][f]=JSON.parse(JSON.stringify(curCard[f]))});
+  s.cards[idx].editedFields=Array.from(new Set(
+   (s.cards[idx].editedFields||[]).concat(curCard.editedFields||[])));
+  (curCard.examples||[]).forEach(function(e){
+   if(s.cards[idx].examples.length<6&&
+    !s.cards[idx].examples.some(function(x){return x.ko===e.ko}))
+    s.cards[idx].examples.push(JSON.parse(JSON.stringify(e)))});
   s.cards[idx].rev=Math.max(curRev,s.cards[idx].rev||0)+1;
   s.cards[idx].updatedAt=Date.now();}
  if(u.logId){
@@ -2006,6 +2042,7 @@ function undoGrade(){
  }
  s.journal=remaining;
  optPreview=null;touch();save();stopAudio();
+ try{if(window.__ksbFlushProg)window.__ksbFlushProg()}catch(e){}
  view=s.session?"session":"home";
  micHeard="";audioNote="";audioUnavailable=false;
  if(s.session)syncPresent();else{revealed=false;hintUsed=false;showText=false;audioFallback=false}
@@ -2084,28 +2121,53 @@ function audioReady(ko){
  try{return !!(window.KoreanAudio&&window.KoreanAudio.has&&
   window.KoreanAudio.has(String(ko).replace(/[.!?]+$/,"")))}catch(e){return false}
 }
-function playKo(ko,rate){
+function audioFailNote(card,failed){
+ var mod=card?currentMod(card):"";
+ if(view==="session"&&card&&!revealed&&mod==="listening")
+  return (failed?"Audio failed to play":"No Korean voice on this device yet")+
+   " — Show text will not count against you.";
+ if(view==="session"&&card&&!revealed&&mod==="production")
+  return (failed?"Audio failed to play":"No Korean voice on this device yet")+
+   " — hearing the answer would count as a hint, so unavailable audio does not cap this grade.";
+ if(view==="session"&&card&&!revealed&&mod==="recognition")
+  return (failed?"Audio failed to play":"No Korean voice on this device yet")+
+   " — you can still reveal and grade yourself.";
+ if(view==="browse")
+  return (failed?"Audio failed to play":"No Korean voice on this device yet")+
+   " — the word and meaning are shown in Browse.";
+ return (failed?"Audio failed to play":"No Korean voice on this device yet")+
+  " — everything else still works.";
+}
+function playKo(ko,rate,opts){
+ opts=opts||{};
  var token=presentToken,card=currentCard(),cid=card?card.id:"";
- function stale(){return token!==presentToken||view!=="session"||!currentCard()||currentCard().id!==cid}
- try{
-  if(!window.KoreanAudio)throw new Error("no audio");
-  window.KoreanAudio.playText(String(ko).replace(/[.!?]+$/,""),rate||0.9,{
-   onMissing:function(){if(stale())return;audioUnavailable=true;audioNote=
-    "No Korean voice on this device yet — Show text will not count against you.";render()},
-   onError:function(){if(stale())return;audioUnavailable=true;audioNote=
-    "Audio failed to play — Show text will not count against you.";render()}});
- }catch(e){
-  if(stale())return;audioUnavailable=true;
-  audioNote="Audio is not available here — Show text will not count against you.";
+ var inSession=view==="session";
+ function stale(){return token!==presentToken||
+  (inSession&&(view!=="session"||!currentCard()||currentCard().id!==cid))}
+ function fail(failed){
+  if(stale())return;
+  audioUnavailable=true;audioNote=audioFailNote(card,failed);
+  if(opts.onFail)opts.onFail();
   render();
  }
+ try{
+  if(!window.KoreanAudio)throw new Error("no audio");
+  var pr=window.KoreanAudio.playText(String(ko).replace(/[.!?]+$/,""),rate||0.9,{
+   onMissing:function(){fail(false)},
+   onError:function(){fail(true)}});
+  if(pr&&pr.then)pr.then(function(res){
+   if(stale())return;
+   if(res&&res.ok){if(opts.onOk)opts.onOk()}
+   else if(!audioUnavailable)fail(false);
+  },function(){fail(true)});
+ }catch(e){fail(false)}
 }
 function maybeAutoplay(){
  var card=currentCard();
  if(!card||view!=="session"||revealed)return;
  if(currentMod(card)!=="listening")return;
  try{
-  var ka=window.KoreanAudio;if(!ka){audioUnavailable=true;audioNote="No audio here — Show text will not count against you.";render();return}
+  var ka=window.KoreanAudio;if(!ka){audioUnavailable=true;audioNote=audioFailNote(card,false);render();return}
   var cached=ka.isCached&&ka.isCached(card.ko.replace(/[.!?]+$/,""));
   var engine=ka.getEngine?ka.getEngine():"builtin";
   if(!cached&&!(engine==="builtin"&&ka.builtinAvailable&&ka.builtinAvailable())){
@@ -2323,6 +2385,10 @@ function renderSession(){
   ((sess.journal&&sess.journal.length)||sess.undo?'<button class="btn sm" type="button" data-vd="undo">Undo</button>':"")+
   '<button class="btn sm" type="button" data-vd="leave">Stop for now</button>'+
   "</span></div>"+
+  (sess.newWords&&sess.newWords.length&&!sess.newWordsSeen?
+   '<p class="vd-note" role="status">New words added today: '+
+   sess.newWords.map(function(w){return '<span lang="ko">'+esc(w.ko)+'</span>'+(w.en?' ('+esc(w.en)+')':'')}).join(", ")+
+   '. <button class="btn sm ghost" type="button" data-vd="new-words-seen">Got it</button></p>':"")+
   '<div class="vd-bar" role="progressbar" aria-valuemin="0" aria-valuemax="'+
   sess.queue.length+'" aria-valuenow="'+pos+'" aria-label="Session progress">'+
   '<span style="width:'+Math.round(100*sess.i/Math.max(1,sess.queue.length))+'%"></span></div>';
@@ -2380,10 +2446,13 @@ function renderSession(){
    '<p class="vd-en">'+esc(card.en)+"</p>";
   if(card.ex)
    html+='<p class="vd-ex" lang="ko">'+esc(card.ex)+"</p>"+
-    (card.exEn?'<p class="vd-ex-en">'+esc(card.exEn)+"</p>":"");
+    (card.exEn&&exEnShown?'<p class="vd-ex-en">'+esc(card.exEn)+"</p>":"");
   (card.examples||[]).slice(0,2).forEach(function(e){
    html+='<p class="vd-ex vd-ex2" lang="ko">'+esc(e.ko)+"</p>"+
-    (e.en?'<p class="vd-ex-en">'+esc(e.en)+"</p>":"")});
+    (e.en&&exEnShown?'<p class="vd-ex-en">'+esc(e.en)+"</p>":"")});
+  if(card.exEn||(card.examples||[]).some(function(e){return e.en}))
+   html+='<div class="actions vd-center"><button class="btn sm ghost" type="button" data-vd="toggle-ex-en" aria-pressed="'+exEnShown+'">'+
+    (exEnShown?"Hide example translation":"Show example translation")+"</button></div>";
   var fields=[];
   if(card.particle)fields.push("Particle: "+card.particle);
   if(card.irregular)fields.push(card.irregular);
@@ -2794,6 +2863,10 @@ function wire(){
    else if(act==="hear-slow"&&card)playKo(card.ko,0.65);
    else if(act==="hear-ex"&&card&&card.ex)playKo(card.ex,0.9);
    else if(act==="mic")micHint();
+   else if(act==="new-words-seen"){var ss=state().session;
+    if(ss){ss.newWordsSeen=true;ss.ver=(ss.ver||0)+1;touch();save()}render()}
+   else if(act==="toggle-ex-en"){exEnShown=!exEnShown;persistPresent();
+    try{if(window.__ksbFlushProg)window.__ksbFlushProg()}catch(e){}render()}
    else if(act==="undo")undoGrade();
    else if(act==="bury")buryCurrent();
    else if(act==="suspend-current")suspendCurrent();
@@ -2969,9 +3042,15 @@ function wire(){
   c.editedFields=Array.from(new Set((c.editedFields||[]).concat(
    Object.keys(next).filter(function(f){
     return JSON.stringify(c[f])!==JSON.stringify(next[f])}))));
+  /* An example edit must never let repair/sync drop or replace the
+     translation the user kept in the form. */
+  if(next.exEn&&c.editedFields.indexOf("exEn")<0&&
+     (c.editedFields.indexOf("ex")>=0||next.exEn===c.exEn))
+   c.editedFields.push("exEn");
   Object.assign(c,next);
   c.irregular=IRREGULAR[ko]||c.irregular;
   c.updatedAt=Date.now();c.rev=(c.rev||0)+1;editId=null;invalidateSearchCache();touch();save();
+  try{if(window.__ksbFlushProg)window.__ksbFlushProg()}catch(e){}
   /* back to the session card, hint cap and reveal state intact */
   view=(editReturn==="session"&&state().session)?"session":"browse";
   render();
@@ -3041,10 +3120,10 @@ document.addEventListener("keydown",function(e){
   gradeCard(+e.key);
  }else if(e.key==="r"||e.key==="R"){
   if(!revealed&&currentMod(card)==="production"&&!hintUsed){
-   hintUsed=true;persistPresent();render();
-   toast("Hearing the answer counts as a hint — capped at Effort.");
-  }
-  playKo(card.ko,0.9);
+   playKo(card.ko,0.9,{onOk:function(){
+    if(!revealed&&!hintUsed){hintUsed=true;persistPresent();render();
+     toast("Hearing the answer counts as a hint — capped at Effort.")}}});
+  }else playKo(card.ko,0.9);
  }else if(e.key==="u"||e.key==="U"){
   undoGrade();
  }
