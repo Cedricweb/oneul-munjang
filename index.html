@@ -22432,7 +22432,9 @@ var FORM_GLOSS={"열렸어요":"opened / was opened","열려요":"opens / is ope
  "예쁜":"pretty","맛있는":"delicious","먹는":"eating","먹은":"eaten","아는":"knowing / known",
  "본":"seen","배우기가":"learning","인 것을":"that it is","사려고":"to buy / intending to buy",
  "가지 마세요":"please do not go","읽고 있어요":"am reading","잘":"well","그렇게":"like that",
- "세 시":"three o'clock","-았/었어요":"past tense","-고 있어요":"is doing",
+ "세 시":"three o'clock","배우지 못했어요":"couldn't learn",
+ "배우지 못하다":"to be unable to learn","배우지 못해요":"can't learn",
+ "못했어요":"couldn't do it","하지 못했어요":"couldn't do it","-았/었어요":"past tense","-고 있어요":"is doing",
  "-아/어 보다":"to try doing","-아/어야 하다":"must / have to","-을/를 수 있다":"can",
  "-고 싶다":"want to","-지 마세요":"please do not","-아/어 있다":"is in a state",
  "-게 되다":"come to / end up","-기로 하다":"decide to","-는 중이다":"in the middle of doing"};
@@ -22477,15 +22479,36 @@ function cleanExampleMeaning(en){
  if(isPlaceholderMeaning(en))return "";
  return en.replace(/\s+/g," ");
 }
-var _glossIndex=null,_exampleIndex=null;
+var _glossIndex=null,_exampleIndex=null,_aliasIndex=null;
+/* Polysemous words whose sources disagree on sense: one canonical gloss
+   covering the related senses, an example in the first sense, and every
+   source variant kept as a search alias (약속: plan/appointment/promise). */
+var SENSE_FIX={"약속":{en:"appointment / plans; promise",
+  ex:"오늘 친구랑 약속이 있어요.",exEn:"I have plans with a friend today.",
+  particle:"약속이 (이)",aliases:["plan","plans","appointment","promise","promises"]},
+ "회의":{en:"meeting",ex:"회의가 세 시에 있어요.",exEn:"The meeting is at three.",
+  particle:"회의가 (가)",aliases:["meeting","conference"]},
+ "건강":{en:"health",ex:"건강이 제일 중요해요.",exEn:"Health is the most important thing.",
+  particle:"건강이 (이)",aliases:["health","healthy"]},
+ "환경":{en:"environment",ex:"환경이 깨끗해요.",exEn:"The environment is clean.",
+  particle:"환경이 (이)",aliases:["environment","surroundings"]}};
+function senseFix(ko){return SENSE_FIX[String(ko||"").trim()]||null}
+function searchAliases(ko){
+ glossIndex();
+ var a=(_aliasIndex&&_aliasIndex[normKo(ko)])||[];
+ var fix=senseFix(ko);
+ return a.concat(fix?fix.aliases.concat([fix.en]):[]).join(" ");
+}
 function glossIndex(){
  if(_glossIndex)return _glossIndex;
- var idx={},exIdx={};
+ var idx={},exIdx={},aliasIdx={};
  function add(ko,en,ex,exEn){
   ko=String(ko||"").trim();en=cleanGloss(en);
   if(!ko||!en||isPlaceholderMeaning(en)||isPromptText(en)||!/[A-Za-z]/.test(en))return;
   var k=normKo(ko);
   if(!idx[k])idx[k]=en;
+  if(!aliasIdx[k])aliasIdx[k]=[];
+  if(aliasIdx[k].indexOf(en)<0)aliasIdx[k].push(en);
   ex=String(ex||"").trim();exEn=cleanExampleMeaning(exEn);
   if(ex&&exEn&&!exIdx[k])exIdx[k]={ex:ex,exEn:exEn};
  }
@@ -22515,7 +22538,11 @@ function glossIndex(){
   (w.alias||[]).forEach(function(a){
    if(/[가-힣]/.test(a))add(a,w.en,"","")})})}catch(e){}
  Object.keys(FORM_GLOSS).forEach(function(k){idx[normKo(k)]=FORM_GLOSS[k]});
- _glossIndex=idx;_exampleIndex=exIdx;
+ Object.keys(SENSE_FIX).forEach(function(k){
+  idx[normKo(k)]=SENSE_FIX[k].en;
+  if(!exIdx[normKo(k)])exIdx[normKo(k)]={ex:SENSE_FIX[k].ex,exEn:SENSE_FIX[k].exEn};
+ });
+ _glossIndex=idx;_exampleIndex=exIdx;_aliasIndex=aliasIdx;
  return idx;
 }
 function lemmaCandidates(ko){
@@ -22575,7 +22602,17 @@ function cleanCandidate(cand){
  if(/_{2,}|□|○/.test(cand.ex))cand.ex=cand.ex.replace(/_{2,}|□|○/g,cand.ko);
  cand.exEn=cleanExampleMeaning(cand.exEn);
  if(!cand.ex&&cand.exEn)cand.exEn="";
+ var fix=senseFix(cand.ko);
+ if(fix&&["manual","import"].indexOf(cand.src)<0){
+  cand.en=fix.en;
+  if(!cand.ex||!cand.exEn){cand.ex=fix.ex;cand.exEn=fix.exEn}
+ }
  if(!cand.ko||!cand.en)return null;
+ /* curated notes travel with the candidate: waiting row, card back and
+    Browse edit all show the same populated fields; blank only if unsure */
+ if(!cand.root||isGeneratedRoot(cand.root,cand.ko))cand.root=rootFor(cand.ko);
+ if(!cand.particle||isGeneratedParticle(cand.particle,cand.ko))
+  cand.particle=particleFor(cand.ko,cand.en);
  return cand;
 }
 
@@ -23373,7 +23410,75 @@ var ROOT_WORDS={
  "들리다":"들리다 = passive of 듣다 (to hear)","잡히다":"잡히다 = passive of 잡다 (to catch)",
  "먹히다":"먹히다 = passive of 먹다 (to eat)","읽히다":"읽히다 = passive of 읽다 (to read)",
  "쓰이다":"쓰이다 = passive of 쓰다 (to use/write)","놓이다":"놓이다 = passive of 놓다 (to place)",
- "쌓이다":"쌓이다 = passive of 쌓다 (to pile)","팔리다":"팔리다 = passive of 팔다 (to sell)"};
+ "쌓이다":"쌓이다 = passive of 쌓다 (to pile)","팔리다":"팔리다 = passive of 팔다 (to sell)",
+ "약속":"약속하다 = to promise / make plans (약속을 지키다, 약속이 있다)",
+ "편의점":"점 = shop (편의점, 서점)","서점":"점 = shop (서점, 편의점)",
+ "회의":"회의하다 = to hold a meeting (회의가 있다)",
+ "건강":"건강하다 = to be healthy (건강이 중요하다)",
+ "환경":"환경이 깨끗하다 = the environment is clean",
+ "소원":"원 = wish (소원, 원하다)","부모님":"부모 = parents · 님 = polite (부모님, 선생님)",
+ "숙소":"숙 = stay overnight · 소 = place (숙소, 장소)",
+ "점심":"점 = point/time · 심 = heart (점심, 아침)",
+ "사진":"사 = copy · 진 = true (사진, 사실)","우산":"우 = rain · 산 = umbrella (우산, 양산)",
+ "양산":"양 = sun · 산 = umbrella (양산, 우산)","취미":"취 = taste · 미 = flavour (취미, 맛)",
+ "산책":"산 = scatter · 책 = plan/step (산책하다)","횡단보도":"횡단 = crossing · 보도 = walkway (횡단보도, 건너다)",
+ "햇빛":"햇 = sun · 빛 = light (햇빛, 빛)","이사":"이 = move · 사 = house (이사하다)",
+ "시차":"시 = time · 차 = difference (시차, 시간)","평생":"평 = flat/whole · 생 = life (평생, 인생)",
+ "재료":"재 = material · 료 = stuff (재료, 자료)","장바구니":"장 = market · 바구니 = basket (장바구니, 시장)",
+ "세수하다":"세 = wash · 수 = hand (세수하다, 손)","낮잠":"낮 = daytime · 잠 = sleep (낮잠, 자다)",
+ "장갑":"장 = palm · 갑 = cover (장갑, 손)","고향":"고 = old · 향 = village (고향, 시골)",
+ "거짓말":"거짓 = false · 말 = words (거짓말, 말하다)","남자친구":"남자 = man · 친구 = friend (남자친구, 여자친구)",
+ "여자친구":"여자 = woman · 친구 = friend (여자친구, 남자친구)",
+ "할머니":"할머니 = grandmother (할아버지)","시험":"시 = test · 험 = examine (시험, 시험하다)",
+ "비밀":"비 = secret · 밀 = close (비밀, 비밀이 있다)","질투":"질 = envy · 투 = jealousy (질투하다)",
+ "지갑":"지 = paper · 갑 = case (지갑, 종이)","농구":"농 = basket · 구 = ball (농구, 축구)",
+ "축구":"축 = kick · 구 = ball (축구, 농구)","야구":"야 = field · 구 = ball (야구, 축구)",
+ "결승":"결 = decide · 승 = win (결승, 우승)","빵집":"빵 = bread · 집 = house/shop (빵집, 집)",
+ "독서":"독 = read · 서 = book (독서, 책)","삼각김밥":"삼각 = triangle · 김밥 = gimbap (삼각김밥, 김밥)",
+ "유제품":"유 = milk · 제품 = product (유제품, 우유)","신호등":"신호 = signal · 등 = lamp (신호등, 신호)",
+ "주유소":"주유 = refuel · 소 = place (주유소, 장소)","계좌이체":"계좌 = account · 이체 = transfer (계좌이체, 계좌)",
+ "잔돈":"잔 = remaining · 돈 = money (잔돈, 돈)","젓가락":"젓 = chopsticks · 가락 = stick (젓가락, 숟가락)",
+ "사계절":"사 = four · 계절 = season (사계절, 계절)","계절":"계 = season · 절 = node (계절, 사계절)",
+ "글자":"글 = writing · 자 = character (글자, 글)","분위기":"분 = divide · 위기 = surrounding air (분위기)",
+ "예약":"예 = beforehand · 약 = promise (예약하다, 약속)","선약":"선 = before · 약 = promise (선약, 약속)",
+ "처방전":"처방 = prescription · 전 = slip (처방전, 약국)","재질":"재 = material · 질 = quality (재질, 재료)",
+ "피부":"피 = skin · 부 = part (피부, 피부병)","정기적":"정 = fixed · 기 = period (정기적으로)",
+ "이직":"이 = move · 직 = job (이직하다, 직장)","직장":"직 = job · 장 = place (직장, 시장)",
+ "위로":"위 = comfort · 로 = labour (위로하다)","당첨":"당 = hit · 첨 = draw (당첨되다)",
+ "한국 사람":"한국 = Korea · 사람 = person (한국 사람, 외국인)",
+ "일본 사람":"일본 = Japan · 사람 = person (일본 사람, 외국인)",
+ "바닷가":"바다 = sea · 가 = edge (바닷가, 바다)","목걸이":"목 = neck · 걸이 = hanger (목걸이, 목)",
+ "손수건":"손 = hand · 수건 = towel (손수건, 수건)","정사각형":"정 = correct · 사각 = four corners · 형 = shape (정사각형)",
+ "청소":"청 = clean · 소 = sweep (청소하다)","창문":"창 = window · 문 = door (창문, 문)",
+ "관객":"관 = watch · 객 = guest (관객, 영화관)","수줍음":"수줍다 = to be shy (수줍음이 많다)",
+ "존댓말":"존대 = respect · 말 = words (존댓말, 반말)","문화차이":"문화 = culture · 차이 = difference (문화차이)",
+ "추억":"추 = pursue · 억 = remember (추억, 기억)","서점":"점 = shop (서점, 편의점)",
+ "계단":"계 = steps · 단 = level (계단, 단계)","관광객":"관광 = sightseeing · 객 = guest (관광객, 관객)",
+ "표현":"표 = surface · 현 = appear (표현하다)","빈자리":"빈 = empty · 자리 = seat (빈자리, 자리)",
+ "환기":"환 = exchange · 기 = air (환기하다)","미신":"미 = delude · 신 = believe (미신, 믿다)",
+ "엽서":"엽 = leaf · 서 = writing (엽서, 편지)","소풍":"소 = stroll · 풍 = wind (소풍, 산책)",
+ "도시락":"도시락 = packed lunch (도시락을 싸다)","설날":"설 = New Year · 날 = day (설날, 명절)",
+ "세뱃돈":"세배 = New Year bow · 돈 = money (세뱃돈)","해산물":"해 = sea · 산물 = product (해산물, 바다)",
+ "미역국":"미역 = seaweed · 국 = soup (미역국, 국)","고춧가루":"고추 = chili · 가루 = powder (고춧가루)",
+ "양념":"양념 = seasoning (양념하다)","미술관":"미술 = art · 관 = hall (미술관, 영화관)",
+ "화가":"화 = picture · 가 = person (화가, 그림)","등산":"등 = climb · 산 = mountain (등산하다)",
+ "입장료":"입장 = entry · 료 = fee (입장료, 요금)","출구":"출 = exit · 구 = mouth (출구, 입구)",
+ "입구":"입 = enter · 구 = mouth (입구, 출구)","표지판":"표지 = sign · 판 = board (표지판)",
+ "목적지":"목적 = purpose · 지 = place (목적지, 목적)","기찻길":"기차 = train · 길 = road (기찻길, 기차)",
+ "북한":"북 = north · 한 = Korea (북한, 한국)","남한":"남 = south · 한 = Korea (남한, 한국)",
+ "화장품":"화장 = makeup · 품 = goods (화장품, 화장실)","공휴일":"공 = public · 휴일 = holiday (공휴일, 휴일)",
+ "휴일":"휴 = rest · 일 = day (휴일, 주말)","장식":"장 = decorate · 식 = style (장식하다)",
+ "조명":"조 = shine · 명 = bright (조명, 밝다)","냉장고":"냉장 = refrigeration · 고 = storehouse (냉장고)",
+ "냉동실":"냉동 = freezing · 실 = room (냉동실, 냉장고)","계란후라이":"계란 = egg · 후라이 = fry (계란후라이)",
+ "출근":"출 = go out · 근 = work (출근하다, 퇴근)","퇴근":"퇴 = withdraw · 근 = work (퇴근하다, 출근)",
+ "자기 소개":"자기 = oneself · 소개 = introduction (자기 소개, 소개하다)",
+ "날씨":"날 = day · 씨 = form (날씨, 날)","가구":"가 = house · 구 = tool (가구, 집)",
+ "동네":"동 = village · 네 = inside (동네, 마을)","수제":"수 = hand · 제 = make (수제, 손)",
+ "맥주":"맥 = wheat · 주 = alcohol (맥주, 술)","소주":"소 = burn · 주 = alcohol (소주, 맥주)",
+ "배우다":"배우다 = to learn (한국어를 배우다)","가르치다":"가르치다 = to teach (한국어를 가르치다)",
+ "좋아하다":"좋다 = to be good → 좋아하다 = to like","싫어하다":"싫다 = to dislike → 싫어하다",
+ "미안하다":"미안해요 = I'm sorry (polite)","궁금하다":"궁금해요 = I'm curious (polite)",
+ "피곤하다":"피곤해요 = I'm tired (polite)","편하다":"편해요 = it's comfortable (polite)"};
 var ROOT_SUFFIX=[
  [/실$/,"실 = room (사무실, 교실)",["사실","실내"]],
  [/관$/,"관 = hall (도서관, 영화관)",["관광","관심","상관","관리자","관객"]],
@@ -23387,8 +23492,9 @@ function legacyRootFor(ko){
  return found.slice(0,3).join(" · ");
 }
 function rootForToken(tok){
- tok=String(tok||"").replace(/[.!?]+$/,"")
-  .replace(/(에서|으로|한테|에게|이랑|부터|까지|을|를|에|이|가|은|는|도|만|로|랑|와|과|의)$/,"");
+ tok=String(tok||"").replace(/[.!?]+$/,"");
+ if(ROOT_WORDS[tok])return ROOT_WORDS[tok];
+ tok=tok.replace(/(에서|으로|한테|에게|이랑|부터|까지|을|를|에|이|가|은|는|도|만|로|랑|와|과|의)$/,"");
  if(ROOT_WORDS[tok])return ROOT_WORDS[tok];
  var stem=tok.replace(/(하다|되다|시키다)$/,"");
  if(stem!==tok&&ROOT_WORDS[stem])return ROOT_WORDS[stem];
@@ -23409,8 +23515,44 @@ function hasBatchim(ch){
  var code=String(ch||"").charCodeAt(0);
  return code>=0xac00&&code<=0xd7a3&&(code-0xac00)%28!==0;
 }
-function particleFor(ko){
- var parts=String(ko||"").trim().replace(/[.!?]+$/,"").split(/\s+/);
+var PARTICLE_FRAMES={"약속":"약속이 (이)","회의":"회의가 (가)","건강":"건강이 (이)",
+ "환경":"환경이 (이)","소원":"소원이 (이)","편의점":"편의점에 (에)","학교":"학교에 (에)",
+ "집":"집에 (에)","시장":"시장에 (에)","병원":"병원에 (에)","약국":"약국에 (에)",
+ "영화":"영화를 (을)","사진":"사진을 (을)","음식":"음식을 (을)","책":"책을 (을)",
+ "한국어":"한국어를 (를)","영어":"영어를 (를)","음악":"음악을 (을)","노래":"노래를 (를)",
+ "시험":"시험을 (을)","숙제":"숙제를 (를)","질문":"질문을 (을)","대답":"대답을 (을)",
+ "친구":"친구랑 (랑)","부모님":"부모님이랑 (이랑)","선생님":"선생님이 (이)",
+ "날씨":"날씨가 (가)","기분":"기분이 (이)","시간":"시간이 (이)","돈":"돈이 (이)",
+ "좋아하다":"을/를 좋아하다","싫어하다":"을/를 싫어하다","미안하다":"한테 미안하다",
+ "궁금하다":"이/가 궁금하다","피곤하다":"이/가 피곤하다","편하다":"이/가 편하다",
+ "쌀쌀하다":"날씨가 쌀쌀하다","따뜻하다":"날씨가 따뜻하다","필요하다":"이/가 필요하다",
+ "중요하다":"이/가 중요하다","유명하다":"이/가 유명하다","친절하다":"이/가 친절하다",
+ "복잡하다":"이/가 복잡하다","간단하다":"이/가 간단하다","이상하다":"이/가 이상하다",
+ "배우다":"을/를 배우다","가르치다":"을/를 가르치다","먹다":"을/를 먹다",
+ "마시다":"을/를 마시다","읽다":"을/를 읽다","쓰다":"을/를 쓰다","보다":"을/를 보다",
+ "듣다":"을/를 듣다","사다":"을/를 사다","팔다":"을/를 팔다","만들다":"을/를 만들다",
+ "주문하다":"을/를 주문하다","공부하다":"을/를 공부하다","운동하다":"을/를 운동하다",
+ "전화하다":"한테 전화하다","확인하다":"을/를 확인하다","계산하다":"을/를 계산하다",
+ "예약하다":"을/를 예약하다","등록하다":"을/를 등록하다","판단하다":"을/를 판단하다",
+ "의심하다":"을/를 의심하다","존중하다":"을/를 존중하다","결혼하다":"이랑 결혼하다",
+ "통화하다":"이랑 통화하다","산책하다":"을/를 산책하다","청소하다":"을/를 청소하다",
+ "정리하다":"을/를 정리하다","발음하다":"을/를 발음하다","표현하다":"을/를 표현하다",
+ "고민하다":"을/를 고민하다","수확하다":"을/를 수확하다","포기하다":"을/를 포기하다",
+ "시작하다":"을/를 시작하다","준비하다":"을/를 준비하다","기억하다":"을/를 기억하다",
+ "생각하다":"을/를 생각하다","말하다":"을/를 말하다","일하다":"에서 일하다",
+ "가다":"에 가다","오다":"에 오다","있다":"이/가 있다","없다":"이/가 없다",
+ "되다":"이/가 되다","이다":"이/가 아니다","아니다":"이/가 아니다"};
+function particleFor(ko,en){
+ ko=String(ko||"").trim();
+ var fix=senseFix(ko);
+ if(fix&&fix.particle)return fix.particle;
+ if(PARTICLE_FRAMES[ko])return PARTICLE_FRAMES[ko];
+ if(!/\s/.test(ko)){
+  var fb=particleFrameFallback(ko,en);
+  if(fb)return fb;
+ }
+ /* chunk already carrying its particle: 관심이 있다, 약속을 지키다 */
+ var parts=ko.replace(/[.!?]+$/,"").split(/\s+/);
  if(!parts.length||!parts[0])return "";
  var first=parts[0];
  var m=/(에서|으로|한테|에게|이랑|부터|까지|처럼|보다|을|를|에|이|가|은|는|도|만|로|랑|와|과|의)$/.exec(first);
@@ -23443,6 +23585,19 @@ function particleFor(ko){
     !/(하다|되다|시키다|있다|없다)$/.test(rest))return "";
  return first+" ("+p+")";
 }
+function particleFrameFallback(ko,en){
+ ko=String(ko||"").trim();en=String(en||"").toLowerCase();
+ if(/\s/.test(ko))return "";
+ if(/하다$/.test(ko)){
+  if(/^to be\b/.test(en))return "이/가 "+ko;
+  if(/^to\b/.test(en))return "을/를 "+ko;
+  return "";
+ }
+ if(/되다$/.test(ko))return "이/가 "+ko;
+ if(/다$/.test(ko)&&/^to be\b/.test(en))return "이/가 "+ko;
+ if(/다$/.test(ko)&&/^to\b/.test(en))return "을/를 "+ko;
+ return "";
+}
 function legacyParticleFor(ko){
  var parts=String(ko||"").trim().split(/\s+/);
  if(parts.length<2)return "";
@@ -23450,12 +23605,60 @@ function legacyParticleFor(ko){
  var m=/(을|를|에|에서|한테|에게|랑|이랑|와|과|으로|로|도|만|부터|까지)$/.exec(first);
  return m?first+" ("+m[1]+")":"";
 }
+function isGeneratedParticle(particle,ko){
+ particle=String(particle||"").trim();
+ if(!particle)return false;
+ if(particle===legacyParticleFor(ko))return true;
+ if(particle===particleFor(ko,""))return true;
+ var m=/^(\S+) \((에서|으로|한테|에게|이랑|부터|까지|처럼|보다|을|를|에|이|가|은|는|도|만|로|랑|와|과|의)\)$/.exec(particle);
+ /* only a frame derived from this headword counts as generated;
+    an object frame from the example (중국어를 (을) on 배우지 못했어요) stays */
+ return !!(m&&normKo(ko).indexOf(normKo(m[1]))>=0);
+}
 function isGeneratedRoot(root,ko){
  root=String(root||"").trim();
  if(!root)return false;
  if(root===legacyRootFor(ko))return true;
  var vals=Object.keys(ROOT_MAP).map(function(k){return ROOT_MAP[k]});
  return root.split(" · ").every(function(x){return vals.indexOf(x)>=0});
+}
+/* A whole-sentence headword (학생은 중국어를 배우지 못했어요.) becomes its
+   target chunk (배우지 못했어요 = couldn't learn) with the sentence kept
+   as the example. Scheduling/id/logs untouched; user edits protected.
+   No gloss for the target -> keep the sentence, flag needs-simplify. */
+function repairSentenceCard(c,can){
+ var ko=String(c.ko||"").trim();
+ var toks=ko.replace(/[.!?]+$/,"").split(/\s+/).filter(Boolean);
+ if(toks.length<3)return;
+ if(!/[.!?]$/.test(ko)&&!/요$/.test(ko))return;
+ if(can&&!can("ko"))return;
+ var pred=toks[toks.length-1];
+ var prev=toks[toks.length-2]||"";
+ var target=pred;
+ if(/^(못했어요|못해요|수|싶어요|싶다|있어요|없어요|됐어요|해요|했어요)$/.test(pred)&&
+    prev&&!/^(은|는|이|가|을|를|에|에서)$/.test(prev.slice(-1)))
+  target=prev+" "+pred;
+ else if(/지$/.test(prev)&&/^(못했어요|못해요|말아요|마세요)$/.test(pred))
+  target=prev+" "+pred;
+ var gloss=lookupGloss(target)||lookupGloss(pred);
+ var obj=toks.slice(0,toks.length-(target===pred?1:2))
+  .filter(function(t){return /(을|를)$/.test(t)}).pop()||"";
+ if(!c.ex||normKo(c.ex)===normKo(ko)){
+  if(!can||can("ex"))c.ex=ko;
+ }
+ if(gloss&&target!==ko){
+  c.ko=target;
+  if(!can||can("en"))c.en=gloss;
+  if((!can||can("particle"))&&obj)
+   c.particle=obj+" ("+obj.slice(-1)+")";
+  if(!can||can("root"))c.root=rootFor(target)||c.root;
+  c.tags=(c.tags||[]).filter(function(t){return t!=="needs-simplify"});
+ }else{
+  if((c.tags||[]).indexOf("needs-simplify")<0)
+   c.tags=(c.tags||[]).concat(["needs-simplify"]);
+  if((!can||can("particle"))&&obj&&!c.particle)
+   c.particle=obj+" ("+obj.slice(-1)+")";
+ }
 }
 function repairCardFields(c){
  if(!c||!c.ko)return false;
@@ -23480,6 +23683,7 @@ function repairCardFields(c){
    c.ex="집까지 가는 데 시간이 걸려요.";
  }
  if(can("exEn"))c.exEn=cleanExampleMeaning(c.exEn);
+ repairSentenceCard(c,can);
  if(can("ex")&&can("exEn")&&(!c.ex||!c.exEn)&&
     ["manual","import"].indexOf(c.src)<0){
   glossIndex();
@@ -23491,15 +23695,15 @@ function repairCardFields(c){
   e.en=cleanExampleMeaning(e.en);
   if(/_{2,}|□|○/.test(e.ko))e.ko=e.ko.replace(/_{2,}|□|○/g,c.ko);
  });
- if(can("root")&&(isGeneratedRoot(c.root,c.ko)||
-    (!c.root&&["manual","import"].indexOf(c.src)<0)))
-  c.root=rootFor(c.ko);
- if(can("particle")){
-  var generated=c.particle===legacyParticleFor(c.ko)||
-   /^\S+ \((에서|으로|한테|에게|이랑|부터|까지|처럼|보다|을|를|에|이|가|은|는|도|만|로|랑|와|과|의)\)$/.test(c.particle||"");
-  if(generated||(!c.particle&&["manual","import"].indexOf(c.src)<0))
-   c.particle=particleFor(c.ko);
+ var fix=senseFix(c.ko);
+ if(fix){
+  if(can("en")&&["manual","import"].indexOf(c.src)<0)c.en=fix.en;
+  if(can("ex")&&can("exEn")&&(!c.ex||!c.exEn)){c.ex=fix.ex;c.exEn=fix.exEn}
  }
+ if(can("root")&&(isGeneratedRoot(c.root,c.ko)||!c.root))
+  c.root=rootFor(c.ko);
+ if(can("particle")&&(isGeneratedParticle(c.particle,c.ko)||!c.particle))
+  c.particle=particleFor(c.ko,c.en);
  if(/\s/.test(c.ko)&&/[.!?]$/.test(c.ko)&&(c.tags||[]).indexOf("needs-simplify")<0)
   c.tags=(c.tags||[]).concat(["needs-simplify"]);
  return before!==JSON.stringify([c.en,c.ex,c.exEn,c.root,c.particle,c.examples,c.tags]);
@@ -24436,7 +24640,10 @@ function cardRow(c){
   '<div class="vd-meta">'+esc(strengthLabel(c))+" · "+esc(c.src)+
   (c.due&&c.state!=="suspended"?" · returns "+esc(c.due):"")+
   (c.lapses?" · lapses "+c.lapses:"")+
-  (c.tags.length?" · "+c.tags.map(esc).join(", "):"")+"</div>"+hist+"</div>"+
+  (c.tags.length?" · "+c.tags.map(esc).join(", "):"")+"</div>"+
+  ((c.root||c.particle)?'<div class="vd-meta">'+
+   [c.particle?"Particle: "+c.particle:"",c.root||""].filter(Boolean).map(esc).join(" · ")+"</div>":"")+
+  hist+"</div>"+
   '<span class="vd-actions">'+
   '<button class="btn sm" type="button" data-vd-hear-card="'+esc(c.id)+'" aria-label="Hear '+esc(c.ko)+' ('+esc(c.en)+')">Hear</button>'+
   '<button class="btn sm" type="button" data-vd-history="'+esc(c.id)+'" aria-expanded="'+(historyId===c.id)+'" aria-label="History '+esc(c.ko)+' ('+esc(c.en)+')">History</button>'+
@@ -24458,7 +24665,7 @@ function renderBrowse(){
    return false;
   if(browseFilter==="suspended"&&c.state!=="suspended")return false;
   if(browseFilter==="new"&&c.state!=="new")return false;
-  return matchQuery(q,[c.ko,c.en,c.ex,c.exEn,c.src,c.root,c.particle,
+  return matchQuery(q,[c.ko,c.en,searchAliases(c.ko),c.ex,c.exEn,c.src,c.root,c.particle,
    (c.tags||[]).join(" "),(c.examples||[]).map(function(e){return e.ko+" "+e.en}).join(" ")]);
  }).sort(function(a,b){return String(a.due||"9999").localeCompare(String(b.due||"9999"))});
  var html='<div class="vd-head"><div><h2>Your words</h2>'+
@@ -24527,7 +24734,7 @@ function renderCandidates(){
  var all=candidates();
  var exact=candQuery?all.filter(function(c){return normKo(c.ko)===normKo(candQuery)}):[];
  var filtered=candSearch?all.filter(function(c){
-  return matchQuery(candSearch,[c.ko,c.en,c.ex,c.exEn,c.src,(c.tags||[]).join(" ")])}):all;
+  return matchQuery(candSearch,[c.ko,c.en,searchAliases(c.ko),c.ex,c.exEn,c.src,c.root,c.particle,(c.tags||[]).join(" ")])}):all;
  var cands=candQuery?exact:filtered.slice(0,30);
  var srcLabel={mistakes:"Mistakes",capture:"Capture",drama:"Drama line",
   saved:"Saved","pre-vocab":"과제 pre-vocab",story:"읽기 story",diary:"일기",
@@ -24536,6 +24743,9 @@ function renderCandidates(){
  return '<div class="vd-head"><div><h2>Waiting pool</h2>'+
   '<p class="hint" style="margin:0">'+(candQuery?
    "In the waiting pool — not in your words yet. Adding joins the new-word queue (up to 5 new each weekday), so it may not appear today.":
+   !all.length?"Nothing waiting right now. New words will appear here as you study.":
+   candSearch&&!filtered.length?
+    all.length+" word"+(all.length===1?"":"s")+" waiting. No matches for \u201c"+esc(candSearch)+"\u201d.":
    all.length+" word"+(all.length===1?"":"s")+" waiting. Showing "+cands.length+" of "+filtered.length+
    (candSearch?" matching":"")+". Mistakes first, then captures, 과제 pre-vocab, stories, diary and course words. "+
    "New sessions draw from this list automatically, five a weekday.")+'</p></div>'+
@@ -24548,9 +24758,11 @@ function renderCandidates(){
     esc(c.ko)+'</b></span> · <span class="vd-row-en">'+esc(c.en)+"</span>"+
     '<div class="vd-meta">waiting pool · '+esc(srcLabel[c.src]||c.src)+
     (c.ex?' · <span lang="ko">'+esc(c.ex)+"</span>":"")+
+    ((c.root||c.particle)?"<br>"+[c.particle?"Particle: "+c.particle:"",c.root||""].filter(Boolean).map(esc).join(" · "):"")+
     (candSearch?'<br>Matched: '+esc(matchReason(candSearch,
-      [["Korean",c.ko],["meaning",c.en],["example",c.ex],
+      [["Korean",c.ko],["meaning",c.en+" "+searchAliases(c.ko)],["example",c.ex],
        ["example meaning",c.exEn],["source",srcLabel[c.src]||c.src],
+       ["root note",c.root],["particle frame",c.particle],
        ["tag",(c.tags||[]).join(" ")]])||"search"):"")+"</div></div>"+
     (candQuery?"":'<button class="btn sm" type="button" data-vd-add-cand="'+esc(c.ko)+'" aria-label="Add '+esc(c.ko)+" ("+esc(c.en)+') to 단어">Add</button>')+'</div>'
   }).join(""):already?
@@ -25129,7 +25341,7 @@ window.__ksbVocab={state:state,render:render,start:startSession,
  parseImport:parseImport,fsrsNext:fsrsNext,intervalFor:intervalFor,
  retrievability:retrievability,dueDateFor:dueDateFor,
  sanitize:sanitizeState,merge:mergeVocab,repairCard:repairCardFields,
- rootFor:rootFor,particleFor:particleFor,cleanCandidate:cleanCandidate,
+ rootFor:rootFor,particleFor:particleFor,cleanCandidate:cleanCandidate,searchAliases:searchAliases,
  optimiser:{status:optimiserStatus,compute:computeOptimisation,
   apply:applyOptimisation,revert:revertOptimisation,
   fit:fitWeights,replayLoss:function(logs,w,retention){
@@ -25145,12 +25357,12 @@ window.__ksbVocab={state:state,render:render,start:startSession,
   var out=[],seen={};
   state().cards.forEach(function(c){
    if(c.level==="B1"&&!b1Open())return;
-   if(matchQuery(q,[c.ko,c.en,c.ex,c.exEn,c.src,c.root,(c.tags||[]).join(" ")])){
+   if(matchQuery(q,[c.ko,c.en,searchAliases(c.ko),c.ex,c.exEn,c.src,c.root,c.particle,(c.tags||[]).join(" ")])){
     seen[normKo(c.ko)]=1;
     out.push({ko:c.ko,en:c.en,pool:"words",id:c.id,src:c.src})}});
   candidates().forEach(function(c){
    if(seen[normKo(c.ko)])return;
-   if(matchQuery(q,[c.ko,c.en,c.ex,c.exEn,c.src,(c.tags||[]).join(" ")]))
+   if(matchQuery(q,[c.ko,c.en,searchAliases(c.ko),c.ex,c.exEn,c.src,c.root,c.particle,(c.tags||[]).join(" ")]))
     out.push({ko:c.ko,en:c.en,pool:"waiting",src:c.src})});
   return out.slice(0,10);
  },
