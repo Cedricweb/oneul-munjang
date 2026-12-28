@@ -2679,8 +2679,8 @@ function fillRandom(){
 let prog={seen:{},quiz:{},ch:{done:0,gaveUp:0},rv:{reviewed:0},conf:{},hist:[],miss:[],time:null,meta:null,resume:null};
 try{const rawProg=store.get("ksb_progress");const p=JSON.parse(rawProg||"null");
  if(rawProg&&(!p||typeof p!=="object"||Array.isArray(p))){try{localStorage.setItem("ksb_progress_corrupt",rawProg.slice(0,200000))}catch(e){}}if(p&&typeof p==="object"){prog.seen=p.seen||{};prog.quiz=p.quiz||{};Object.assign(prog.ch,p.ch||{});Object.assign(prog.rv,p.rv||{});prog.conf=p.conf||{};prog.hist=Array.isArray(p.hist)?p.hist.filter(h=>Array.isArray(h)&&isFinite(h[0])).slice(-1500):[];prog.miss=Array.isArray(p.miss)?[...new Map(p.miss.filter(m=>m&&typeof m==="object"&&m.ko).map(m=>[m.k||(m.type+"|"+m.ko),m])).values()].sort((a,b)=>(b.t||0)-(a.t||0)).slice(0,300):[];Object.keys(prog.quiz||{}).forEach(k=>{const q=prog.quiz[k];if(!Array.isArray(q))delete prog.quiz[k]});if(Array.isArray(prog.seen))prog.seen={};if(Array.isArray(prog.quiz))prog.quiz={};if(Array.isArray(prog.conf))prog.conf={};prog.time=p.time&&typeof p.time==="object"?p.time:null;prog.meta=p.meta&&typeof p.meta==="object"?p.meta:null;prog.resume=p.resume&&typeof p.resume==="object"?p.resume:null}}catch(e){try{const r=store.get("ksb_progress");if(r)localStorage.setItem("ksb_progress_corrupt",r.slice(0,200000))}catch(e2){}}
-let __quotaWarned=false;
-const saveProg=()=>{try{try{const st=JSON.parse(localStorage.getItem("ksb_progress")||"null");
+let __quotaWarned=false,__saveTimer=null;
+const saveProgSync=()=>{__saveTimer=null;try{try{const st=JSON.parse(localStorage.getItem("ksb_progress")||"null");
  if(st&&st.time&&prog.time){prog.time.days=prog.time.days||{};for(const k in (st.time.days||{}))prog.time.days[k]=Math.max(prog.time.days[k]||0,st.time.days[k]||0);
   prog.time.sessions=Math.max(prog.time.sessions||0,st.time.sessions||0);prog.time.sessionsLegacy=Math.max(prog.time.sessionsLegacy||0,st.time.sessionsLegacy||0);
   prog.time.lastSessionAt=Math.max(prog.time.lastSessionAt||0,st.time.lastSessionAt||0)}
@@ -2689,6 +2689,8 @@ const saveProg=()=>{try{try{const st=JSON.parse(localStorage.getItem("ksb_progre
 }catch(e2){}localStorage.setItem("ksb_progress",JSON.stringify(prog))}
  catch(e){if(!__quotaWarned){__quotaWarned=true;
   setTimeout(()=>{try{if(window.toast)toast("Storage full — progress could not be saved. Download a backup and free space.")}catch(e2){}},500)}}};
+const saveProg=()=>{if(__saveTimer)clearTimeout(__saveTimer);__saveTimer=setTimeout(saveProgSync,80)};
+window.addEventListener("pagehide",()=>{if(__saveTimer){clearTimeout(__saveTimer);saveProgSync()}},{passive:true});
 const isEuStem=v=>{const s=v.stem,c=s[s.length-1];if(!/[가-힣]/.test(c))return false;const d=HG.dec(c);return d.v===18&&d.t===0&&clsOf(pEntry(v))==="reg"};
 function verbPats(v){
  const cls=clsOf(pEntry(v)),p=[isEuStem(v)?"eu":cls];
@@ -16995,7 +16997,7 @@ function inject(){const ms=document.getElementById("ms");if(!ms)return;
 function init(){inject();
  const ms=document.getElementById("ms");
  if(ms&&window.MutationObserver)new MutationObserver(()=>{try{inject()}catch(e){}}).observe(ms,{childList:true});
- setInterval(()=>{try{inject()}catch(e){}},4000)}
+ setInterval(()=>{if(document.visibilityState==="visible")try{inject()}catch(e){}},4000)}
 window.__ksbMistakeDrills={groups,buildQueue,catOf,open,inject,BANK};
 
 /* Cross-tab guard: another tab saving progress reloads this tab instead of
@@ -21797,7 +21799,7 @@ function refreshStudySurfaces(){
  }catch(e){}
 }
 refreshStudySurfaces();
-setInterval(refreshStudySurfaces,2000);
+setInterval(()=>{if(document.visibilityState==="visible")refreshStudySurfaces()},15000);
 try{var grid=document.getElementById("dashGrid");
  if(grid)new MutationObserver(function(){refreshStudySurfaces()})
   .observe(grid,{childList:true,subtree:true,characterData:true});}catch(e){}
