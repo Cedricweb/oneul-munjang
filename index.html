@@ -1409,14 +1409,14 @@ const T=[
  {ko:"매일",en:"every day",gl:"every day",e:0,t:"any"},
  {ko:"매일 아침",en:"every morning",gl:"every morning",e:0,t:"any"},
  {ko:"매일 저녁",en:"every evening",gl:"every evening",e:0,t:"any"},
- {ko:"아침",en:"in the morning",gl:"in the morning",e:1,t:"any"},
- {ko:"저녁",en:"in the evening",gl:"in the evening",e:1,t:"any"},
- {ko:"밤",en:"at night",gl:"at night",e:1,t:"any"},
+ {ko:"아침",en:"in the morning",gl:"the morning",e:1,t:"any"},
+ {ko:"저녁",en:"in the evening",gl:"the evening",e:1,t:"any"},
+ {ko:"밤",en:"at night",gl:"night",e:1,t:"any"},
  {ko:"주말",en:"on the weekend",gl:"on the weekend",e:1,t:"any"},
- {ko:"오후",en:"in the afternoon",gl:"in the afternoon",e:1,t:"any"},
+ {ko:"오후",en:"in the afternoon",gl:"the afternoon",e:1,t:"any"},
  {ko:"오전",en:"in the morning",gl:"morning / a.m.",e:1,t:"any"},
- {ko:"점심",en:"at lunchtime",gl:"at lunchtime",e:1,t:"any"},
- {ko:"새벽",en:"at dawn",gl:"at dawn",e:1,t:"any"},
+ {ko:"점심",en:"at lunchtime",gl:"lunchtime",e:1,t:"any"},
+ {ko:"새벽",en:"at dawn",gl:"dawn",e:1,t:"any"},
  {ko:"그제",en:"the day before yesterday",gl:"the day before yesterday",e:0,t:"past"},
  {ko:"모레",en:"the day after tomorrow",gl:"the day after tomorrow",e:0,t:"future"},
  {ko:"지난주",en:"last week",gl:"last week",e:0,t:"past"},
@@ -1444,29 +1444,29 @@ const M=[
  {ko:"남편",en:"with my husband",gl:"with my husband"}
 ];
 const P=[
- {ko:"집",en:"at home",to:"home",gl:"at home"},
- {ko:"학교",en:"at school",gl:"at school"},
- {ko:"카페",en:"at a cafe",gl:"at a cafe"},
- {ko:"식당",en:"at a restaurant",gl:"at a restaurant"},
- {ko:"도서관",en:"at the library",gl:"at the library"},
- {ko:"공원",en:"at the park",gl:"at the park"},
- {ko:"회사",en:"at work",gl:"at work"},
- {ko:"한국",en:"in Korea",gl:"in Korea"},
- {ko:"슈퍼마켓",en:"at the supermarket",gl:"at the supermarket"},
- {ko:"시장",en:"at the market",gl:"at the market"},
- {ko:"역",en:"at the station",gl:"at the station"},
- {ko:"병원",en:"at the hospital",gl:"at the hospital"},
- {ko:"은행",en:"at the bank",gl:"at the bank"},
- {ko:"우체국",en:"at the post office",gl:"at the post office"},
- {ko:"영화관",en:"at the cinema",gl:"at the cinema"},
- {ko:"헬스장",en:"at the gym",gl:"at the gym"},
- {ko:"해변",en:"at the beach",gl:"at the beach"},
- {ko:"공항",en:"at the airport",gl:"at the airport"},
- {ko:"호텔",en:"at the hotel",gl:"at the hotel"},
- {ko:"사무실",en:"at the office",gl:"at the office"},
- {ko:"서점",en:"at the bookshop",gl:"at the bookshop"},
- {ko:"약국",en:"at the pharmacy",gl:"at the pharmacy"},
- {ko:"백화점",en:"at the department store",gl:"at the department store"}
+ {ko:"집",en:"at home",to:"home",gl:"home"},
+ {ko:"학교",en:"at school",gl:"school"},
+ {ko:"카페",en:"at a cafe",gl:"a cafe"},
+ {ko:"식당",en:"at a restaurant",gl:"a restaurant"},
+ {ko:"도서관",en:"at the library",gl:"the library"},
+ {ko:"공원",en:"at the park",gl:"the park"},
+ {ko:"회사",en:"at work",gl:"work"},
+ {ko:"한국",en:"in Korea",gl:"Korea"},
+ {ko:"슈퍼마켓",en:"at the supermarket",gl:"the supermarket"},
+ {ko:"시장",en:"at the market",gl:"the market"},
+ {ko:"역",en:"at the station",gl:"the station"},
+ {ko:"병원",en:"at the hospital",gl:"the hospital"},
+ {ko:"은행",en:"at the bank",gl:"the bank"},
+ {ko:"우체국",en:"at the post office",gl:"the post office"},
+ {ko:"영화관",en:"at the cinema",gl:"the cinema"},
+ {ko:"헬스장",en:"at the gym",gl:"the gym"},
+ {ko:"해변",en:"at the beach",gl:"the beach"},
+ {ko:"공항",en:"at the airport",gl:"the airport"},
+ {ko:"호텔",en:"at the hotel",gl:"the hotel"},
+ {ko:"사무실",en:"at the office",gl:"the office"},
+ {ko:"서점",en:"at the bookshop",gl:"the bookshop"},
+ {ko:"약국",en:"at the pharmacy",gl:"the pharmacy"},
+ {ko:"백화점",en:"at the department store",gl:"the department store"}
 ];
 const CAT={food:"Food",drink:"Drinks",media:"Watch",book:"Read",lang:"Languages",skill:"Skills",music:"Listen",item:"Things",person:"People",write:"Writing"};
 const O=[
@@ -1622,7 +1622,7 @@ const V=[
 ];
 const DB={S,T,M,P,O,H,V};
 /* Anki deck words added to builder banks (append-only: saved indices stay valid) */
-DB.V.push(mkV({"ko": "모르다", "gl": "to not know", "kind": "v", "tr": true, "cats": ["lang", "media", "app", "abstract", "person"], "stem": "모르", "en": ["know", "knows", "knew", "knowing"], "enNeg": 1, "noProg": 1, "stative": 1, "alias": ["몰라요", "don't know", "do not know"], "irr": "reu"}));
+DB.V.push(mkV({"ko": "모르다", "gl": "to not know", "kind": "v", "tr": true, "cats": ["lang", "abstract", "person"], "stem": "모르", "en": ["know", "knows", "knew", "knowing"], "enNeg": 1, "noProg": 1, "stative": 1, "alias": ["몰라요", "don't know", "do not know"], "irr": "reu"}));
 DB.V.push(mkV({"ko": "준비하다", "gl": "to prepare", "kind": "v", "tr": true, "cats": ["item", "food", "abstract"], "stem": "준비하", "en": ["prepare", "prepares", "prepared", "preparing"], "alias": ["준비해요", "get ready"]}));
 DB.V.push(mkV({"ko": "여행하다", "gl": "to travel", "kind": "v", "tr": false, "stem": "여행하", "en": ["travel", "travels", "traveled", "traveling"], "alias": ["여행해요", "trip"]}));
 DB.V.push(mkV({"ko": "시작하다", "gl": "to start", "kind": "v", "tr": true, "cats": ["media", "app", "skill", "abstract"], "stem": "시작하", "en": ["start", "starts", "started", "starting"], "alias": ["시작해요", "begin"]}));
@@ -1633,7 +1633,7 @@ DB.V.push(mkV({"ko": "물어보다", "gl": "to ask", "kind": "v", "tr": true, "c
 DB.V.push(mkV({"ko": "추천하다", "gl": "to recommend", "kind": "v", "tr": true, "cats": ["media", "app", "food", "item", "book"], "stem": "추천하", "en": ["recommend", "recommends", "recommended", "recommending"], "alias": ["추천해요", "recommendation"]}));
 DB.V.push(mkV({"ko": "사용하다", "gl": "to use", "kind": "v", "tr": true, "cats": ["item", "app", "lang"], "stem": "사용하", "en": ["use", "uses", "used", "using"], "alias": ["사용해요"]}));
 DB.V.push(mkV({"ko": "좋아하다", "gl": "to like", "kind": "v", "tr": true, "cats": ["food", "drink", "media", "app", "music", "book", "skill", "item", "abstract", "person", "lang"], "stative": 1, "stem": "좋아하", "en": ["like", "likes", "liked", "liking"], "alias": ["좋아해요", "like"]}));
-DB.V.push(mkV({"ko": "알다", "gl": "to know", "kind": "v", "tr": true, "cats": ["lang", "media", "app", "abstract", "person"], "noProg": 1, "stative": 1, "stem": "알", "en": ["know", "knows", "knew", "knowing"], "alias": ["알아요", "know"]}));
+DB.V.push(mkV({"ko": "알다", "gl": "to know", "kind": "v", "tr": true, "cats": ["lang", "abstract", "person"], "noProg": 1, "stative": 1, "stem": "알", "en": ["know", "knows", "knew", "knowing"], "alias": ["알아요", "know"]}));
 DB.V.push(mkV({"ko": "기억하다", "gl": "to remember", "kind": "v", "tr": true, "cats": ["item", "abstract", "person", "lang", "media", "app"], "stem": "기억하", "en": ["remember", "remembers", "remembered", "remembering"], "alias": ["기억해요", "memory"]}));
 DB.V.push(mkV({"ko": "맞다", "gl": "to be correct / right", "kind": "v", "tr": false, "stem": "맞", "en": ["correct", "correct", "correct", "correct"], "be": 1, "noProg": 1, "stative": 1, "alias": ["맞아요", "that's right", "correct"]}));
 DB.V.push(mkV({"ko": "싫다", "gl": "to dislike / not want", "kind": "adj", "tr": false, "stem": "싫", "ok": ["person"], "en": ["against it"], "alias": ["싫어요", "dislike", "don't like"]}));
@@ -2108,7 +2108,7 @@ function explain(slot,a){
   return{cls,label:"Negation",word:an?"안":"못",rows:[
    ["Breakdown",`${an?"안":"못"} + verb`],
    ["Meaning",an?"안 means “not”. It makes a simple negative: doesn't / didn't / won't / isn't.":"못 means “cannot”. It says you are unable to do it (because of ability or circumstances): can't / couldn't / won't be able to."],
-   ["Why it's used",`Put ${an?"안":"못"} directly before the verb. With 하다 verbs it goes between the noun and 하다: 공부 ${an?"안":"못"} 해요, not ${an?"안":"못"} 공부해요. ${an?"안 covers choice or plain fact; 못 would mean “can't”.":"못 is about inability; 안 would mean “doesn't / won't”."} The long form works too: switch to “long” to see -지 ${an?"않다":"못하다"}.`]]};
+   ["Why it's used",`Put ${an?"안":"못"} directly before the verb.${a.V!=null&&isAdj(V[a.V])?" With 하다 adjectives it goes before the whole word: 안 피곤해요, not 피곤 안 해요. The noun+안+하다 split is only for 하다 verbs.":" With 하다 verbs it goes between the noun and 하다:"} 공부 ${an?"안":"못"} 해요, not ${an?"안":"못"} 공부해요. ${an?"안 covers choice or plain fact; 못 would mean “can't”.":"못 is about inability; 안 would mean “doesn't / won't”."} The long form works too: switch to “long” to see -지 ${an?"않다":"못하다"}.`]]};
  }
  const v=V[a.V],ctx=ctxOf(a),txt=predText(v,tense,ctx),adj=isAdj(v);
  const rows=[
@@ -2445,8 +2445,8 @@ const savedRevealed=new Set();
 function renderSaved(){
  const l=$("slist");
  const enMode=typeof window.__ksbEnglishMode==="function"?window.__ksbEnglishMode():"blur";
- if(!saved.length){l.innerHTML='<li class="empty-saved">Nothing saved yet. Build a sentence and press Save.</li>';$("printBtn").disabled=$("dlBtn").disabled=$("clearBtn").disabled=true;refreshDue();return}
- $("printBtn").disabled=$("dlBtn").disabled=$("clearBtn").disabled=false;
+ if(!saved.length){l.innerHTML='<li class="empty-saved">Nothing saved yet. Build a sentence and press Save.</li>';$("printBtn").disabled=$("dlBtn").disabled=$("clearBtn").disabled=true;{const q=$("savedSearch");if(q){q.disabled=true;q.value=""}}refreshDue();return}
+ $("printBtn").disabled=$("dlBtn").disabled=$("clearBtn").disabled=false;{const q=$("savedSearch");if(q)q.disabled=false}
  refreshDue();
  l.innerHTML=saved.map((s,i)=>{
   const key=s.id||s.ko,rev=savedRevealed.has(key);
@@ -2656,7 +2656,13 @@ let prog={seen:{},quiz:{},ch:{done:0,gaveUp:0},rv:{reviewed:0},conf:{},hist:[],m
 try{const rawProg=store.get("ksb_progress");const p=JSON.parse(rawProg||"null");
  if(rawProg&&(!p||typeof p!=="object"||Array.isArray(p))){try{localStorage.setItem("ksb_progress_corrupt",rawProg.slice(0,200000))}catch(e){}}if(p&&typeof p==="object"){prog.seen=p.seen||{};prog.quiz=p.quiz||{};Object.assign(prog.ch,p.ch||{});Object.assign(prog.rv,p.rv||{});prog.conf=p.conf||{};prog.hist=Array.isArray(p.hist)?p.hist.filter(h=>Array.isArray(h)&&isFinite(h[0])).slice(-1500):[];prog.miss=Array.isArray(p.miss)?[...new Map(p.miss.filter(m=>m&&typeof m==="object"&&m.ko).map(m=>[m.k||(m.type+"|"+m.ko),m])).values()].sort((a,b)=>(b.t||0)-(a.t||0)).slice(0,300):[];Object.keys(prog.quiz||{}).forEach(k=>{const q=prog.quiz[k];if(!Array.isArray(q))delete prog.quiz[k]});if(Array.isArray(prog.seen))prog.seen={};if(Array.isArray(prog.quiz))prog.quiz={};if(Array.isArray(prog.conf))prog.conf={};prog.time=p.time&&typeof p.time==="object"?p.time:null;prog.meta=p.meta&&typeof p.meta==="object"?p.meta:null;prog.resume=p.resume&&typeof p.resume==="object"?p.resume:null}}catch(e){try{const r=store.get("ksb_progress");if(r)localStorage.setItem("ksb_progress_corrupt",r.slice(0,200000))}catch(e2){}}
 let __quotaWarned=false;
-const saveProg=()=>{try{localStorage.setItem("ksb_progress",JSON.stringify(prog))}
+const saveProg=()=>{try{try{const st=JSON.parse(localStorage.getItem("ksb_progress")||"null");
+ if(st&&st.time&&prog.time){prog.time.days=prog.time.days||{};for(const k in (st.time.days||{}))prog.time.days[k]=Math.max(prog.time.days[k]||0,st.time.days[k]||0);
+  prog.time.sessions=Math.max(prog.time.sessions||0,st.time.sessions||0);prog.time.sessionsLegacy=Math.max(prog.time.sessionsLegacy||0,st.time.sessionsLegacy||0);
+  prog.time.lastSessionAt=Math.max(prog.time.lastSessionAt||0,st.time.lastSessionAt||0)}
+ const ss=st&&st.meta&&st.meta.b1plus&&st.meta.b1plus.study&&st.meta.b1plus.study.days,ds=prog.meta&&prog.meta.b1plus&&prog.meta.b1plus.study&&prog.meta.b1plus.study.days;
+ if(ss&&ds)for(const k in ss){const x=ds[k]||{auto:0,manual:0},y=ss[k]||{};ds[k]={auto:Math.max(x.auto||0,y.auto||0),manual:(Math.abs(y.manual||0)>Math.abs(x.manual||0)?y.manual:x.manual)||0}}
+}catch(e2){}localStorage.setItem("ksb_progress",JSON.stringify(prog))}
  catch(e){if(!__quotaWarned){__quotaWarned=true;
   setTimeout(()=>{try{if(window.toast)toast("Storage full — progress could not be saved. Download a backup and free space.")}catch(e2){}},500)}}};
 const isEuStem=v=>{const s=v.stem,c=s[s.length-1];if(!/[가-힣]/.test(c))return false;const d=HG.dec(c);return d.v===18&&d.t===0&&clsOf(pEntry(v))==="reg"};
@@ -2886,7 +2892,7 @@ function buildQ(o){
    if(_fake&&_fake!==answer)_dist=[_fake,..._dist];
   }}catch(e){}
   const d=[...new Set(_dist)].filter(x=>x&&x!==answer).slice(0,3);
-  if(d.length<2)throw new Error("few choices");
+  if(d.length<3)throw new Error("few choices");
   return{type:o.type,feat:o.feat,cfg:o.cfg,prompt:o.prompt,view,answer,pn,choices:shuffle([answer,...d]),ko,en,rows:o.rows(a),answered:null};
  });
 }
@@ -4307,6 +4313,7 @@ function stripSecrets(x){ /* API keys/tokens never enter a snapshot or backup fi
  return x;
 }
 function collect(){
+ try{const inc=JSON.parse(store.get("ksb_saved")||"[]");if(Array.isArray(inc)){const ids=new Set(saved.map(x=>x.id||x.ko+"|"+x.en));inc.forEach(x=>{if(x&&x.ko&&!ids.has(x.id||x.ko+"|"+x.en))saved.push(x)})}}catch(e){}
  const d={app:"ksb",v:2,date:new Date().toISOString(),
   prog:JSON.parse(JSON.stringify(prog)),saved:JSON.parse(JSON.stringify(saved)),
   theme:store.get("ksb_theme"),fs:store.get("ksb_fs"),autop:store.get("ksb_autop"),
@@ -4338,6 +4345,8 @@ function valid(d){const ok=d&&d.app==="ksb"&&d.prog&&typeof d.prog==="object"&&!
 function writeAll(d){ /* replace semantics; never touches ksb_snaps, ksb_lastbackup,
    ksb_conv_key_*, ksb_conv_prefs, ksb_fixit_reports — keys survive a restore */
  stripSecrets(d);sanitizeProg(d.prog);
+ try{const inc=JSON.parse(store.get("ksb_saved")||"[]");if(Array.isArray(inc)&&Array.isArray(d.saved)){const ids=new Set(d.saved.map(x=>x.id||x.ko+"|"+x.en));inc.forEach(x=>{if(x&&x.ko&&x.en&&!ids.has(x.id||x.ko+"|"+x.en))d.saved.push(x)})}
+  const st=JSON.parse(store.get("ksb_progress")||"null");if(st&&st.time&&d.prog.time){d.prog.time.days=d.prog.time.days||{};for(const k in (st.time.days||{}))d.prog.time.days[k]=Math.max(d.prog.time.days[k]||0,st.time.days[k]||0);d.prog.time.sessions=Math.max(d.prog.time.sessions||0,st.time.sessions||0);d.prog.time.lastSessionAt=Math.max(d.prog.time.lastSessionAt||0,st.time.lastSessionAt||0)}}catch(e){}
  const pj=JSON.stringify(d.prog),sj=JSON.stringify(d.saved);
  store.set("ksb_progress",pj);store.set("ksb_saved",sj);
  if(store.get("ksb_progress")!==pj||store.get("ksb_saved")!==sj)
@@ -4802,8 +4811,9 @@ function hasData(d){const p=d.prog||{};return !!(d.saved.length||(p.time&&Object
 function snapHash(d){ /* cyrb53 over canonical JSON, volatile fields excluded */
  const c={...d};delete c.date;delete c.prefsAt;if(c.settings){c.settings={...c.settings};delete c.settings.updatedAt}
  const p=c.prog?{...c.prog}:{};delete p.time;c.prog=p;
- if(p.meta){p.meta={...p.meta};delete p.meta.xpLast}
- if(c.ui){c.ui={...c.ui};delete c.ui.updatedAt}
+ if(p.meta){p.meta=JSON.parse(JSON.stringify(p.meta));delete p.meta.xpLast;if(p.meta.plus)delete p.meta.plus.lastAt;if(p.meta.dictation)delete p.meta.dictation.lastAt;
+  const sd=p.meta.b1plus&&p.meta.b1plus.study&&p.meta.b1plus.study.days;if(sd)for(const k in sd)sd[k]={auto:Math.floor((+sd[k].auto||0)/60),manual:+sd[k].manual||0}}
+ delete c.ui;
  const str=JSON.stringify(c);
  let h1=0xdeadbeef^str.length,h2=0x41c6ce57^str.length;
  for(let i=0,ch;i<str.length;i++){ch=str.charCodeAt(i);
@@ -4835,7 +4845,7 @@ function takeSnap(label,kind){ /* returns "saved"|"dup"|"empty"|"fail" */
  try{
   const d=collect();if(!hasData(d))return "empty";
   const hash=snapHash(d),s=snaps();
-  if(s.length&&s[0].hash===hash)return "dup";
+  if(s.some(e=>e.hash===hash))return "dup";
   const entry={t:Date.now(),label:String(label||"Automatic").slice(0,64),
    kind:kind||"keep",hash,bytes:JSON.stringify(d).length,d};
   s.unshift(entry);pruneSnaps(s,entry);
@@ -4911,7 +4921,7 @@ window.renderBackup=function(){
  const box=$("bk");if(!box)return;
  const _pendingFocus=!!(pending&&(focusPending||(document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#bkPending"))));const d=collect(),lb=+store.get("ksb_lastbackup")||0,S=snaps();
  const stale=hasData(d)&&(!lb||Date.now()-lb>7*864e5);
- box.innerHTML=`${storageOK?"":`<div class="fb bad"><p class="fbh">Saving is blocked in this browser</p><p>Your browser isn't letting this page store data (private window or blocked file storage). Download a backup before you close the tab.</p></div>`}
+ box.innerHTML=`<h2>Backup</h2>${storageOK?"":`<div class="fb bad"><p class="fbh">Saving is blocked in this browser</p><p>Your browser isn't letting this page store data (private window or blocked file storage). Download a backup before you close the tab.</p></div>`}
  ${timeHTML()}
  <p class="hint">Everything saves automatically in this browser as you go: progress, mistakes, saved sentences, your current sentence and settings. A backup file protects you if you clear browser data or switch device.</p>
  <div class="week"><p><b>Right now:</b> ${esc(sum(d))}, ${esc(fmt(totalMs()))} on the app.</p><p>${lb?"Last backup file: "+ago(lb)+".":"You haven't downloaded a backup file yet."}${stale?" A fresh backup is a good idea.":""}</p></div>
@@ -5007,7 +5017,7 @@ window.renderStrengths=function(){
    Amsterdam/schedule day keys, future days excluded. */
 if(!window.__ksbAmsKey)window.__ksbAmsKey=function(t){try{var p=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Amsterdam",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(t)),o={};p.forEach(function(x){o[x.type]=x.value});return o.year+"-"+o.month+"-"+o.day}catch(e){var d=new Date(t);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}};
 window.__ksbAmsToday=function(){if(window.__ksbNow){var d=window.__ksbNow();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}return window.__ksbAmsKey(Date.now())};
-window.__ksbAutoMinutes=function(k){var a=Math.min(864e5,Math.max(0,+(prog.time&&prog.time.days&&prog.time.days[k])||0))/60000;var sd=prog.meta&&prog.meta.b1plus&&prog.meta.b1plus.study&&prog.meta.b1plus.study.days&&prog.meta.b1plus.study.days[k]||{};var b=Math.min(86400,Math.max(0,+sd.auto||0))/60;return a>0?a:b};
+window.__ksbAutoMinutes=function(k){var a=Math.min(864e5,Math.max(0,+(prog.time&&prog.time.days&&prog.time.days[k])||0))/60000;var sd=prog.meta&&prog.meta.b1plus&&prog.meta.b1plus.study&&prog.meta.b1plus.study.days&&prog.meta.b1plus.study.days[k]||{};var b=Math.min(86400,Math.max(0,+sd.auto||0))/60;return Math.max(a,b)};
 window.__ksbDayMinutes=function(k){if(!/^\d{4}-\d{2}-\d{2}$/.test(k||"")||k>window.__ksbAmsToday())return 0;var sd=prog.meta&&prog.meta.b1plus&&prog.meta.b1plus.study&&prog.meta.b1plus.study.days&&prog.meta.b1plus.study.days[k]||{};var man=Math.max(-1440,Math.min(1440,+sd.manual||0));return Math.min(1440,Math.max(0,Math.round(window.__ksbAutoMinutes(k)+man)))};
 window.__ksbDayKeys=function(n){var base=Date.parse(window.__ksbAmsToday()+"T12:00:00Z"),out=[];for(var i=n-1;i>=0;i--)out.push(new Date(base-i*864e5).toISOString().slice(0,10));return out};
 window.__ksbStudyKeys=function(){var set={};Object.keys((prog.time&&prog.time.days)||{}).forEach(function(k){set[k]=1});var sd=prog.meta&&prog.meta.b1plus&&prog.meta.b1plus.study&&prog.meta.b1plus.study.days||{};Object.keys(sd).forEach(function(k){set[k]=1});return Object.keys(set).filter(function(k){return /^\d{4}-\d{2}-\d{2}$/.test(k)&&k<=window.__ksbAmsToday()}).sort()};
@@ -5033,13 +5043,14 @@ let lastAct=Date.now(),lastTick=Date.now(),lastSave=Date.now();
 ["pointerdown","keydown","touchstart","focusin","wheel","scroll","pointermove"].forEach(e=>window.addEventListener(e,()=>{lastAct=Date.now()},{passive:true,capture:true}));
 const __tabId=Math.random().toString(36).slice(2);
 function tick(force){
- const now=Date.now(),dt=Math.min(now-lastTick,6000);lastTick=now;
+ const now=Date.now();let dt=Math.min(now-lastTick,5000);lastTick=now;
  try{const hb=JSON.parse(localStorage.getItem("ksb_tab_leader")||"null");
   var __lead=!hb||hb.id===__tabId||now-hb.at>=12000;
   if(__lead&&!document.hidden)localStorage.setItem("ksb_tab_leader",JSON.stringify({id:__tabId,at:now,act:lastAct}));
   else if(hb&&hb.id!==__tabId&&now-hb.at<12000&&(hb.act||0)<now-60000&&now-lastAct<5000&&!document.hidden){__lead=true;localStorage.setItem("ksb_tab_leader",JSON.stringify({id:__tabId,at:now,act:lastAct}))}
- }catch(e){var __lead=true}
- if(__lead&&!document.hidden&&now-lastAct<60000&&dt>0){const T=tm(),k=dayKey(now);T.days[k]=(T.days[k]||0)+dt;try{const sd=prog.meta&&prog.meta.b1plus&&prog.meta.b1plus.study;if(sd&&sd.days){const cur=sd.days[k]||(sd.days[k]={auto:0,manual:0});cur.auto=Math.round(T.days[k]/1000)}}catch(e){}}
+ }catch(e){var __lead=false}
+ if(__lead&&!window.__ksbWasLead)dt=0;window.__ksbWasLead=__lead;
+ if(__lead&&!document.hidden&&now-lastAct<60000&&dt>0){const T=tm(),k=dayKey(now);try{const sd=prog.meta&&prog.meta.b1plus&&prog.meta.b1plus.study;if(sd&&sd.days){const cur=sd.days[k]||(sd.days[k]={auto:0,manual:0});T.days[k]=Math.max(T.days[k]||0,(cur.auto||0)*1000)+dt;cur.auto=Math.max(cur.auto||0,Math.round(T.days[k]/1000))}else T.days[k]=(T.days[k]||0)+dt}catch(e){T.days[k]=(T.days[k]||0)+dt}T.lastSessionAt=now}
  if(__lead&&(force||now-lastSave>=20000)){lastSave=now;if(!window.__reloading){try{saveProg()}catch(e){}}}
  document.querySelectorAll("[data-tm]").forEach(el=>{const w=el.dataset.tm;el.textContent=fmt(w==="total"?totalMs():w==="today"?window.__ksbDayMinutes(window.__ksbAmsToday())*60000:sinceMs(w==="week"?7:30))});
  try{if(window.__ksbB1Plus&&window.__ksbB1Plus.refreshStudyUI)window.__ksbB1Plus.refreshStudyUI()}catch(e){}
@@ -5516,7 +5527,7 @@ const SFX_CLIPS={}; /* embedded clips removed; feedback is visual */
 const SFX_VOL={correct:.55,wrong:.5,xp:.38,unlock:.65,combo:.45,tap:.24};
 const SFX_GAP={correct:180,wrong:180,xp:350,unlock:1000,combo:90,tap:80};
 const _sfxLast={},_sfxLog=[];let _sfxFeedbackAt=0,_sfxUnlockAt=0;
-function sfxVolume(){const v=parseFloat(SET.sfxVolume);return Number.isFinite(v)?Math.max(0,Math.min(1,v)):0.6}
+function sfxVolume(){const v=parseFloat(SET.sfxVolume);if(!Number.isFinite(v))return 0.5;return [0.25,0.5,0.75,1].reduce((b,o)=>Math.abs(o-v)<Math.abs(b-v)?o:b,0.5)}
 function playSfx(name,opts){
  opts=opts||{};if(!SET.sound||!SFX_CLIPS[name])return false;
  const now=Date.now();
@@ -6103,7 +6114,7 @@ function renderDashboard(){
   if(req.length){const m0=req[0],lbl=(sch.MODES[m0]&&sch.MODES[m0].label)||m0;
    contTitle="Today first: "+lbl;
    contBody=`<p>${(()=>{try{const r=sch.state().days[sch.nowDate().getFullYear()+"-"+String(sch.nowDate().getMonth()+1).padStart(2,"0")+"-"+String(sch.nowDate().getDate()).padStart(2,"0")]||{};return req.reduce((a,m)=>a+Math.max(0,(r.need[m]||0)-(r.done[m]||0)),0)}catch(e){return req.length}})()} required session${req.length===1?"":"s"} left today. Start with ${esc(lbl)} — other scheduled modes stay locked today; dictation, 과제, the B1 Entry Test, Saved, Stats, Strengths, Backup and study time stay open.</p>`;
-   contBtn="Start "+lbl;contAct=m0}
+   const _hasRes=m=>{try{return m==="course"?!!(window.__ksbCourse&&window.__ksbCourse.resumeInfo&&window.__ksbCourse.resumeInfo()):m==="assignments"?!!(window.__ksbAssignments&&window.__ksbAssignments.resumeInfo&&window.__ksbAssignments.resumeInfo()):m==="conversation"?!!(window.__ksbConversation&&window.__ksbConversation.resumeInfo&&window.__ksbConversation.resumeInfo()):m==="reading"?!!(window.__ksbReading&&window.__ksbReading.resumeInfo&&window.__ksbReading.resumeInfo()):false}catch(e){return false}};contBtn=(_hasRes(m0)?"Continue ":"Start ")+lbl;contAct=m0}
   else if(sch&&!sch.free()&&sch.requiredToday().length){
    contTitle="Today's required work is done ✓";
    contBody=`<p>Strict schedule: other scheduled modes stay locked today. Daily dictation, 과제, the B1 Entry Test, Saved, Stats, Strengths, Backup and study time stay open.</p>`;
@@ -6118,7 +6129,7 @@ function renderDashboard(){
     if(req2.length){const lbl=(sch2.MODES[req2[0]]&&sch2.MODES[req2[0]].label)||req2[0];
      contTitle="Today first: "+lbl;
      contBody=`<p>${(()=>{try{const r=sch2.state().days[sch2.nowDate().getFullYear()+"-"+String(sch2.nowDate().getMonth()+1).padStart(2,"0")+"-"+String(sch2.nowDate().getDate()).padStart(2,"0")]||{};return req2.reduce((a,m)=>a+Math.max(0,(r.need[m]||0)-(r.done[m]||0)),0)}catch(e){return req2.length}})()} required session${req2.length===1?"":"s"} left today. Your saved work stays saved for the weekend.</p>`;
-     contBtn="Start "+lbl;contAct=req2[0]}
+     contBtn=(_hasRes(req2[0])?"Continue ":"Start ")+lbl;contAct=req2[0]}
     else{contTitle="Today's required work is done ✓";
      contBody=`<p>Daily dictation, 과제, the B1 Entry Test, Saved, Stats, Strengths, Backup and study time stay open.</p>`;
      contBtn="Daily dictation";contAct="dictation"}
@@ -6134,8 +6145,9 @@ function renderDashboard(){
   <button class="btn ghost" data-dash="build" type="button">Build a sentence</button></div>${resumeRowsHTML(contAct==="resume"?"session":contAct==="build"?"builder":contAct)}</div>
  <div class="card"><span class="eyebrow">Course · Lessons 26–33 + B1 Entry Test</span><h2>School mode</h2><p>${window.__ksbCourse?window.__ksbCourse.dashSub():"Lessons 26–33, then the B1 Entry Test to unlock B1."}</p><div class="actions"><button class="btn speak" data-dash="course" type="button">Open course</button></div>
     <div class="card"><span class="eyebrow">과제</span><h3>Listening 과제</h3><p class="sub" id="dashAssignmentsSub">${(()=>{const D=window.__KSB_ASSIGNMENTS||[];const tot=D.length||82;const lk=D.filter(a=>b1LockedAssignment(a)).length||(b1.unlocked?0:16);
- const nA2=D.filter(a=>(a.cefr==="A2"||a.cefr==="A2+")&&!b1LockedAssignment(a)).length;
- return (tot-lk)+" open · "+nA2+" A2/A2+"+(lk?" · 🔒 "+lk+" B1":"")})()}</p><button class="btn primary" data-dash="assignments">Open 과제</button></div></div>
+ const nA2=D.filter(a=>a.section!=="long"&&(a.cefr==="A2"||a.cefr==="A2+")&&!b1LockedAssignment(a)).length;
+ const nLong=D.filter(a=>a.section==="long"&&!b1LockedAssignment(a)).length;
+ return (tot-lk)+" open · "+nA2+" A2 short · "+nLong+" long-form"+(lk?" · 🔒 "+lk+" B1":"")})()}</p><button class="btn primary" data-dash="assignments">Open 과제</button></div></div>
  <div class="card"><span class="eyebrow">대화 연습 · daily conversation</span><h2>Talk like a native</h2><p>${window.__ksbConversation?window.__ksbConversation.dashSub():"Café, store, friend, directions, shopping, doctor — mic first, offline or online AI."}</p><div class="actions"><button class="btn primary" data-dash="conversation" type="button">Start talking</button></div></div>
   <div class="card"><span class="eyebrow">읽기 · reading</span><h2>Read a little Korean</h2><p>${window.__ksbReading?window.__ksbReading.dashSub():"Short graded stories, tap a word for its meaning."}</p><div class="actions"><button class="btn primary" data-dash="reading" type="button">Start reading</button></div></div>
   <div class="card"><span class="eyebrow">Recommended for you</span><h2>${SET.sessionLen===8?"~2":SET.sessionLen===20?"~5":"~3"} minutes · ${SET.sessionLen} items</h2>${(()=>{try{const sch=window.__ksbSchedule;return sch&&!sch.free()&&sch.requiredToday().some(m=>!sch.doneToday(m))?'<p class="hint">🔒 Weekday: Recommended is locked until Saturday — today\'s required modes are open in Practice.</p>':""}catch(e){return ""}})()}
@@ -7733,7 +7745,7 @@ switchTab=function(name,focus){
 const _recordQuiz=recordQuiz;
 recordQuiz=function(key,ok){
  _recordQuiz(key,ok);noteAnswerDay();
- if(!window.__rsActive&&!window.__xpSuppress){
+ if((!window.__rsActive||curTab!=="session")&&!window.__xpSuppress){
   const prod=key==="skill:type"||key==="skill:speak"||(key==="skill:listen"&&typeof ls!=="undefined"&&ls&&ls.mode==="type");
   const mode=window.__xpModeOverride||(key.startsWith("skill:")?key.slice(6):"predict");
   const builder=mode==="translate";
@@ -10639,8 +10651,8 @@ function renderHome(){
  const nB1f=DATA.filter(a=>!isLong(a)&&cefrOf(a)==="B1 stretch").length;
  const nLong=DATA.filter(isLong).length;
  h+=`<div class="asg-filters" role="group" aria-label="Filter assignments by level">`+
-  [["all","All "+DATA.filter(a=>!b1Locked(a)).length],["a1","A1 Review "+nA1],["a2","A2 "+nA2],...((window.__ksbB1&&window.__ksbB1.unlocked())?[["b1","B1 "+nB1f]]:[]),["long","Long-form "+DATA.filter(a=>isLong(a)&&!b1Locked(a)).length]]
-  .map(f=>`<button class="asg-chip${asgFilter===f[0]?" on":""}" data-asg-filter="${f[0]}" type="button" aria-pressed="${asgFilter===f[0]}">${f[1]}</button>`).join("")+`</div>`;
+  [["all","All open "+DATA.filter(a=>!b1Locked(a)).length],["a1","A1 Review "+nA1],["a2","A2 short "+nA2],...((window.__ksbB1&&window.__ksbB1.unlocked())?[["b1","B1 "+nB1f]]:[["b1locked","🔒 B1 "+DATA.filter(a=>b1Locked(a)).length+" ("+DATA.filter(a=>b1Locked(a)&&!isLong(a)).length+" short + "+DATA.filter(a=>b1Locked(a)&&isLong(a)).length+" long)"]]),["long","Long-form open "+DATA.filter(a=>isLong(a)&&!b1Locked(a)).length]]
+  .map(f=>`<button class="asg-chip${asgFilter===f[0]?" on":""}" data-asg-filter="${f[0]}" type="button" ${f[0]==="b1locked"?"disabled title=\"Unlocks with the B1 Entry Test\"":""} aria-pressed="${asgFilter===f[0]}">${f[1]}</button>`).join("")+`</div>`;
   const vis=a=>!b1Locked(a)&&(asgFilter==="all"||(asgFilter==="long"?isLong(a):!isLong(a)&&(asgFilter==="a1"?cefrOf(a)==="A1 Review":asgFilter==="a2"?(cefrOf(a)==="A2"||cefrOf(a)==="A2+"):cefrOf(a)==="B1 stretch")));
   const isDone=a=>passed(a.id)&&!item(a.id).draft&&!reviewDue(a.id); /* draft/review stay prominent */
   const cardHTML=(a,i)=>{
@@ -12484,8 +12496,9 @@ function capture(card,kind){
  const ko=firstText(card,[".conv-ko",".rdg-ko",".q-ko",".qsent",".asg-ko",".example .ko","#sentence",".rvbig[lang=ko]",".conv-note span[lang=ko]"]);
  let en="";
  const tr=$id("translation");
- if(kind==="builder"&&tr&&tr.dataset.en)en=redact(tr.dataset.en);
- if(!en)en=firstText(card,[".translation",".conv-en",".rdg-en",".blur-en",".example .en",".hint",".conv-note-en"]);
+ const _hiddenEn=!!card.querySelector(".blur-en:not(.revealed),.translation.blur-en-wrap:not(.revealed),[data-en-hidden]");
+ if(kind==="builder"&&tr&&tr.dataset.en&&!_hiddenEn)en=redact(tr.dataset.en);
+ if(!en&&!_hiddenEn)en=firstText(card,[".translation",".conv-en",".rdg-en",".blur-en.revealed",".example .en",".hint",".conv-note-en"]);
  en=en.replace(/^English\s*/,"").replace(/^Meant to say\s*/,"");
  const prompt=firstText(card,[".qprompt",".q-prompt",".asg-q",".rdg-q"]);
  const options=[...card.querySelectorAll(".opt,.q-opt,.asg-opt,.rdg-opt,.conv-chip")].map(b=>({
@@ -12500,7 +12513,7 @@ function capture(card,kind){
    if(el)ids[a]=redact(el.getAttribute(a)).slice(0,200);
  });
  return{screen:window.__screen||null,tab:window.__ksbTabName||null,kind,ko,en,prompt,options,feedback,context,ids,
-   answered:!!feedback||options.some(o=>o.state),text:cleanText(card)};
+   answered:!!feedback||options.some(o=>o.state),enHidden:_hiddenEn,text:_hiddenEn?cleanText(card).split(en||"\u0000").join(""):cleanText(card)};
 }
 const MAP=[
  ["builder","#sentenceBar"],["builder","#challenge"],
@@ -12518,7 +12531,7 @@ function ensureDialog(){
  if(d)return d;
  d=document.createElement("dialog");d.id="fixitDialog";
  d.innerHTML=`<h2>⚑ Report this</h2>
-  <p class="hint">Saved only in this browser. Nothing is sent anywhere. Export it from Settings when you want it fixed. The report includes the Korean and English on screen (even blurred English).</p>
+  <p class="hint">Saved only in this browser. Nothing is sent anywhere. Export it from Settings when you want it fixed. The report includes the Korean on screen. Hidden/blurred English is not included.</p>
   <div class="fixit-preview" id="fixitPreview"></div>
   <div class="fixit-reasons" id="fixitReasons">${REASONS.map(([v,t])=>`<button type="button" class="btn ghost" data-fixit-reason="${v}" aria-pressed="${v==="other"}">${t}</button>`).join("")}</div>
   <label>Note (optional)<textarea id="fixitNote" placeholder="What's wrong? (don't paste API keys)"></textarea></label>
@@ -14419,11 +14432,12 @@ function allowed(mode){
  if(["clause","modifier","story"].includes(mode)&&!b1Open())return false;
  if(free())return true;
  if(!MODES[mode])return true;
- return requiredToday().includes(mode);
+ return requiredToday().includes(mode)||(MODES[mode].days||[]).includes(nowDate().getDay());
 }
 function unlockText(mode){
  if(free())return"";
  const m=MODES[mode];if(!m)return"";
+ if(m.days.includes(nowDate().getDay()))return"today";
  for(let i=1;i<=7;i++){
   const d=addDays(nowDate(),i);
   if(d.getDay()===0||d.getDay()===6)return DAYNAME[d.getDay()]+" (weekend, free)";
@@ -18299,7 +18313,7 @@ else init();
   border-color:var(--blue)}
  #dpMoreBtn .badge{margin:0;background:var(--red-fill);color:#fff;
   border-radius:999px;font-size:.68rem;padding:1px 7px;font-weight:700}
- #dpMoreMenu{position:absolute;right:0;top:calc(100% + 6px);z-index:90;
+ #dpMoreMenu{position:absolute;right:0;top:calc(100% + 6px);z-index:90;max-height:min(70dvh,520px);overflow-y:auto;
   width:min(540px,calc(100vw - 48px));background:var(--surface);
   border:1px solid var(--border);border-radius:12px;padding:12px 14px;
   box-shadow:0 12px 32px rgba(0,0,0,.35)}
@@ -21103,7 +21117,7 @@ function paint(){
  var selTab=document.querySelector('.tab[aria-selected="true"]');
  var dpBtn=$("dpMoreBtn");
  if(dpBtn&&selTab){
-  var inBar=selTab.classList.contains("dp-show");
+  var inBar=selTab.classList.contains("dp-show")||["backup","progress"].includes(selTab.dataset.tab);
   dpBtn.classList.toggle("sel",!inBar);
   if(!inBar){if(dpBtn.getAttribute("aria-current")!=="true")dpBtn.setAttribute("aria-current","true")}
   else if(dpBtn.hasAttribute("aria-current"))dpBtn.removeAttribute("aria-current");
@@ -21630,7 +21644,7 @@ paint();
 <style id="live-bugs2-css">
 .contrib{width:100%;justify-content:space-between}
 #side [data-screen].on{box-shadow:inset 3px 0 0 var(--blue)}
-#side .navitem:hover,#bottomnav button:hover{background:var(--surface-2)!important}
+#side .navitem:hover,#side .side-link:hover,#bottomnav button:hover{background:var(--surface-2)!important}
 #side .navitem.on,#bottomnav button.on{background:var(--surface-3)!important}
 #settingsBtn.on{background:var(--surface-3)!important;color:var(--blue);box-shadow:inset 0 -3px 0 var(--blue)}
 </style>
@@ -21686,16 +21700,7 @@ document.addEventListener("click",function(e){
  },120);
 },true);
 window.addEventListener("hashchange",queue);
-setInterval(function(){
- try{
-  var ps=document.getElementById("pstats"),sch=window.__ksbSchedule;
-  if(!ps||!sch||!sch.requiredToday().includes("predict"))return;
-  var d=sch.nowDate(),k=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
-  var rec=(sch.state().days[k]||{}),done=sch.doneToday("predict")?10:Math.min(10,(rec.counts&&rec.counts.predict)||0);
-  var want="Today "+done+"/10"+(done>=10?" \u2713":"")+" \u00b7 ";
-  if(ps.textContent.indexOf(want)!==0)ps.textContent=want+ps.textContent.replace(/^Today \d+\/10( \u2713)? \u00b7 /,"");
- }catch(e){}
-},2000);
+
 paint();
 })();
 </script>
@@ -21743,5 +21748,51 @@ clampCourse();
 .blur-en-wrap:focus-within{filter:blur(5px)!important}
 .blur-en-wrap:focus{outline:2px solid var(--blue);outline-offset:2px}
 </style>
+
+<style id="live-bugs4-css">#dpMoreMenu{max-width:calc(100vw - 24px)}</style>
+<script id="live-bugs4-js">(function(){"use strict";
+var GROUP={diary:"Writing",fix:"Grammar & Story",game:"Extras",strengths:"Extras",progress:"Extras",backup:"Extras",predict:"Grammar & Story",clause:"Grammar & Story",modifier:"Grammar & Story",story:"Grammar & Story"};
+function regroup(menu,labelSel,itemSel){
+ if(!menu)return;var items=[].slice.call(menu.querySelectorAll(itemSel));if(!items.length)return;
+ var groups={},order=[];
+ items.forEach(function(b){var g=GROUP[b.dataset.tab]||"Core Practice";if(!groups[g]){groups[g]=[];order.push(g)}groups[g].push(b)});
+ menu.querySelectorAll(labelSel).forEach(function(x){x.remove()});
+ order.sort(function(a,b){return ["Core Practice","Writing","Grammar & Story","Extras"].indexOf(a)-["Core Practice","Writing","Grammar & Story","Extras"].indexOf(b)});
+ order.forEach(function(g){var lab=document.createElement("div");lab.className=labelSel.slice(1);lab.textContent=g;menu.appendChild(lab);
+  var grid=document.createElement("div");grid.className=menu.id==="dpMoreMenu"?"dp-grid":"mp-grid";menu.appendChild(grid);
+  groups[g].forEach(function(b){grid.appendChild(b)})});
+}
+function fixMore(){regroup(document.getElementById("dpMoreMenu"),".dp-group-label",".dp-item");
+ var sheet=document.querySelector(".mp-body");if(sheet)regroup(sheet,".mp-group-label",".mp-chip,button[data-tab]");}
+function navClean(){
+ var cur=window.__screen||"home",tab=window.__ksbTabName;
+ document.querySelectorAll("#side [data-screen]").forEach(function(b){
+  var on=b.dataset.screen===cur;if(cur==="practice"&&(tab==="progress"||tab==="backup"))on=false;
+  if(b.classList.contains("on")!==on)b.classList.toggle("on",on)});
+ var bk=document.getElementById("backupBtn");if(bk)bk.classList.toggle("on",cur==="practice"&&tab==="backup");
+ var st=document.querySelector("#side [data-stats]");if(st)st.classList.toggle("on",cur==="practice"&&tab==="progress");
+}
+function recovery(){
+ try{var saved=JSON.parse(localStorage.getItem("ksb_saved")||"[]");if(saved.length)return;
+  var snaps=JSON.parse(localStorage.getItem("ksb_snaps")||"[]");
+  var hit=(snaps||[]).find(function(x){return x&&x.d&&Array.isArray(x.d.saved)&&x.d.saved.length});
+  var host=document.getElementById("slist");if(!host||document.getElementById("savedRecovery"))return;
+  var li=document.createElement("li");li.id="savedRecovery";li.className="empty-saved";
+  li.innerHTML=hit?("Found "+hit.d.saved.length+" saved sentence(s) in a snapshot. "):"No saved sentences found in snapshots. ";
+  if(hit){var b=document.createElement("button");b.className="btn sm primary";b.type="button";b.textContent="Restore saved sentences";
+   b.onclick=function(){var cur=[];try{cur=JSON.parse(localStorage.getItem("ksb_saved")||"[]")}catch(e){}
+    var ids=new Set(cur.map(function(x){return x.id||x.ko+"|"+x.en}));
+    hit.d.saved.forEach(function(x){if(x&&x.ko&&!ids.has(x.id||x.ko+"|"+x.en))cur.push(x)});
+    localStorage.setItem("ksb_saved",JSON.stringify(cur));location.reload()};
+   li.appendChild(b)}
+  host.appendChild(li)}catch(e){}
+}
+var t=null;function queue(){clearTimeout(t);t=setTimeout(function(){fixMore();navClean();recovery()},80)}
+new MutationObserver(queue).observe(document.body,{childList:true,subtree:true});
+document.addEventListener("click",queue,true);window.addEventListener("hashchange",queue);
+window.addEventListener("pageshow",function(e){if(e.persisted){try{var b=window.__ksbSyncBridge;if(b&&b.collect&&b.merge&&b.applyInPlace){var local=b.collect();b.applyInPlace(b.merge(local,local))}}catch(_){}queue()}});
+queue();
+})();
+</script>
 </body>
 </html>
