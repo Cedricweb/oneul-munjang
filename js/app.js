@@ -1966,7 +1966,7 @@ function micErrMsg(code){
  }
 }
 function micUnsupportedMsg(){
- if(location.protocol==="file:")return "Voice input needs the launcher version (localhost), not the file opened directly. Keyboard still works.";
+ if(location.protocol==="file:")return "Voice input needs the hosted app, not a local file opened directly. Keyboard still works.";
  return "Voice input isn't supported in this browser — try Chrome or Edge. Keyboard still works.";
 }
 function wireMic(root,composer,onChange){

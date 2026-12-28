@@ -1643,6 +1643,10 @@ function switchTab(name,focus){
  if(name==="read"&&!rd)newRead();
  if(name==="story"&&window.__ksbStoryStart)window.__ksbStoryStart();
  if(name==="fix"&&!fx)newFix();
+ if(name==="diary"&&window.__ksbABG)window.__ksbABG.renderDiary();
+ if(name==="clause"&&window.__ksbClause&&!document.getElementById("clauseBox").dataset.started){document.getElementById("clauseBox").dataset.started=1;window.__ksbClause()}
+ if(name==="modifier"&&window.__ksbModifier&&!document.getElementById("modifierBox").dataset.started){document.getElementById("modifierBox").dataset.started=1;window.__ksbModifier()}
+ if(name==="progress"&&window.__ksbABG)setTimeout(()=>window.__ksbABG.injectProgress(true),60);
  window.__ksbTabName=name;if(window.__ksbPaintNav)window.__ksbPaintNav();
  return true;
 }

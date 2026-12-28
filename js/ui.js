@@ -162,12 +162,13 @@ function bars(rows,field,unit,name){
  if(!max)return '<p class="ui-empty">No data yet — this fills in as you study.</p>';
  var tot=0;rows.forEach(function(r){tot+=r[field];});
  var today=rows[rows.length-1][field];
+ var u=function(n){return n===1?unit.replace(/s$/,""):unit};
  var h='<div class="ui-bars" role="img" aria-label="'+name+', last 14 days: total '+
-  tot+' '+unit+', highest day '+max+' '+unit+', today '+today+' '+unit+'">';
+  tot+' '+u(tot)+', highest day '+max+' '+u(max)+', today '+today+' '+u(today)+'">';
  rows.forEach(function(r){
   var pct=Math.max(2,Math.round(r[field]/max*100));
   h+='<div class="ui-bar'+(r.today?" today":"")+'" style="height:'+pct+'%" title="'+
-   r.k+(r.today?" (today)":"")+": "+r[field]+" "+unit+'">'+(r[field]?'<span>'+r[field]+"</span>":"")+"</div>";
+   r.k+(r.today?" (today)":"")+": "+r[field]+" "+u(r[field])+'">'+(r[field]?'<span>'+r[field]+"</span>":"")+"</div>";
  });
  h+='</div><div class="ui-xlabels" aria-hidden="true">';
  rows.forEach(function(r){h+="<i>"+r.label+"</i>";});

@@ -1365,7 +1365,7 @@ function mountPlayer(a,watchNo){
    <small>Streams from YouTube · ${E(a.channel)} · video loads only when you tap</small></span>
   </button></div><div id="asgPlayerMsg"></div>`;
  $id("asgLoadBtn").onclick=async()=>{
-  if(location.protocol==="file:"){playerMsg(a,"YouTube blocks embedded players on local files (error 153) — start the app with the localhost launcher (Start-oneul.bat) and the segment plays right here. Or open it on YouTube, watch it there, then tick the box and continue.");return}
+  if(location.protocol==="file:"){playerMsg(a,"YouTube blocks embedded players on local files (error 153) — open the hosted app and the segment plays right here. Or open it on YouTube, watch it there, then tick the box and continue.");return}
   if(!online()){playerMsg(a,"You're offline — this section needs internet. Reconnect and tap again.");return}
   box.querySelector(".asg-player").innerHTML=`<div id="asgYt"></div>`;
   const ok=await loadAPI();
@@ -1424,7 +1424,7 @@ function playerError(a,code){
  playerMsg(a,blocked
   ?"This video blocks embedded playback. No problem — open the segment on YouTube, watch it there, then tick the box and continue here."
   :code===153
-  ?"YouTube blocked the embedded player (error 153) because it can't identify this page. Start the app with the localhost launcher (Start-oneul.bat) and it plays right here — or open the segment on YouTube, watch it there, then tick the box and continue."
+  ?"YouTube blocked the embedded player (error 153) because it can't identify this page. Open the hosted app and it plays right here — or open the segment on YouTube, watch it there, then tick the box and continue."
   :"The embedded player hit an error"+(code?" (code "+code+")":"")+". Open the segment on YouTube, watch it there, then tick the box and continue here.");
 }
 function loopWindow(a){
@@ -2085,7 +2085,7 @@ function friendlyAIError(err){
 function onlineAvailable(){
   const p=prefs();
   if(p.mode==="offline")return{ok:false,why:"offline mode"};
-  if(location.protocol==="file:")return{ok:false,why:"online AI needs the launcher (file:// blocks it)"};
+  if(location.protocol==="file:")return{ok:false,why:"online AI needs the hosted app (file:// blocks it)"};
   if(!navigator.onLine)return{ok:false,why:"no internet connection"};
   if(!getKey(p.provider)){let raw="";try{raw=localStorage.getItem("ksb_conv_key_"+p.provider)||""}catch(e){}return{ok:false,why:raw?"saved API key looks invalid — re-paste only the key in Settings":"no API key saved (Settings)"}}
   return{ok:true,why:"online AI ready"};
@@ -2431,7 +2431,7 @@ function renderSettings(){
     </div></div>
    <div class="setrow"><div class="sl"><b>${E(prov.label)} API key</b>
      <small>${has?"Saved on this device •••• — enter a new key to replace it.":"No key saved yet."}
-     The key is stored only in this browser, never in the app file, and is <b>never included in backups</b> or snapshots. It survives backup import and progress reset; remove it here any time.</small></div>
+     The key is stored only in this browser, never in the app itself, and is <b>never included in backups</b> or snapshots. It survives backup import and progress reset; remove it here any time.</small></div>
     <input type="password" id="convKeyInput" autocomplete="off" placeholder="${has?"•••••••• (saved)":"Paste API key"}" aria-label="${E(prov.label)} API key" style="flex:1;min-width:160px">
     <button class="btn sm primary" type="button" id="convKeySave">Save key</button>
     ${has?`<button class="btn sm ghost danger" type="button" id="convKeyClear">Remove key</button>`:""}

@@ -1108,7 +1108,7 @@ function wireBench(){
  const clipBtn=$id("benchClipBtn");
  if(clipBtn)clipBtn.onclick=()=>{
   if(location.protocol==="file:"){
-   $id("benchClip").innerHTML=`<button type="button" id="benchClipBtn">Open via the launcher (Start-oneul) to play the clip — YouTube blocks local files.</button>`;
+   $id("benchClip").innerHTML=`<button type="button" id="benchClipBtn">Open the hosted app to play the clip — YouTube blocks local files.</button>`;
    wireBench();return;
   }
   benchClipLoaded=true;
@@ -1200,12 +1200,15 @@ function queueInject(){
 }
 
 /* ---------- wiring ---------- */
-document.addEventListener("click",e=>{
- const t=e.target.closest&&e.target.closest("[data-tab]");
- if(!t)return;
- if(t.dataset.tab==="diary")renderDiary();
- if(t.dataset.tab==="progress")queueInject();
-});
+function renderActiveTab(){
+ const tab=window.__ksbTabName||(location.hash.match(/^#practice\/(\w+)/)||[])[1];
+ if(tab==="diary")renderDiary();
+ if(tab==="progress")queueInject();
+ if(tab==="clause"&&window.__ksbClause&&!document.getElementById("clauseBox").dataset.started){document.getElementById("clauseBox").dataset.started=1;window.__ksbClause()}
+ if(tab==="modifier"&&window.__ksbModifier&&!document.getElementById("modifierBox").dataset.started){document.getElementById("modifierBox").dataset.started=1;window.__ksbModifier()}
+}
+window.addEventListener("hashchange",()=>setTimeout(renderActiveTab,0));
+renderActiveTab();
 /* record new long-form results as they land (finishRun writes lastAt) */
 setInterval(()=>{try{seedUnderstood()}catch(e){}},20000);
 /* Home benchmark card: re-inject after dashboard re-renders (observer) and
@@ -1638,13 +1641,13 @@ function debtHTML(){
   return "since "+k+(d>0?" ("+d+" day"+(d===1?"":"s")+" ago)":"")};
  const rows=info.rows.map(r=>`<li><span class="debt-mode">${E(modeLabel(r.mode))} ×${r.debtLeft}</span>
   <span class="debt-meta">carried ${E(age(r.since))} · ${r.remaining} left for this mode today</span>
-  <button class="btn sm" type="button" data-sched-go="${E(r.mode)}">Clear it</button></li>`).join("");
- return `<div class="debt-box" id="debtView"><h3>Missed-work debt</h3>
+  <button class="btn sm" type="button" data-sched-go="${E(r.mode)}">Do it</button></li>`).join("");
+ return `<div class="debt-box" id="debtView"><h3>Carried over</h3>
   <p><span class="debt-total">${info.debtTotal} carried session${info.debtTotal===1?"":"s"}</span>
   <span class="debt-meta"> · ${info.todayNew} new left today · ${info.remainingTotal} left in total.
-  Sessions done today pay debt first.</span></p>
+  Sessions done today count toward carried work first.</span></p>
   <ul class="debt-rows">${rows}</ul>
-  <p class="debt-meta">If nothing is cleared before ${E(info.tomorrowName)}, it starts with ${info.forecast} item${info.forecast===1?"":"s"} (${info.remainingTotal} carried + ${info.tomorrowNew} new). Missed items keep moving until done — no silent forgiveness.</p></div>`;
+  <p class="debt-meta">If none of it is done before ${E(info.tomorrowName)}, it starts with ${info.forecast} item${info.forecast===1?"":"s"} (${info.remainingTotal} left today + ${info.tomorrowNew} new). Anything still unfinished moves to the next weekday.</p></div>`;
 }
 function todayHTML(){
  const d=nowDate(),day=d.getDay(),rec=todayRec();
@@ -1657,11 +1660,11 @@ function todayHTML(){
  let head,body,actions="";
  if(isWeekend()){
   head="Weekend — everything unlocked";
-  body=`<p class="abg-en">No schedule today. Do anything, or nothing.${carry.length?" Debt below can be cleared today, or it moves to Monday.":""}</p>${carryNote}${needList}`;
+  body=`<p class="abg-en">No schedule today. Do anything, or nothing.${carry.length?" Carried work below can be done today, or it moves to Monday.":""}</p>${carryNote}${needList}`;
   if(requiredToday().length)actions=`<div class="actions">${requiredToday().map(modeBtn).join("")}</div>`;
  }else if(skipped()){
   head=DAYNAME[day]+" skipped — everything unlocked today";
-  body=`<p class="abg-en">Schedule resumes next weekday. Unfinished required sessions carry over — nothing is forgiven.</p>${carryNote}${needList}`;
+  body=`<p class="abg-en">Schedule resumes next weekday. Unfinished required sessions carry over to the next weekday.</p>${carryNote}${needList}`;
   actions=`<div class="actions">${requiredToday().map(modeBtn).join("")}</div>`;
  }else{
   const allDone=requiredToday().every(m=>doneToday(m));
@@ -1669,7 +1672,7 @@ function todayHTML(){
   body=`<p class="abg-en">Other scheduled modes stay locked today. Always open: dictation, 과제 (required Thu; Long-form Tue), B1 Entry Test, Saved, Stats, Strengths, Backup.</p>${carryNote}${needList}`;
   actions=`<div class="actions">${requiredToday().map(modeBtn).join("")}
     <button class="btn ghost" type="button" id="schedSkipBtn">Skip today</button></div>
-    <p class="hint skip-note">Skip unlocks today's schedule locks only. Unfinished required work carries to the next weekday — nothing is forgiven.</p>`;
+    <p class="hint skip-note">Skip unlocks today's schedule locks only. Unfinished required work carries to the next weekday.</p>`;
  }
  const bench=d.getDate()===1
   ?`<p class="abg-note">📅 Monthly benchmark is today — it's on this Home screen below.</p>`
@@ -1782,7 +1785,7 @@ function openSkip(){
   modal.innerHTML=`<div class="sched-backdrop" data-sched-cancel></div>
    <div class="sched-dialog" role="dialog" aria-modal="true" aria-labelledby="schedSkipTitle">
     <h2 id="schedSkipTitle">Skip today?</h2>
-    <p class="abg-en">This unlocks today's schedule locks only — B1 content stays locked until the B1 Entry Test is passed. Unfinished required sessions carry to the next weekday; nothing is forgiven. You can still do them today.</p>
+    <p class="abg-en">This unlocks today's schedule locks only — B1 content stays locked until the B1 Entry Test is passed. Unfinished required sessions carry to the next weekday. You can still do them today.</p>
     <p class="abg-en">Type exactly:</p>
     <p class="sched-phrase">${SKIP_PHRASE}</p>
     <input id="schedSkipInput" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Type the confirmation phrase">
