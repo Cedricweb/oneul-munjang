@@ -552,6 +552,11 @@ body.reducemotion .story-bubble{animation:none!important}
 
 
 .abg-card{background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:18px;margin:12px auto;max-width:780px}
+.diary-typebox{max-width:none;margin:14px 0;text-align:left}
+#diaryOut{box-sizing:border-box;width:100%;min-height:104px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface-2);padding:12px 14px;font-size:1.35rem;font-weight:600;line-height:1.55;text-align:left;cursor:text;overflow-wrap:anywhere}
+#diaryOut:hover{border-color:var(--muted)}
+#diaryOut:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-color:var(--focus)}
+#diaryOut .typeout-ph{font-size:1rem;font-weight:400;color:var(--muted)}
 .abg-card h3{margin:0 0 6px}
 .abg-ko{font-size:1.35rem;line-height:1.6;overflow-wrap:anywhere}
 .abg-prompt{font-size:1.5rem;line-height:1.55}

@@ -804,7 +804,7 @@ function renderDiary(){
   <div class="abg-week">${dots}<span class="abg-en">${w.count} this week${doneToday?" · done today ✓":""} · no catch-up, no guilt</span></div>
   ${lowEnjoy?`<p class="abg-note">Last two diary sessions felt like a chore. Shrink it: 2 sentences counts, or skip this week — the enjoyable core matters more.</p>`:""}
   ${reuse?`<div class="abg-sent"><p class="abg-note" style="margin:0">${reuse.age?`♻️ 7-day check — chunk from ${reuse.age} days ago (${fmtDate(reuse.at)}). Can you reuse part of it in a new sentence today?`:`Reuse this chunk from ${fmtDate(reuse.at)} if it fits:`}</p><p class="abg-ko" lang="ko" style="margin:4px 0">${E(reuse.ko)}</p></div>`:""}
-  <div class="typebox"><div class="typeout" id="diaryOut" lang="ko" tabindex="0" aria-label="Your diary sentences. Use the keyboard below, the mic, or your physical keyboard."></div></div>
+  <div class="typebox diary-typebox"><div class="typeout diary-input" id="diaryOut" lang="ko" tabindex="0" role="textbox" aria-multiline="true" aria-placeholder="Write your diary sentences here…" aria-label="Your diary sentences. Use the keyboard below, the mic, or your physical keyboard."><span class="hint typeout-ph">Write your diary sentences here…</span></div></div>
   <div class="actions" style="justify-content:center">
    <button class="btn primary" id="diaryCheck" type="button">Check my sentences</button>
    ${onlineKey()?`<button class="btn" id="diaryOnline" type="button">Online correction</button>`:""}
@@ -815,7 +815,7 @@ function renderDiary(){
  </div>`;
  box.innerHTML=h;
  if(!composer)composer=app().makeComposer();
- const paint=()=>{const o=$id("diaryOut");if(o)o.innerHTML=app().typeOutHTML(composer)};
+ const paint=()=>{const o=$id("diaryOut");if(o)o.innerHTML=app().typeOutHTML(composer,"Write your diary sentences here…")};
  paint();
  /* keyboard + mic */
  const kb=document.createElement("div");
@@ -1214,7 +1214,7 @@ setInterval(()=>{try{seedUnderstood()}catch(e){}},20000);
 /* Home benchmark card: re-inject after dashboard re-renders (observer) and
    when the date rolls over to/from the 1st while the app stays open. */
 setInterval(()=>{try{injectHomeBenchmark(false)}catch(e){}},60000);
-window.__ksbABG={renderDiary,correctSentence,splitSentences,seedUnderstood,ladderStage,softDemotion,reuseChunk7,chunkReused,state,injectProgress,injectHomeBenchmark,benchInfo,benchHomeHTML,benchHistoryHTML,setDraft(t){if(!composer)composer=app().makeComposer();composer.set(t);const o=$id("diaryOut");if(o)o.innerHTML=app().typeOutHTML(composer)}};
+window.__ksbABG={renderDiary,correctSentence,splitSentences,seedUnderstood,ladderStage,softDemotion,reuseChunk7,chunkReused,state,injectProgress,injectHomeBenchmark,benchInfo,benchHomeHTML,benchHistoryHTML,setDraft(t){if(!composer)composer=app().makeComposer();composer.set(t);const o=$id("diaryOut");if(o)o.innerHTML=app().typeOutHTML(composer,"Write your diary sentences here…")}};
 })();
 
 

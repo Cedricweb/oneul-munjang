@@ -2,7 +2,7 @@
 /* 오늘의 문장 — Gemini TTS (gemini-3.8-flash-tts), browser-direct, no server.
    Audio is generated only when needed and cached in IndexedDB by model+voice+text.
    The API key lives only in this browser's localStorage (Settings), never in
-   this file, backups, snapshots or logs. No embedded speech clips remain. */
+   the app itself, backups, snapshots or logs. No embedded speech clips remain. */
 (function(global){
  "use strict";
  var MODEL="gemini-3.8-flash-tts", FALLBACK_MODEL="gemini-3.8-flash-lite-tts";
@@ -1461,7 +1461,7 @@ function renderSettings(){
    ${segCtl("audioSpeed",[[0.75,"0.75×"],[0.9,"0.9×"],[1,"1×"],[1.2,"1.2×"]],window.__ksbAudioSpeed())}</div>
   <div class="setrow"><div class="sl"><b>Gemini TTS voice (optional)</b><small>Model gemini-3.8-flash-tts. Only used in Gemini mode or as fallback. Generated clips are cached in this browser and keep working offline.</small></div>
    <select id="ttsVoice" aria-label="Gemini TTS voice">${(window.KoreanAudio?KoreanAudio.voices:["Kore"]).map(v=>`<option value="${v}"${window.KoreanAudio&&KoreanAudio.getVoice()===v?" selected":""}>${v}</option>`).join("")}</select></div>
-  <div class="setrow"><div class="sl"><b>Gemini API key (optional)</b><small>Stored only in this browser. Never included in backups, snapshots or this file. Not needed for the built-in voice. Without any available audio, listening questions do not count as wrong.</small></div>
+  <div class="setrow"><div class="sl"><b>Gemini API key (optional)</b><small>Stored only in this browser. Never included in backups, snapshots or the app itself. Not needed for the built-in voice. Without any available audio, listening questions do not count as wrong.</small></div>
    <input type="password" id="ttsKey" autocomplete="off" placeholder="${window.KoreanAudio&&KoreanAudio.getKey()?"Key saved":"Paste key"}" aria-label="Gemini API key">
    <button class="btn sm" id="ttsKeySave" type="button">Save key</button>
    <button class="btn sm ghost" id="ttsKeyClear" type="button">Clear</button><button class="btn sm" id="ttsTest" type="button">Test audio</button><small id="ttsTestOut" role="status"></small></div>
@@ -2120,8 +2120,10 @@ function wireKeyboard(rootId,composer,onChange){
   sfx.click();onChange();
  });
 }
-function typeOutHTML(composer){
- return `${esc(composer.committed)}<span class="comp">${esc(composer.composing)}</span>`||'<span class="hint">Type here…</span>';
+function typeOutHTML(composer,placeholder){
+ if(!composer.committed&&!composer.composing)
+  return `<span class="hint typeout-ph">${esc(placeholder||"Type here…")}</span>`;
+ return `${esc(composer.committed)}<span class="comp">${esc(composer.composing)}</span>`;
 }
 
 /* ---------- speaking shadowing (offline record & compare) ---------- */
