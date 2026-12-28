@@ -5012,13 +5012,14 @@ window.timeHTML=function(){
  ${keys.length?`<details><summary>Day by day</summary><ul class="slist">${keys.map(k=>`<li class="sitem"><span>${esc(k)}</span><b>${esc(fmt(window.__ksbDayMinutes(k)*60000))}</b></li>`).join("")}</ul></details>`:""}</div>`;
 };
 let lastAct=Date.now(),lastTick=Date.now(),lastSave=Date.now();
-["pointerdown","keydown","touchstart","focusin"].forEach(e=>window.addEventListener(e,()=>{lastAct=Date.now()},{passive:true,capture:true}));
+["pointerdown","keydown","touchstart","focusin","wheel","scroll","pointermove"].forEach(e=>window.addEventListener(e,()=>{lastAct=Date.now()},{passive:true,capture:true}));
 function tick(force){
  const now=Date.now(),dt=Math.min(now-lastTick,15000);lastTick=now;
  if(!document.hidden&&now-lastAct<60000&&dt>0){const T=tm(),k=dayKey(now);T.days[k]=(T.days[k]||0)+dt;try{const sd=prog.meta&&prog.meta.b1plus&&prog.meta.b1plus.study;if(sd&&sd.days){const cur=sd.days[k]||(sd.days[k]={auto:0,manual:0});cur.auto=Math.max(+cur.auto||0,Math.round(T.days[k]/1000))}}catch(e){}}
  if(force||now-lastSave>=20000){lastSave=now;if(!window.__reloading){try{saveProg()}catch(e){}}}
  document.querySelectorAll("[data-tm]").forEach(el=>{const w=el.dataset.tm;el.textContent=fmt(w==="total"?totalMs():w==="today"?window.__ksbDayMinutes(window.__ksbAmsToday())*60000:sinceMs(w==="week"?7:30))});
-}
+ try{if(window.__ksbB1Plus&&window.__ksbB1Plus.refreshStudyUI)window.__ksbB1Plus.refreshStudyUI()}catch(e){}
+} /* live-polish2b */
 window.ksbTick=tick;
 tm().sessions++;saveProg();
 setInterval(()=>tick(false),5000);
@@ -5682,7 +5683,7 @@ const NAV=[["home","Home"],["course","Course"],["assignments","과제"],["conver
 const HUBS=[
  ["home","Home",[["home","Home"]]],
  ["learn","Learn",[["course","Course"],["build","Build"]]],
- ["practice","Practice",[["practice","Recommended"],["conversation","대화"],["reading","읽기"],["assignments","과제"]]],
+ ["practice","Practice",[["practice","Practice"],["conversation","대화"],["reading","읽기"],["assignments","과제"]]],
  ["progress","Progress",[["saved","Saved"],["stats","Stats"]]]
 ];
 let curScreen="home";
@@ -5788,7 +5789,7 @@ function paintStats(){
  const sc=$id("navSavedCount");if(sc)sc.textContent=saved.length||"";
  $id("sideXp").innerHTML=`<div class="lv">Level ${lv.level}</div>
   <div class="meter xp" role="progressbar" aria-label="XP progress" aria-valuemin="0" aria-valuemax="${lv.need}" aria-valuenow="${lv.into}"><i style="width:${Math.round(lv.into/lv.need*100)}%"></i></div>
-  <div class="cap">${lv.need-lv.into} XP to Level ${lv.level+1} · ${streakDisplay(m)}-day streak</div>`;
+  <div class="cap">${lv.need-lv.into} XP to Level ${lv.level+1} · daily streak ${streakDisplay(m)}</div>`;
  const lb=+store.get("ksb_lastbackup")||0;
  $id("backupWhen").textContent=lb?(window.__ksbAmsKey?window.__ksbAmsKey(lb):new Date(lb).toISOString().slice(0,10)).slice(5):"never";
  const _bb=$id("backupBtn");
@@ -5964,7 +5965,7 @@ function contribGrid(weeks,homeRecorded){window.__ksbContribGrid=contribGrid;
   /* Progress: unchanged full grid, every week and day in range. */
   let cells="";
   for(let w=0;w<weeks;w++)cells+=weekHTML(w).html;
-  return `<div class="contrib" role="group" aria-label="Activity, last ${weeks} weeks">${cells}</div>${legend}`;
+  return `<div class="contrib-cap">Activity · last ${weeks} weeks</div><div class="contrib" role="group" aria-label="Activity, last ${weeks} weeks">${cells}</div>${legend}`;
  }
  /* Home only: contiguous weeks from one week before the first recorded
     activity in range through the current week. Empty weeks between
@@ -5974,7 +5975,8 @@ function contribGrid(weeks,homeRecorded){window.__ksbContribGrid=contribGrid;
  for(let w=0;w<weeks;w++)rendered.push(weekHTML(w));
  const first=rendered.findIndex(r=>r.recordedDays>0);
  if(first<0){
-  return `<div class="contrib" role="group" aria-label="Recorded activity, none in the last ${weeks} weeks" data-active-weeks="0" data-recorded-days="0" data-shown-weeks="0"></div><p class="hint" style="margin:4px 0">No recorded activity in the last ${weeks} weeks yet.</p>${legend}`;
+  const emptyCells=weekHTML(weeks-2).html+weekHTML(weeks-1).html;
+  return `<div class="contrib-cap">Recorded activity · none yet</div><div class="contrib" style="--cg:17px" role="group" aria-label="Recorded activity, none in the last ${weeks} weeks" data-active-weeks="0" data-recorded-days="0" data-shown-weeks="2">${emptyCells}</div><p class="hint" style="margin:4px 0">No recorded activity yet — a short session today starts the grid.</p>${legend}`;
  }
  let cells=weekHTML(first-1).html; /* the one pre-first week */
  let activeWeeks=0,recordedDays=0;
@@ -5984,7 +5986,8 @@ function contribGrid(weeks,homeRecorded){window.__ksbContribGrid=contribGrid;
  }
  const shownWeeks=weeks-first+1;
  const label=`Recorded activity, ${recordedDays} day${recordedDays===1?"":"s"} across ${activeWeeks} week${activeWeeks===1?"":"s"} in the last ${weeks} weeks, starting one week before the first recorded activity through the current week`;
- return `<div class="contrib" role="group" aria-label="${label}" data-active-weeks="${activeWeeks}" data-recorded-days="${recordedDays}" data-shown-weeks="${shownWeeks}">${cells}</div>${legend}`;
+  const cg=shownWeeks<=4?17:shownWeeks<=8?15:shownWeeks<=14?13:11;
+  return `<div class="contrib-cap">Recorded activity · ${shownWeeks} week${shownWeeks===1?"":"s"} shown</div><div class="contrib" style="--cg:${cg}px" role="group" aria-label="${label}" data-active-weeks="${activeWeeks}" data-recorded-days="${recordedDays}" data-shown-weeks="${shownWeeks}">${cells}</div>${legend}`;
 }
 /* Contribution grid hover/tap/focus tooltip: date · minutes only. */
 (function(){
@@ -6018,7 +6021,7 @@ function currentSentenceKo(){
  try{const a=activeSel();return isComplete(a)?plain(buildTokens(tense,a),true):""}catch(e){return""}
 }
 function resumeAge(t){if(!t)return"";const d=Date.now()-t;if(d<36e5)return Math.max(1,Math.round(d/60000))+" min ago";if(d<864e5)return Math.round(d/36e5)+" h ago";return Math.round(d/864e5)+" days ago"}
-function resumeRowsHTML(){
+function resumeRowsHTML(exclude){
  const rows=[];
  const push=(surface,title,detail,updatedAt)=>rows.push({surface,title,detail,updatedAt:updatedAt||0});
  try{const r=prog.resume;if(r&&Array.isArray(r.plan)&&r.plan.length)push("session","Recommended session",Math.min(r.i||0,r.plan.length)+" of "+r.plan.length+" done",r.updatedAt||r.startedAt)}catch(e){}
@@ -6027,6 +6030,10 @@ function resumeRowsHTML(){
  [["course",window.__ksbCourse],["assignments",window.__ksbAssignments],["conversation",window.__ksbConversation],["reading",window.__ksbReading]].forEach(([surface,mod])=>{
   try{const info=mod&&mod.resumeInfo&&mod.resumeInfo();if(info)push(surface,info.title,info.detail,info.updatedAt)}catch(e){}});
  rows.sort((a,b)=>b.updatedAt-a.updatedAt);
+ const _modeOf={session:"session",builder:"build",course:"course",assignments:"assignments",conversation:"conversation",reading:"reading"};
+ const _sch=window.__ksbSchedule;
+ const kept=rows.filter(r=>r.surface!==exclude&&(!_sch||_sch.free()||_sch.allowed(_modeOf[r.surface])));
+ rows.length=0;rows.push(...kept);
  if(!rows.length)return"";
  return `<div class="resume-list">${rows.map(r=>{const stale=r.updatedAt&&Date.now()-r.updatedAt>7*864e5;
   return `<div class="resume-row"><span><b>${esc(r.title)}</b><small>${esc(r.detail||"")}${r.updatedAt?" · "+resumeAge(r.updatedAt):""}${stale?" · untouched over a week":""}</small></span>
@@ -6096,14 +6103,14 @@ function renderDashboard(){
  _grid.innerHTML=`
  <div class="card wide continue-card"><span class="eyebrow">Continue</span><h2>${contTitle}</h2>${contBody}
   <div class="actions"><button class="btn speak" data-dash="${contAct}" type="button">${contBtn}</button>
-  <button class="btn ghost" data-dash="build" type="button">Build a sentence</button></div>${resumeRowsHTML()}</div>
+  <button class="btn ghost" data-dash="build" type="button">Build a sentence</button></div>${resumeRowsHTML(contAct==="resume"?"session":contAct==="build"?"builder":contAct)}</div>
  <div class="card"><span class="eyebrow">Course · Lessons 26–33 + B1 Entry Test</span><h2>School mode</h2><p>${window.__ksbCourse?window.__ksbCourse.dashSub():"Lessons 26–33, then the B1 Entry Test to unlock B1."}</p><div class="actions"><button class="btn speak" data-dash="course" type="button">Open course</button></div>
     <div class="card"><span class="eyebrow">과제</span><h3>Listening 과제</h3><p class="sub" id="dashAssignmentsSub">${(()=>{const D=window.__KSB_ASSIGNMENTS||[];const tot=D.length||82;const lk=D.filter(a=>b1LockedAssignment(a)).length||(b1.unlocked?0:16);
  const nA2=D.filter(a=>a.cefr==="A2").length;
  return tot+" segments · "+nA2+" at A2"+(lk?" · 🔒 "+lk+" B1":"")})()}</p><button class="btn primary" data-dash="assignments">Open 과제</button></div></div>
  <div class="card"><span class="eyebrow">대화 연습 · daily conversation</span><h2>Talk like a native</h2><p>${window.__ksbConversation?window.__ksbConversation.dashSub():"Café, store, friend, directions, shopping, doctor — mic first, offline or online AI."}</p><div class="actions"><button class="btn primary" data-dash="conversation" type="button">Start talking</button></div></div>
   <div class="card"><span class="eyebrow">읽기 · reading</span><h2>Read a little Korean</h2><p>${window.__ksbReading?window.__ksbReading.dashSub():"Short graded stories, tap a word for its meaning."}</p><div class="actions"><button class="btn primary" data-dash="reading" type="button">Start reading</button></div></div>
-  <div class="card"><span class="eyebrow">Recommended for you</span><h2>${SET.sessionLen===8?"~2":SET.sessionLen===20?"~5":"~3"} minutes · ${SET.sessionLen} items</h2>${(()=>{try{const sch=window.__ksbSchedule;return sch&&!sch.free()&&sch.requiredToday().some(m=>!sch.doneToday(m))?'<p class="hint">🔒 Weekday: finish today\'s required work first — Recommended opens after, or on the weekend.</p>':""}catch(e){return ""}})()}
+  <div class="card"><span class="eyebrow">Recommended for you</span><h2>${SET.sessionLen===8?"~2":SET.sessionLen===20?"~5":"~3"} minutes · ${SET.sessionLen} items</h2>${(()=>{try{const sch=window.__ksbSchedule;return sch&&!sch.free()&&sch.requiredToday().some(m=>!sch.doneToday(m))?'<p class="hint">🔒 Weekday: Recommended is locked until Saturday — today\'s required modes are open in Practice.</p>':""}catch(e){return ""}})()}
   <button class="rec-row" data-dash="session" type="button"><span class="ric">🎯</span><span><b>Recommended session</b><small>Focus: ${esc(focusTxt)}</small></span><span class="chev">›</span></button>
   <button class="rec-row" data-dash="${listenWeak?"listen":"read"}" type="button"><span class="ric">${listenWeak?"🎧":"📖"}</span><span><b>${listenWeak?"Listening":"Reading"}</b><small>${listenWeak?"Listening needs the work more than reading right now":"Reading is your weaker skill right now"}</small></span><span class="chev">›</span></button>
   <button class="rec-row" data-dash="${miss?"mistakes":"review"}" type="button"><span class="ric">${miss?"↩":"🃏"}</span><span><b>${miss?`Review ${miss} mistake${miss===1?"":"s"}`:`Review saved (${due} due)`}</b><small>${miss?"Fixing old mistakes is the fastest progress":"Spaced repetition keeps sentences alive"}</small></span><span class="chev">›</span></button></div>
@@ -6116,7 +6123,7 @@ function renderDashboard(){
   </div></div>
  <div class="card"><span class="eyebrow">Streak & XP</span><h2>XP Level ${lv.level}</h2>
   <div class="meter xp" role="progressbar" aria-label="XP progress" aria-valuemin="0" aria-valuemax="${lv.need}" aria-valuenow="${lv.into}"><i style="width:${Math.round(lv.into/lv.need*100)}%"></i></div>
-  <p>${lv.need-lv.into} XP to Level ${lv.level+1} · ${m.streak.cur}-day streak (best ${m.streak.longest||m.streak.cur})</p>
+  <p>${lv.need-lv.into} XP to Level ${lv.level+1} · Daily streak ${streakDisplay(m)} day${streakDisplay(m)===1?"":"s"} (best ${Math.max(m.streak.longest||0,m.streak.cur||0)}, any day)</p>
   
   <p class="hint">A little of everything pays best. Production full · weak spots ×2 · repeats fade.</p>
   ${contribGrid(26,true)}</div>
@@ -9326,7 +9333,7 @@ renderDashboard=function(){
    <h2>${pr.pct}% <span class="hint" style="font-size:.95rem">to ready to start B1</span></h2>
    <div class="meter" role="progressbar" aria-label="A2 to B1 progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pr.pct}"><i style="width:${pr.pct}%"></i></div>
    <p class="hint">${pr.ringReady?`Coverage ${pr.cov}/${pr.coreTotal} A2 topics`:"Answer a few questions and this fills in"} · ${pr.b1.unlocked?"🔓 B1 content unlocked":esc(pr.b1.remainingText)}</p>
-   <p class="hint">Estimate only — B1 unlocks by passing the B1 Entry Test (80% overall, 70% per section, 9/10 particles).</p>`;
+   <p class="hint">Estimate only.</p>`;
   prog.dataset.progSig=progSig;
   if(streak)grid.insertBefore(prog,streak);else grid.appendChild(prog);
   prog.onclick=()=>{try{showScreen("practice");switchTab("progress")}catch(e){}};
@@ -14522,21 +14529,20 @@ function debtHTML(){
  const info=debtInfo();
  if(!info.debtTotal){
   return `<div class="debt-box" id="debtView"><h3>Missed-work debt</h3>
-   <p class="debt-clear">No missed-work debt.</p>
-   <p class="debt-meta">${info.remainingTotal?info.remainingTotal+" item(s) left today, all from today.":"Nothing left today."}</p></div>`;
+   <p class="debt-clear">No missed-work debt.</p></div>`;
  }
  const age=k=>{if(!k)return"earlier";
   const d=Math.round((parseKey(todayKey())-parseKey(k))/864e5);
   return "since "+k+(d>0?" ("+d+" day"+(d===1?"":"s")+" ago)":"")};
  const rows=info.rows.map(r=>`<li><span class="debt-mode">${E(modeLabel(r.mode))} ×${r.debtLeft}</span>
-  <span class="debt-meta">missed ${E(age(r.since))} · ${r.remaining} left in total today</span>
+  <span class="debt-meta">carried ${E(age(r.since))} · ${r.remaining} left for this mode today</span>
   <button class="btn sm" type="button" data-sched-go="${E(r.mode)}">Clear it</button></li>`).join("");
  return `<div class="debt-box" id="debtView"><h3>Missed-work debt</h3>
   <p><span class="debt-total">${info.debtTotal} carried session${info.debtTotal===1?"":"s"}</span>
-  <span class="debt-meta"> · ${info.todayNew} new today · ${info.remainingTotal} left in total.
+  <span class="debt-meta"> · ${info.todayNew} new left today · ${info.remainingTotal} left in total.
   Sessions done today pay debt first.</span></p>
   <ul class="debt-rows">${rows}</ul>
-  <p class="debt-meta">If nothing is done today, ${E(info.tomorrowName)} starts with ${info.forecast} item${info.forecast===1?"":"s"} (${info.remainingTotal} carried + ${info.tomorrowNew} new). Missed items keep moving until done — no silent forgiveness.</p></div>`;
+  <p class="debt-meta">If nothing is cleared before ${E(info.tomorrowName)}, it starts with ${info.forecast} item${info.forecast===1?"":"s"} (${info.remainingTotal} carried + ${info.tomorrowNew} new). Missed items keep moving until done — no silent forgiveness.</p></div>`;
 }
 function todayHTML(){
  const d=nowDate(),day=d.getDay(),rec=todayRec();
@@ -14553,14 +14559,15 @@ function todayHTML(){
   if(requiredToday().length)actions=`<div class="actions">${requiredToday().map(modeBtn).join("")}</div>`;
  }else if(skipped()){
   head=DAYNAME[day]+" skipped — everything unlocked today";
-  body=`<p class="abg-en">Schedule resumes tomorrow. Unfinished required sessions move to tomorrow.</p>${carryNote}${needList}`;
+  body=`<p class="abg-en">Schedule resumes next weekday. Unfinished required sessions carry over — nothing is forgiven.</p>${carryNote}${needList}`;
   actions=`<div class="actions">${requiredToday().map(modeBtn).join("")}</div>`;
  }else{
   const allDone=requiredToday().every(m=>doneToday(m));
   head="Today: "+scheduledOn(d).map(modeLabel).join(" + ")+(allDone?" — all done ✓":"");
-  body=`<p class="abg-en">Strict schedule: only today's modes are open, and the rest stays locked all day — even after you finish. No override. Daily dictation stays open every day (no debt).</p>${carryNote}${needList}`;
+  body=`<p class="abg-en">Strict schedule: only today's modes are open, and the rest stays locked all day — even after you finish. No override except Skip today. Daily dictation, the B1 Entry Test, Saved and Stats stay open every day.</p>${carryNote}${needList}`;
   actions=`<div class="actions">${requiredToday().map(modeBtn).join("")}
-   <button class="btn ghost" type="button" id="schedSkipBtn">Skip today</button></div>`;
+    <button class="btn ghost" type="button" id="schedSkipBtn">Skip today</button></div>
+    <p class="hint skip-note">Skip unlocks today's schedule locks only. Unfinished required work carries to the next weekday — nothing is forgiven.</p>`;
  }
  const bench=d.getDate()===1
   ?`<p class="abg-note">📅 Monthly benchmark is today — it's on this Home screen below.</p>`
@@ -14674,7 +14681,7 @@ function openSkip(){
   modal.innerHTML=`<div class="sched-backdrop" data-sched-cancel></div>
    <div class="sched-dialog" role="dialog" aria-modal="true" aria-labelledby="schedSkipTitle">
     <h2 id="schedSkipTitle">Skip today?</h2>
-    <p class="abg-en">This unlocks everything for today only. Unfinished required sessions move to tomorrow.</p>
+    <p class="abg-en">This unlocks today's schedule locks only — B1 content stays locked until the B1 Entry Test is passed. Unfinished required sessions carry to the next weekday; nothing is forgiven. You can still do them today.</p>
     <p class="abg-en">Type exactly:</p>
     <p class="sched-phrase">${SKIP_PHRASE}</p>
     <input id="schedSkipInput" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Type the confirmation phrase">
@@ -14691,8 +14698,8 @@ function openSkip(){
    if(input.value!==SKIP_PHRASE)return;
    meta().scheduleSkip=todayKey();save();
    if(window.autoSnap)autoSnap("Skipped schedule day · "+todayKey());
-   closeSkip();injectToday(true);paintLocks();
-   if(window.toast)toast("Today skipped — everything unlocked until tomorrow");
+   closeSkip();injectToday(true);paintLocks();try{if(window.__ksbApp&&window.__ksbApp.renderDashboard)window.__ksbApp.renderDashboard()}catch(e){}
+   if(window.toast)toast("Today skipped — schedule unlocked for today; unfinished work carries to the next weekday");
   };
   modal.addEventListener("keydown",e=>{if(e.key==="Escape")closeSkip()});
  }
@@ -19774,10 +19781,10 @@ function renderToday(){
   +'unfinished queue steps never become debt. Scheduled work still '
   +'follows the strict weekday plan.</p>'
   +'<div class="op-pills">'+ws.pills.map(function(p){
-    return '<span class="op-pill'+(p.on?" on":"")+'">'+p.label+"</span>"}).join("")
+    return '<span class="op-pill'+(p.on?" on":"")+(p.date===todayKey()?" today":"")+'"'+(p.date===todayKey()?' aria-current="date" title="Today"':"")+'>'+p.label+"</span>"}).join("")
   +(ws.weekendBonus?'<span class="op-pill bonus">Weekend bonus</span>':"")
   +'</div><p>Weekday streak: <b>'+ws.cur+"</b>"+(ws.pills.some(function(x){return x.pending})?" · today pending":"")+" · best "+ws.best
-  +' <span class="op-muted">(Mon–Fri only; weekends never break it)</span></p>'
+  +' <span class="op-muted">(Mon–Fri required work done; weekends never break it)</span></p>'
   +'<div class="op-bar" aria-label="Queue progress"><div class="op-fill" style="width:'
   +Math.round(100*doneCount/Math.max(1,steps.length))+'%"></div></div>'
   +'<p class="op-muted">'+doneCount+" of "+steps.length+" steps</p></div>";
@@ -20456,7 +20463,8 @@ function paintHome(){
   return s.done||q.steps[s.id]==="done"||q.steps[s.id]==="skipped"}).length;
  var inbox=state().captures.filter(function(c){return c.status==="inbox"}).length;
  var sig=[todayKey(),doneCount,steps.length,ws.cur,ws.best,inbox,
-  ws.pills.map(function(p){return p.on?1:0}).join("")].join("|");
+  ws.pills.map(function(p){return (p.on?"1":"0")+(p.pending?"p":"")}).join(""),
+  ws.weekendBonus?1:0].join("|");
  var card=$("opHomeCard");
  if(card&&sig===homeSig&&grid.contains(card))return;
  homeSig=sig;
@@ -20468,11 +20476,11 @@ function paintHome(){
   +steps.length+" steps · "+doneCount+" done"
   +(inbox?" · "+inbox+" capture"+(inbox>1?"s":"")+" waiting":"")
   +'<br><span class="op-muted">Weekday streak '+ws.cur+" · best "+ws.best
-  +" (Mon–Fri)</span></p>"
+  +" (Mon–Fri required done)</span></p>"
   +'<button class="btn" id="opHomeStart">Start queue</button>'
   +'<button class="btn" id="opHomeCapture">+ Capture</button></div>'
   +'<div class="op-pills">'+ws.pills.map(function(p){
-    return '<span class="op-pill'+(p.on?" on":"")+'">'+p.label+"</span>"}).join("")
+    return '<span class="op-pill'+(p.on?" on":"")+(p.date===todayKey()?" today":"")+'"'+(p.date===todayKey()?' aria-current="date" title="Today"':"")+'>'+p.label+"</span>"}).join("")
   +(ws.weekendBonus?'<span class="op-pill bonus">Weekend bonus</span>':"")+"</div>";
  if(!grid.contains(card))grid.appendChild(card); /* order owner seats it */
  var start=$("opHomeStart"),cap=$("opHomeCapture");
@@ -21145,14 +21153,14 @@ function paintContrib(){
    if(name!==lastMonth){
     lastMonth=name;
     var sp=document.createElement("span");sp.textContent=name;
-    sp.style.left=(col*14-c.scrollLeft)+"px";sp.dataset.col=col;
+    var _pitch=(c.children[0]?c.children[0].offsetWidth:11)+3;sp.style.left=(col*_pitch-c.scrollLeft)+"px";sp.dataset.col=col;sp.dataset.pitch=_pitch;
     months.appendChild(sp);
    }
   }
   c.parentNode.insertBefore(months,c);
   var sync=function(){
    months.querySelectorAll("span").forEach(function(sp){
-    sp.style.left=((+sp.dataset.col)*14-c.scrollLeft)+"px";
+    sp.style.left=((+sp.dataset.col)*(+sp.dataset.pitch||14)-c.scrollLeft)+"px";
    });
   };
   c.addEventListener("scroll",sync,{passive:true});sync();
@@ -21202,13 +21210,15 @@ function paintDialogs(){
 }
 /* ---------- Entry Test always reachable (mobile too) ---------- */
 function paintEntry(){
- var study=$("b1pHomeStudy");
- if(study&&!$("entryHomeBtn")){
+ var card=$("homeProgress"),old=$("entryHomeBtn");
+ if(old&&card&&!card.contains(old))old.closest(".actions")?.remove();
+ if(card&&!$("entryHomeBtn")){
   var row=document.createElement("div");row.className="actions";
   row.innerHTML='<button class="btn sm" id="entryHomeBtn" type="button">B1 Entry Test</button>'+
    '<span class="hint">Open every day — the only way to unlock B1.</span>';
-  study.appendChild(row);
-  row.querySelector("#entryHomeBtn").onclick=function(){
+  card.appendChild(row);
+  row.querySelector("#entryHomeBtn").onclick=function(e){
+   e.stopPropagation();
    if(window.__ksbB1Plus&&window.__ksbB1Plus.open)window.__ksbB1Plus.open("entry");
   };
  }
@@ -21473,6 +21483,8 @@ function refreshStudySurfaces(){
   if(!window.__ksbDayMinutes)return;
   var sig=window.__ksbAmsToday()+":"+window.__ksbDayMinutes(window.__ksbAmsToday());
   if(sig===lastStudySig)return;lastStudySig=sig;
+   try{if(window.__ksbB1Plus&&window.__ksbB1Plus.refreshStudyUI)
+    window.__ksbB1Plus.refreshStudyUI()}catch(e){}
   document.querySelectorAll(".contrib .cg[data-tip]").forEach(function(c){
    var k=(c.dataset.tip||"").slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(k))return;
    var mins=window.__ksbDayMinutes(k),tip=k+" \u00b7 "+mins+" min";
@@ -21500,6 +21512,18 @@ try{var grid=document.getElementById("dashGrid");
 window.__ksbSidebarPolish=polish;
 })();
 </script>
+
+<style id="live-polish2-css">
+/* Live polish 2: sidebar heading contrast, queue today pill,
+   heatmap caption/legend adjacency + larger cells when few weeks. */
+#side .side-h{color:color-mix(in srgb,var(--text) 78%,var(--bg));font-weight:700}
+.op-pill.today{outline:2px solid var(--blue);outline-offset:1px;font-weight:700;color:var(--text)}
+.contrib-cap{font-size:12px;color:var(--muted);margin:6px 0 2px;font-weight:600}
+.contrib{grid-auto-columns:var(--cg,11px);grid-template-rows:repeat(7,var(--cg,11px))}
+.contrib .cg{width:var(--cg,11px);height:var(--cg,11px)}
+.contrib-legend{justify-content:flex-start;margin-top:4px}
+#homeProgress #entryHomeBtn{margin-top:8px}
+</style>
 
 </body>
 </html>
