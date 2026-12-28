@@ -4811,6 +4811,7 @@ function applyInPlace(d,write){
  try{if(window.__ksbSchedule)window.__ksbSchedule.injectToday(true)}catch(e){}
  try{if(window.__ksbDictation)window.__ksbDictation.paintHome()}catch(e){}
  try{if(window.__ksbPlus)window.__ksbPlus.paintHome()}catch(e){}
+ try{if(window.__ksbVocab)window.__ksbVocab.render()}catch(e){}
  try{if(window.__ksbHomeAssemble)window.__ksbHomeAssemble()}catch(e){}
  return true;
 }
@@ -18468,7 +18469,7 @@ function init(){
     t.getAttribute("aria-selected")==="true"||
     (anyLocked&&!t.classList.contains("sched-locked")&&
      ELSEWHERE.indexOf(name)<0&&
-     ["strengths","progress","backup"].indexOf(name)<0);
+     ["strengths","progress","backup","vocab"].indexOf(name)<0);
    shown[name]=show;
    t.classList.toggle("dp-show",show);
    var ord=PRIMARY.indexOf(name)>=0?PRIMARY.indexOf(name)
@@ -18689,7 +18690,7 @@ function payloadKey(d){var c=JSON.parse(JSON.stringify(unpackPayload(d)));delete
      sd[k]={auto:Math.floor((+v.auto||0)/60),manual:+v.manual||0}});
     c.prog.meta.b1plus.study={target:c.prog.meta.b1plus.study.target,days:sd}}
    if(c.prog.meta.plus)delete c.prog.meta.plus.lastAt;
-   if(c.prog.meta.dictation)delete c.prog.meta.dictation.lastAt;}}
+   if(c.prog.meta.dictation)delete c.prog.meta.dictation.lastAt;if(c.prog.meta.vocabDrill)delete c.prog.meta.vocabDrill.updatedAt;}}
  return stable(c);}
 function hashOf(s){var h1=0xdeadbeef,h2=0x41c6ce57;
  for(var i=0;i<s.length;i++){var ch=s.charCodeAt(i);
@@ -22536,14 +22537,16 @@ function candidates(){
      src:c.source==="drama"?"drama":"capture",tags:["capture"]},2)});
  }catch(e){}
  try{(app().saved||[]).forEach(function(x){
-  if(x&&x.ko&&x.en)push({ko:x.ko,en:x.en,ex:"",exEn:"",
-   src:"saved",tags:["saved"]},2)})}catch(e){}
+  if(x&&x.ko&&x.en&&!/^Say it in Korean/.test(x.en))
+   push({ko:x.ko,en:x.en,ex:"",exEn:"",src:"saved",tags:["saved"]},2)})}catch(e){}
  /* 3. 과제 pre-vocab from open assignments, frequent words first */
  try{
   var asg=window.__KSB_ASSIGNMENTS||[];
   var freq={},firstSeen={},order=0;
   asg.forEach(function(a){
-   if(!a||a.b1Lock)return;
+   if(!a||a.b1Lock||a.cefr==="B1 stretch")return;
+   try{if(window.__ksbB1&&window.__ksbB1.lockedAssignment&&
+    window.__ksbB1.lockedAssignment(a))return}catch(e){}
    (a.preVocab||[]).forEach(function(v){
     if(!v||!v.ko)return;
     freq[v.ko]=(freq[v.ko]||0)+1;
@@ -22558,17 +22561,17 @@ function candidates(){
     (a.dictation||[]).forEach(function(d){sents.push(d)});
     var ex=exampleFor(ko,sents);
     push({ko:ko,en:rec.v.en,ex:ex.ex,exEn:ex.exEn,src:"pre-vocab",
-     tags:["과제"],level:a.cefr==="B1"?"B1":"A2"},3);
+     tags:["과제"],level:/B1/.test(a.cefr||"")?"B1":"A2"},3);
    });
  }catch(e){}
  /* 4. reading story new words, example from the story */
  try{(window.__KSB_READING||[]).forEach(function(st){
-   if(!st||(st.level==="B1"&&!b1Open()))return;
+   if(!st||(/B1/.test(st.level||"")&&!b1Open()))return;
    (st.newWords||[]).forEach(function(w){
     if(!w||!w.ko)return;
     var ex=exampleFor(w.ko,st.sentences||[]);
     push({ko:w.ko,en:w.en,ex:ex.ex,exEn:ex.exEn,src:"story",
-     tags:["읽기"],level:st.level==="B1"?"B1":"A2"},4);
+     tags:["읽기"],level:/B1/.test(st.level||"")?"B1":"A2"},4);
    })})}catch(e){}
  /* 5. diary chunks with a gloss */
  try{(((meta().abg||{}).diary)||[]).forEach(function(e){
