@@ -3103,7 +3103,13 @@ function renderPredict(){
   ${done||(typeof window.__ksbEnglishMode==="function"?window.__ksbEnglishMode():"blur")!=="hide"?`<div class="translation${(typeof window.__ksbEnglishMode==="function"?window.__ksbEnglishMode():"blur")==="blur"&&!done?" blur-en-wrap":""}"><strong>English</strong>${esc(q.en)}</div>`:""}
   <div class="opts" role="group" aria-label="Answer choices">${q.choices.map((c,i)=>`<button type="button" class="opt${done?(c===q.answer?" right":i===q.answered?" wrong":""):""}" data-opt="${i}" lang="ko"${done?" disabled":""}><kbd>${i+1}</kbd>${esc(c)}</button>`).join("")}</div>
   ${fb}</div>`;
- $("pstats").textContent=pstat.n?`Correct ${pstat.ok}/${pstat.n} · streak ${pstat.streak}`:"";
+ try{const _sch=window.__ksbSchedule;let _today="";
+  if(_sch&&_sch.requiredToday&&_sch.requiredToday().includes("predict")){
+   const _rec=_sch.state().days[_sch.nowDate().getFullYear()+"-"+String(_sch.nowDate().getMonth()+1).padStart(2,"0")+"-"+String(_sch.nowDate().getDate()).padStart(2,"0")]||{};
+   const _done=_sch.doneToday("predict")?10:Math.min(10,(_rec.counts&&_rec.counts.predict)||0);
+   _today=`Today ${_done}/10${_done>=10?" ✓":""} · `;}
+  $("pstats").textContent=_today+(pstat.n?`Correct ${pstat.ok}/${pstat.n} · streak ${pstat.streak}`:"session just started");
+ }catch(e){$("pstats").textContent=pstat.n?`Correct ${pstat.ok}/${pstat.n} · streak ${pstat.streak}`:""}
 }
 function answerQ(i){
  if(!pq||pq.answered!=null||i<0||i>=pq.choices.length)return;
@@ -6112,8 +6118,8 @@ function renderDashboard(){
   <button class="btn ghost" data-dash="build" type="button">Build a sentence</button></div>${resumeRowsHTML(contAct==="resume"?"session":contAct==="build"?"builder":contAct)}</div>
  <div class="card"><span class="eyebrow">Course · Lessons 26–33 + B1 Entry Test</span><h2>School mode</h2><p>${window.__ksbCourse?window.__ksbCourse.dashSub():"Lessons 26–33, then the B1 Entry Test to unlock B1."}</p><div class="actions"><button class="btn speak" data-dash="course" type="button">Open course</button></div>
     <div class="card"><span class="eyebrow">과제</span><h3>Listening 과제</h3><p class="sub" id="dashAssignmentsSub">${(()=>{const D=window.__KSB_ASSIGNMENTS||[];const tot=D.length||82;const lk=D.filter(a=>b1LockedAssignment(a)).length||(b1.unlocked?0:16);
- const nA2=D.filter(a=>a.cefr==="A2").length;
- return tot+" segments · "+nA2+" at A2"+(lk?" · 🔒 "+lk+" B1":"")})()}</p><button class="btn primary" data-dash="assignments">Open 과제</button></div></div>
+ const nA2=D.filter(a=>(a.cefr==="A2"||a.cefr==="A2+")&&!b1LockedAssignment(a)).length;
+ return (tot-lk)+" open · "+nA2+" A2/A2+"+(lk?" · 🔒 "+lk+" B1":"")})()}</p><button class="btn primary" data-dash="assignments">Open 과제</button></div></div>
  <div class="card"><span class="eyebrow">대화 연습 · daily conversation</span><h2>Talk like a native</h2><p>${window.__ksbConversation?window.__ksbConversation.dashSub():"Café, store, friend, directions, shopping, doctor — mic first, offline or online AI."}</p><div class="actions"><button class="btn primary" data-dash="conversation" type="button">Start talking</button></div></div>
   <div class="card"><span class="eyebrow">읽기 · reading</span><h2>Read a little Korean</h2><p>${window.__ksbReading?window.__ksbReading.dashSub():"Short graded stories, tap a word for its meaning."}</p><div class="actions"><button class="btn primary" data-dash="reading" type="button">Start reading</button></div></div>
   <div class="card"><span class="eyebrow">Recommended for you</span><h2>${SET.sessionLen===8?"~2":SET.sessionLen===20?"~5":"~3"} minutes · ${SET.sessionLen} items</h2>${(()=>{try{const sch=window.__ksbSchedule;return sch&&!sch.free()&&sch.requiredToday().some(m=>!sch.doneToday(m))?'<p class="hint">🔒 Weekday: Recommended is locked until Saturday — today\'s required modes are open in Practice.</p>':""}catch(e){return ""}})()}
@@ -10595,8 +10601,8 @@ function renderHome(){
  const dueItems=s.review.filter(r=>r.due<=Date.now()&&byId(r.assignmentId)&&!b1Locked(byId(r.assignmentId)));
  let h=`<div class="asg-wrap asg-home"><div class="card asg-hero"><span class="eyebrow">Listening 과제</span>
   <h2>Watch a little. Prove you heard it.</h2>
-  <p>Short YouTube segments plus Long-form chapters — 14 scored turns each (13 where which-heard is unavailable). Pass 10/14 to unlock the next.</p>
-  <div class="asg-meta"><span>${done}/${DATA.length} passed</span></div></div>`;
+  <p>Short YouTube segments plus Long-form chapters — 14 scored turns each (13 where which-heard is unavailable). Pass 10/14 to unlock the next in its series — each series unlocks separately.</p>
+  <div class="asg-meta"><span>${DATA.filter(a=>passed(a.id)&&!b1Locked(a)).length}/${DATA.filter(a=>!b1Locked(a)).length} passed${DATA.some(a=>b1Locked(a))?` · 🔒 ${DATA.filter(a=>b1Locked(a)).length} more at B1`:""}</span></div></div>`;
  if(!online()){
   h+=`<div class="card asg-offline" style="margin-top:18px"><div class="big">📡</div>
    <h2>This section only works online</h2>
@@ -10633,10 +10639,10 @@ function renderHome(){
       +(pd?`<span class="asg-status is-pass">· ✓ ${best}</span>`:"")
     :pd?`<span class="asg-status is-pass">✓ ${best}</span>`
       +(reviewDue(a.id)?`<span class="asg-status is-review">· ↻ Review</span>`:"")
-    :`<span class="asg-status ${nxt?"is-next":"is-lock"}">${nxt?"● Next":"○ Locked"}</span>`;
+    :`<span class="asg-status ${nxt?"is-next":"is-lock"}">${nxt?"● Start here":"○ Locked"}</span>`;
    /* due/overdue/review dates intentionally not shown (grid lane) */
    const thumb=/^[A-Za-z0-9_-]{11}$/.test(a.videoId||"")
-    ?`<img src="https://i.ytimg.com/vi/${encodeURIComponent(a.videoId)}/mqdefault.jpg" alt="" aria-hidden="true" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" draggable="false" onerror="this.remove()">`:"";
+    ?`<img src="https://i.ytimg.com/vi/${encodeURIComponent(a.videoId)}/mqdefault.jpg" alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable="false" onerror="if(!this.dataset.r){this.dataset.r=1;this.src=this.src.replace('mqdefault','hqdefault')}else this.remove()">`:"";
    return `<button class="asg-row asg-card${pd?" done":""}${b1l?" b1locked":""}${nxt?" next":""}${st.draft?" inprog":""}" data-asg-open="${E(a.id)}" type="button" ${un?"":"disabled"}${b1l?` aria-label="${E(a.title)} — 🔒 Unlocks at B1: ${E(b1Remaining())}${pd?"; already passed, replay unlocks too":""}"`:""}>
     <span class="asg-thumb" aria-hidden="true">${thumb}<span class="asg-num">${a.track==="a1review"?"R"+(DATA.filter(x=>x.track==="a1review").indexOf(a)+1):a.section==="long"?"L"+(DATA.filter(x=>x.section==="long"&&x.sub===a.sub).indexOf(a)+1):i+1}</span>${b1l?`<span class="asg-thumb-lock">🔒</span>`:""}</span>
     <span class="asg-main"><span class="asg-title"><b>${E(a.title)}</b>${cefrBadge(a)}</span>
@@ -10648,7 +10654,7 @@ function renderHome(){
    const done=all.filter(({a})=>isDone(a)),todo=all.length-done.length;
    let s=`<section class="asg-sec" data-asg-sec="${key}" aria-labelledby="asgSec-${key}">
     <div class="asg-sec-head"><h3 id="asgSec-${key}">${title}</h3><p class="asg-sec-sub">${sub}</p>
-    <span class="asg-sec-count">${todo?todo+" unfinished":"✓ all passed"}</span></div>${note}`;
+    <span class="asg-sec-count">${todo?todo+" to do":"✓ all passed"}</span></div>${note}`;
    groups.forEach(g=>{
     const items=g.items.filter(({a})=>vis(a)&&!isDone(a));
     if(!items.length)return;
@@ -10679,15 +10685,15 @@ function renderHome(){
     {head:"뉴스 과제 · KBS News",items:indexed.filter(({a})=>/^asg-news-/.test(a.id))},
     {head:"드라마 과제 · Taxi Driver S1",items:indexed.filter(({a})=>a.drama)}]);
   if(asgFilter==="all"||asgFilter==="long"){
-   h+=`<section class="asg-sec" data-asg-sec="long"><div class="asg-sec-head"><h3>Long-form</h3><p class="asg-sec-sub">~10-minute videos, watch in chapters · Korean subtitles first · no due dates</p><span class="asg-sec-count">${nLong} assignments</span></div></section>`;
-      {const items=indexed.filter(({a})=>isLong(a)&&a.sub==="breeze");if(items.length)h+=secHTML("long-breeze","Breeze Korean · vlogs",items.length+" assignments · long-form vlogs · A2 · manual Korean captions","",[{items}]);}
-   {const items=indexed.filter(({a})=>isLong(a)&&a.sub==="girl17-s1");if(items.length)h+=secHTML("long-girl17-s1","소녀의 세계 S1 · web drama",items.length+" assignments · A2+ · full season · burned Korean subtitles + manual English CC (no manual Korean CC)","",[{items}]);}
-   {const items=indexed.filter(({a})=>isLong(a)&&a.sub==="ateen-s1");if(items.length)h+=secHTML("long-ateen-s1","에이틴 S1 · web drama",items.length+" assignments · A2+ · full season","",[{items}]);}
-   {const items=indexed.filter(({a})=>isLong(a)&&a.sub==="trap-s1");if(items.length)h+=secHTML("long-trap-s1","트랩 S1 · web drama",items.length+" assignments · B1 · full season · burned Korean subtitles + manual English CC","",[{items}]);}
-   {const items=indexed.filter(({a})=>isLong(a)&&a.sub==="xx-s1");if(items.length)h+=secHTML("long-xx-s1","엑스엑스 S1 · web drama",items.length+" assignments · B1 · full season","",[{items}]);}
-   {const items=indexed.filter(({a})=>isLong(a)&&a.sub==="like-s1");if(items.length)h+=secHTML("long-like-s1","라이크 S1 · web drama",items.length+" assignments · B1 · full season · burned Korean subtitles + manual English CC","",[{items}]);}
-   {const items=indexed.filter(({a})=>isLong(a)&&a.sub==="manjjit-s1");if(items.length)h+=secHTML("long-manjjit-s1","만찢남녀 S1 · web drama",items.length+" assignments · B1 · full season · burned Korean subtitles + manual English CC","",[{items}]);}
-   {const items=indexed.filter(({a})=>isLong(a)&&a.sub==="didi");if(items.length)h+=secHTML("long-didi","Didi's Korean Culture Podcast",items.length+" assignments · B1 · culture podcast · manual Korean captions · ~8-min chunks","",[{items}]);}
+   h+=`<section class="asg-sec" data-asg-sec="long"><div class="asg-sec-head"><h3>Long-form</h3><p class="asg-sec-sub">~10-minute videos, watch in chapters · Korean subtitles first · no due dates</p><span class="asg-sec-count">${DATA.filter(a=>isLong(a)&&!b1Locked(a)).length} assignments${DATA.some(a=>isLong(a)&&b1Locked(a))?` · 🔒 ${DATA.filter(a=>isLong(a)&&b1Locked(a)).length} B1`:""}</span></div></section>`;
+      {const items=indexed.filter(({a})=>isLong(a)&&a.sub==="breeze");if(items.length)h+=secHTML("long-breeze","Breeze Korean · vlogs",items.filter(({a})=>!b1Locked(a)).length+" assignments · long-form vlogs · A2 · manual Korean captions","",[{items}]);}
+   {const items=indexed.filter(({a})=>isLong(a)&&a.sub==="girl17-s1");if(items.length)h+=secHTML("long-girl17-s1","소녀의 세계 S1 · web drama",items.filter(({a})=>!b1Locked(a)).length+" assignments · A2+ · full season · burned Korean subtitles + manual English CC (no manual Korean CC)","",[{items}]);}
+   {const items=indexed.filter(({a})=>isLong(a)&&a.sub==="ateen-s1");if(items.length)h+=secHTML("long-ateen-s1","에이틴 S1 · web drama",items.filter(({a})=>!b1Locked(a)).length+" assignments · A2+ · full season","",[{items}]);}
+   {const items=indexed.filter(({a})=>isLong(a)&&a.sub==="trap-s1");if(items.length)h+=secHTML("long-trap-s1","트랩 S1 · web drama",items.filter(({a})=>!b1Locked(a)).length+" assignments · B1 · full season · burned Korean subtitles + manual English CC","",[{items}]);}
+   {const items=indexed.filter(({a})=>isLong(a)&&a.sub==="xx-s1");if(items.length)h+=secHTML("long-xx-s1","엑스엑스 S1 · web drama",items.filter(({a})=>!b1Locked(a)).length+" assignments · B1 · full season","",[{items}]);}
+   {const items=indexed.filter(({a})=>isLong(a)&&a.sub==="like-s1");if(items.length)h+=secHTML("long-like-s1","라이크 S1 · web drama",items.filter(({a})=>!b1Locked(a)).length+" assignments · B1 · full season · burned Korean subtitles + manual English CC","",[{items}]);}
+   {const items=indexed.filter(({a})=>isLong(a)&&a.sub==="manjjit-s1");if(items.length)h+=secHTML("long-manjjit-s1","만찢남녀 S1 · web drama",items.filter(({a})=>!b1Locked(a)).length+" assignments · B1 · full season · burned Korean subtitles + manual English CC","",[{items}]);}
+   {const items=indexed.filter(({a})=>isLong(a)&&a.sub==="didi");if(items.length)h+=secHTML("long-didi","Didi's Korean Culture Podcast",items.filter(({a})=>!b1Locked(a)).length+" assignments · B1 · culture podcast · manual Korean captions · ~8-min chunks","",[{items}]);}
    h+=`<section class="asg-sec" data-asg-sec="long-drama"><div class="asg-sec-head"><h3>Web drama</h3><p class="asg-sec-sub">Each season separate · school-test chunks · Korean subtitles only, English never · score + understood %</p></div><p class="hint asg-locknote">Caption basis you picked: burned Korean subtitles in the picture + manual English CC. There is no manual Korean CC track on these dramas — that is disclosed on every card.</p></section>`;
   }
   h+=`${creditLine()}</div>`;
@@ -10714,7 +10720,7 @@ function startRun(id){
  const draft=(item(id).draft&&item(id).draft.mode===mode)?item(id).draft:null;
  run={id,mode,step:draft?draft.step:(mode==="review"?"intro":"intro"),
       results:draft?draft.results||{}:{},redo:[],redoPos:draft?draft.redoPos||0:0,qi:0,bi:0,chunkIdx:draft?draft.chunkIdx||0:0,chunkPos:draft?draft.chunkPos||0:0,chunkWatched:draft?!!draft.chunkWatched:false,
-      tries:draft?draft.tries||{}:{},selfPct:draft&&draft.selfPct!=null?draft.selfPct:null,shadowDone:false,watchedExternal:false,finished:false};
+      tries:draft?draft.tries||{}:{},watchedExternal:draft?!!draft.watchedExternal:false,selfPct:draft&&draft.selfPct!=null?draft.selfPct:null,shadowDone:false,watchedExternal:false,finished:false};
  /* dictation replaced by build: drop old d* results; draft saved on dictation resumes at build */
  Object.keys(run.results).forEach(k=>{if(/^d\d+$/.test(k))delete run.results[k]});
  Object.keys(run.tries).forEach(k=>{if(/^d\d+$/.test(k))delete run.tries[k]});
@@ -10736,12 +10742,12 @@ function startRun(id){
  else if(["redo","shadow","result"].includes(run.step)&&missingB)run.step="build";
  else if(run.step==="result")run.step="shadow";
  if(run.step==="redo"){run.redo=items.filter(x=>run.results[x.key]===0);run.redoPos=Math.min(run.redoPos||0,Math.max(0,run.redo.length-1))}
- view={name:"run"};renderRun();
+ view={name:"run"};persistDraft();renderRun();
 }
 function persistDraft(){
  if(!run||run.finished)return;
  const s=S();s.items[run.id]=Object.assign({},s.items[run.id],
-  {draft:{mode:run.mode,step:run.step,results:run.results,redoPos:run.redoPos||0,tries:run.tries||{},chunkIdx:run.chunkIdx||0,chunkPos:run.chunkPos||0,chunkWatched:!!run.chunkWatched,selfPct:run.selfPct==null?null:run.selfPct,updatedAt:Date.now()}});
+  {draft:{mode:run.mode,step:run.step,results:run.results,redoPos:run.redoPos||0,tries:run.tries||{},chunkIdx:run.chunkIdx||0,chunkPos:run.chunkPos||0,chunkWatched:!!run.chunkWatched,watchedExternal:!!run.watchedExternal,selfPct:run.selfPct==null?null:run.selfPct,updatedAt:Date.now()}});
  save();
 }
 function clearDraft(id){
@@ -10784,7 +10790,7 @@ function renderIntro(a){
   ${a.captionNote?`<p><small>${E(a.captionNote)}</small></p>`:""}
   ${run.mode==="review"?`<p>Re-check: questions, which-did-you-hear, true/false, building, shadowing. 10/14 keeps it passed.</p>`
    :a.section==="long"?`<p>School test: no pre-vocab, English subtitles never. Watch a chunk (~8 minutes to a scene end, Korean subtitles only), then answer mixed questions about that chunk. Wrong answers only count in your score — explanations at the end. No pass mark: score + understood %.</p>`
-   :`<p>14 scored turns: 5 questions, 3 vocab, which-did-you-hear, true/false with correction, 1 detail check, 1 inference (why/how), 2 build-the-sentence. Pass 10/14 to unlock the next.</p>`}
+   :`<p>14 scored turns: 5 questions, 3 vocab, which-did-you-hear, true/false with correction, 1 detail check, 1 inference (why/how), 2 build-the-sentence. Pass 10/14 to unlock the next in its series.</p>`}
   ${st.best!=null?`<p class="asg-credit">Best so far: ${st.best}/${st.bestTotal||10}${st.bestTotal?"":" (from an earlier format)"}</p>`:""}
   <div class="asg-actions">
    ${run.mode==="review"?`<button class="btn" data-asg-rewatch type="button">▶ Rewatch segment</button>
@@ -10803,7 +10809,7 @@ function renderVocab(a){
   <div class="asg-vocab">${(a.preVocab||[]).map(v=>
    `<div class="asg-vcard" data-asg-vcard role="button" tabindex="0"><div class="ko" lang="ko">${E(v.ko)}</div>
     <div class="en blur">${E(v.en)}</div>${(window.__KSB_PREVOCAB_AUDIO&&window.__KSB_PREVOCAB_AUDIO[v.ko])||(window.KoreanAudio&&KoreanAudio.has&&KoreanAudio.has(v.ko))?`<button class="btn sm" data-asg-hear="${E(v.ko)}" type="button">▶ Hear</button>`:""}</div>`).join("")}</div>
-  <div class="asg-actions"><button class="btn primary" data-asg-next type="button">Got them — watch 1 (gist)</button></div>`);
+  <div class="asg-actions"><button class="btn primary" data-asg-next type="button">Continue — watch 1 (gist)</button></div>`);
  wireHome();
  root().querySelectorAll("[data-asg-vcard]").forEach(c=>c.onclick=()=>{
   const en=c.querySelector(".en");if(en)en.classList.toggle("blur")});
@@ -10856,7 +10862,7 @@ function renderChunkWatch(a){
  const clone=Object.assign({},a,{start:c.start,end:c.end});
  const phase=1; if(run.chunkPhase===2){run.chunkPhase=1;run.chunkWatched=true;run.chunkPos=0;run.step="chunkQuiz";persistDraft();return renderChunkQuiz(a)}
  const mmss=t=>Math.floor(t/60)+":"+String(Math.floor(t%60)).padStart(2,"0");
- run.chunkWatched=false;run.chunkEnd=c.end;
+ run.chunkEnd=c.end; /* keep chunkWatched on resume; new-chunk transitions reset it */
  root().innerHTML=shell(a,`
   <div class="asg-note"><b>Chunk ${ci+1}/${chunks.length} — watch (${mmss(c.start)}–${mmss(c.end)}).</b>
    Korean subtitles only — English never. Questions unlock after this watch. Replay is optional. No skipping ahead.
@@ -10969,6 +10975,7 @@ function mountPlayer(a,watchNo){
       cc_load_policy:1,hl:"ko",rel:0,playsinline:1,autoplay:1},
     events:{
      onReady:e=>{
+      const wn=$id("asgWatchNext");if(wn&&run&&(run.step==="watch1"||run.step==="watch2")){wn.disabled=false;wn.removeAttribute("title")}
       try{e.target.setPlaybackRate(rate)}catch(err){}
       tryCaptionLang(watchNo===1?"ko":"en");
       if(loopMode==="10s"&&!loop10Win)loop10Win={s:a.start||0,e:Math.min(a.end||0,(a.start||0)+10)};
@@ -10995,6 +11002,7 @@ function mountPlainEmbed(a){
  ["asgLoop","asgLoop10"].forEach(id=>{const b=$id(id);if(b){b.disabled=true;b.title="Loop needs the full YouTube player"}});
  box.querySelector(".asg-player").innerHTML=
   `<iframe src="${E(src)}" title="YouTube segment" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+ const wn2=$id("asgWatchNext");if(wn2&&run&&(run.step==="watch1"||run.step==="watch2")){wn2.disabled=false;wn2.removeAttribute("title")}
  playerMsg(a,"Basic player loaded (YouTube's control script didn't arrive). Loop is unavailable in this basic player. Use the player's own gear for speed/subtitles; “Replay segment” reloads it from the start.");
  const rb=$id("asgReplay");if(rb)rb.onclick=()=>mountPlayer(a,run.step==="watch1"?1:2);
 }
@@ -11082,7 +11090,7 @@ function renderWatch(a,n){
   ${first&&a.gist?`<p class="asg-credit">After watching, check yourself: could you say the main idea in one sentence?</p>`:""}
   <div class="asg-actions">
    <a class="btn ghost" href="${E(watchUrl(a))}" target="_blank" rel="noopener">Open on YouTube ↗</a>
-   <button class="btn primary" id="asgWatchNext" type="button">${first?"Watched — watch 2 (detail)":(run.returnTo?"Back":"Watched — questions")}</button>
+   <button class="btn primary" id="asgWatchNext" type="button" ${run.returnTo?"":'disabled title="Load the segment first"'}>${first?"Watched — watch 2 (detail)":(run.returnTo?"Back":"Watched — questions")}</button>
   </div>`);
  wireHome();
  mountPlayer(a,n);
@@ -11293,7 +11301,7 @@ function renderQuiz(a){
  if(run.qi>=items.length){run.step="build";persistDraft();return renderRun()}
  const it=items[run.qi];
  root().innerHTML=shell(a,`<p class="asg-meta"><span>Turn ${run.qi+1}/${scoredItems(a).length}</span>
-  <span>Pass 10/14</span></p>`+turnHTML(a,it,false));
+  <span>Pass ${passNeed(scoredItems(a).length)}/${scoredItems(a).length} · 1 try each</span></p>`+turnHTML(a,it,false));
  wireHome();
  wireTurn(a,it,()=>{run.qi++;persistDraft();renderRun()},false);
 }
@@ -11378,7 +11386,7 @@ function wireBuild(a,it,onDone,redo){
    $id("asgQNext").onclick=()=>onDone(false);$id("asgQNext").focus();
   }else{
    const firstWrong=placed.findIndex((ti,i)=>target[ti]!==target[i]);
-   fb.innerHTML=`<div class="asg-fb bad"><b>Close — one more try.</b>
+   fb.innerHTML=`<div class="asg-fb bad"><b>Close — one more try (first attempt counted).</b>
     <div>${firstWrong===0?"The first chunk isn't right.":"It starts well until chunk "+(firstWrong+1)+"."} Rewatch the segment if you need to, then rebuild it.</div></div>`;
   }
  };
@@ -11389,7 +11397,7 @@ function renderBuild(a){
  const it=items[run.bi];
  const totalTurns=scoredItems(a).length;
  root().innerHTML=shell(a,`<p class="asg-meta"><span>Build ${run.bi+1}/${items.length} · Turn ${totalTurns-items.length+run.bi+1}/${totalTurns}</span>
-  <span>Pass 10/14</span></p>`+buildHTML(a,it,false));
+  <span>Pass ${passNeed(totalTurns)}/${totalTurns} · 2 tries, first counts</span></p>`+buildHTML(a,it,false));
  wireHome();
  wireBuild(a,it,()=>{run.bi++;persistDraft();renderRun()},false);
 }
@@ -11605,19 +11613,20 @@ window.__ksbAssignments={
  debugRun(){return run?{step:run.step,chunkIdx:run.chunkIdx,chunkPos:run.chunkPos,results:Object.assign({},run.results)}:null},
  debugScored(id){const a=byId(id);return a?scoredItems(a).map(x=>({key:x.key,kind:x.kind,index:x.index})):null},
  passNeed,
- resumeInfo(){let best=null;DATA.forEach((a,i)=>{const d=item(a.id).draft;if(d&&unlocked(i)){const t=d.updatedAt||0;if(!best||t>best.updatedAt)best={id:a.id,title:"과제 · "+a.title,detail:({intro:"Intro",vocab:"Words",watch1:"Watch 1",watch2:"Watch 2",quiz:"Questions",dict:"Build",build:"Build",redo:"Redo",shadow:"Shadow",calibrate:"Calibration"}[d.step]||d.step)+" · "+Object.keys(d.results||{}).filter(k=>!/^d\d+$/.test(k)).length+" answered",updatedAt:t||Date.now()}}});return best},
+ resumeInfo(){let best=null;DATA.forEach((a,i)=>{const d=item(a.id).draft;if(d&&unlocked(i)){const t=d.updatedAt||0;if(!best||t>best.updatedAt)best={id:a.id,title:"과제 · "+a.title,detail:({intro:"Intro",vocab:"Words",watch1:"Watch 1",watch2:"Watch 2",quiz:"Questions",dict:"Build",build:"Build",redo:"Redo",shadow:"Shadow",calibrate:"Calibration",chunkWatch:"Chunk watch",chunkQuiz:"Chunk questions",result:"Result"}[d.step]||d.step)+" · "+Object.keys(d.results||{}).filter(k=>!/^d\d+$/.test(k)).length+"/"+scoredItems(a).length+" answered",updatedAt:t||Date.now()}}});return best},
  resume(){const info=this.resumeInfo();if(info)startRun(info.id);else render()},
  discard(){const info=this.resumeInfo();if(info)clearDraft(info.id);render()},
  open(id){if(byId(id)&&unlocked(idxOf(id)))startRun(id)},
  onLeave(){stopPlayer();stopRec()},
  dashSub(){
   if(!DATA.length)return "Weekly listening homework from real Korean YouTube channels.";
-  const done=DATA.filter(a=>passed(a.id)).length;
+  const visN=DATA.filter(a=>!b1Locked(a)).length;
+  const done=DATA.filter(a=>passed(a.id)&&!b1Locked(a)).length;
   const cur=DATA.find((a,i)=>unlocked(i)&&!passed(a.id));
   const b1n=DATA.filter(a=>b1Locked(a)).length;
-  if(!cur&&b1n)return done+"/"+DATA.length+" passed. 🔒 "+b1n+" B1 assignments unlock at B1 — "+b1Remaining()+".";
-  if(done>=DATA.length)return "All "+DATA.length+" listening assignments passed — reviews every 2 weeks.";
-  return done+"/"+DATA.length+" passed"+(cur?". Next: "+cur.title+" ("+cur.channel+")"+".":".");
+  if(!cur&&b1n)return done+"/"+visN+" passed. 🔒 "+b1n+" B1 assignments unlock at B1 — "+b1Remaining()+".";
+  if(done>=visN)return "All "+visN+" open listening assignments passed — reviews every 2 weeks.";
+  return done+"/"+visN+" passed"+(b1n?" · 🔒 "+b1n+" at B1":"")+(cur?". Next: "+cur.title+" ("+cur.channel+")"+".":".");
  }
 };
 })();
@@ -21596,6 +21605,76 @@ document.addEventListener("click",function(e){
  queue();
 },true);
 document.querySelectorAll("#courseRoot .fixit-btn").forEach(function(b){if(!b.closest(".example"))b.remove()});
+paint();
+})();
+</script>
+
+<style id="live-bugs2-css">
+.contrib{width:100%;justify-content:space-between}
+#side [data-screen].on{box-shadow:inset 3px 0 0 var(--blue)}
+</style>
+<script id="live-bugs2-js">(function(){"use strict";
+function paintNav(){
+ try{
+  var cur=window.__screen||"home";
+  document.querySelectorAll("#side [data-screen]").forEach(function(b){
+   var on=b.dataset.screen===cur;
+   if(cur==="practice"&&(window.__ksbTabName==="progress"||window.__ksbTabName==="backup"))on=false;
+   if(b.classList.contains("on")!==on)b.classList.toggle("on",on);
+   if(on){if(b.getAttribute("aria-current")!=="page")b.setAttribute("aria-current","page")}
+   else if(b.hasAttribute("aria-current"))b.removeAttribute("aria-current");
+  });
+  var g=document.getElementById("settingsBtn");
+  if(g){var gon=cur==="settings";if(g.classList.contains("on")!==gon)g.classList.toggle("on",gon)}
+ }catch(e){}
+}
+function heatmap(){
+ try{
+  document.querySelectorAll(".contrib").forEach(function(g){
+   var cols=g.querySelectorAll(".cg").length;if(!cols)return;
+   var weeks=Math.max(1,Math.round(cols/7));
+   var w=g.parentElement?g.parentElement.clientWidth:0;
+   if(w>200&&weeks<14){
+    var cell=Math.max(11,Math.min(26,Math.floor((w-40)/weeks)-3));
+    var v=cell+"px";
+    if(g.style.getPropertyValue("--cg")!==v)g.style.setProperty("--cg",v);
+   }
+  });
+ }catch(e){}
+}
+function dedupeCourse(){
+ try{
+  var cont=document.querySelector(".continue-card .btn.primary,.continue-card .btn.speak");
+  var sched=document.getElementById("schedToday");
+  if(!cont||!sched)return;
+  if(!/course/i.test(cont.textContent))return;
+  sched.querySelectorAll("button").forEach(function(b){
+   if(/^✓?\s*Course$/.test(b.textContent.trim())&&b.style.display!=="none")b.style.display="none";
+  });
+ }catch(e){}
+}
+function paint(){paintNav();heatmap();dedupeCourse()}
+var t=null;function queue(){clearTimeout(t);t=setTimeout(paint,90)}
+new MutationObserver(queue).observe(document.body,{childList:true,subtree:true});
+document.addEventListener("click",function(e){
+ queue();setTimeout(paint,350);
+ var q=e.target.closest&&e.target.closest("#qNext");
+ if(q)setTimeout(function(){
+  var first=document.querySelector("#pq .opt:not(:disabled)");
+  if(first&&document.activeElement===document.body)first.focus({preventScroll:true});
+ },120);
+},true);
+window.addEventListener("hashchange",queue);
+setInterval(function(){
+ try{
+  var ps=document.getElementById("pstats"),sch=window.__ksbSchedule;
+  if(!ps||!sch||!sch.requiredToday().includes("predict"))return;
+  var d=sch.nowDate(),k=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  var rec=(sch.state().days[k]||{}),done=sch.doneToday("predict")?10:Math.min(10,(rec.counts&&rec.counts.predict)||0);
+  var want="Today "+done+"/10"+(done>=10?" \u2713":"")+" \u00b7 ";
+  if(ps.textContent.indexOf(want)!==0)ps.textContent=want+ps.textContent.replace(/^Today \d+\/10( \u2713)? \u00b7 /,"");
+ }catch(e){}
+},2000);
 paint();
 })();
 </script>
