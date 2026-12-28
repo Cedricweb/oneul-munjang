@@ -181,7 +181,7 @@ h1.scr{font-size:1.5rem;margin:0 0 4px;letter-spacing:-.01em}
 mark.ok{background:transparent;color:var(--ok);font-weight:700}
 mark.no{background:transparent;color:var(--bad);font-weight:700;text-decoration:underline dotted}
 .struck{text-decoration:line-through;color:var(--bad)}
-.toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top))!important;bottom:auto!important;height:auto;z-index:300;pointer-events:none;background:var(--surface-3);
+.toast{position:fixed;left:50%;right:auto;transform:translateX(-50%);top:auto!important;bottom:calc(26px + env(safe-area-inset-bottom))!important;height:auto;z-index:300;pointer-events:none;background:var(--surface-3);
  color:var(--text);border:1px solid var(--border-strong);border-radius:var(--r-pill);padding:11px 18px;
  box-shadow:var(--shadow);display:flex;gap:14px;align-items:center;animation:toastin .2s var(--ease);max-width:92vw}
 .toast button{color:var(--blue);font-weight:700;pointer-events:auto}
@@ -683,7 +683,7 @@ dialog{max-height:calc(100dvh - 32px);overflow-y:auto}
 .tour-pop{max-height:calc(100dvh - 120px);overflow-y:auto}
 .toast{max-width:calc(100vw - 24px);text-align:center}
 @media(max-width:767px){
- .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+ .toast{bottom:calc(var(--bn-h,66px) + 108px + env(safe-area-inset-bottom))!important}
  .tour-pop{bottom:calc(84px + env(safe-area-inset-bottom))}
  .searchbox{padding-top:env(safe-area-inset-top)}
 }
@@ -763,7 +763,7 @@ input[type="range"]{min-height:40px;min-width:min(160px,100%)}
  #buildFoot{order:4;padding:6px 16px}
  .bar-actions{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
  .bar-actions .btn{flex:none;min-height:40px}
- .toast{bottom:calc(64px + env(safe-area-inset-bottom))}
+ .toast{bottom:calc(var(--bn-h,66px) + 12px + env(safe-area-inset-bottom))!important}
 }
 /* tiny tier */
 @media(max-width:400px){
@@ -21224,7 +21224,7 @@ button:disabled,.btn:disabled,[aria-disabled="true"]{opacity:.55;cursor:not-allo
 @media(max-height:500px){.banner{max-height:72px;overflow-y:auto;padding:8px 12px}.banner p{-webkit-line-clamp:1}}
 .toast{z-index:400;bottom:26px}
 @media(max-width:767px){.toast{bottom:calc(var(--bn-h,66px) + 108px + env(safe-area-inset-bottom));max-width:calc(100vw - 24px)}}
-body:has(#hcDock.on) .toast{bottom:calc(var(--bn-h,66px) + 118px + env(safe-area-inset-bottom))}
+body:has(#hcDock.on) .toast{bottom:calc(var(--bn-h,66px) + 118px + env(safe-area-inset-bottom))!important}
 .lock-ic{display:inline-flex;margin-left:6px;vertical-align:-2px}
 .lock-ic svg{width:12px;height:12px}
 #dpMoreBtn.sel,#mpMoreBtn.sel{background:var(--surface-3);color:var(--text);border-color:var(--blue);font-weight:700}
@@ -22155,7 +22155,8 @@ document.addEventListener("click",queue,true);window.addEventListener("hashchang
 #pane-vocab .vd-card{border:1px solid var(--border);border-radius:12px;padding:16px;margin:0 0 12px;background:var(--surface)}
 #pane-vocab .vd-card h3{margin:0 0 6px}
 #pane-vocab .vd-leech{border-color:var(--orange,#d29922)}
-#pane-vocab .vd-stats{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0}
+#pane-vocab .vd-stats{display:block;line-height:1.9;margin:8px 0}
+#pane-vocab .vd-stats>span{display:inline-block;max-width:100%;margin:0 18px 2px 0}
 #pane-vocab .vd-stats b{font-size:1.25rem}
 #pane-vocab .vd-ret{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
 #pane-vocab .vd-ret small{color:var(--muted)}
@@ -22165,10 +22166,12 @@ document.addEventListener("click",queue,true);window.addEventListener("hashchang
 #pane-vocab .vd-opt .vd-bar{margin:10px 0}
 #pane-vocab .vd-opt-preview{border:1px solid var(--border);border-radius:10px;padding:12px;margin-top:10px;background:var(--surface-2,var(--surface))}
 #pane-vocab .vd-opt-preview p{margin:4px 0}
-#pane-vocab .vd-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border);flex-wrap:wrap}
+#pane-vocab .vd-row{display:flex;gap:10px 14px;align-items:center;justify-content:space-between;padding:11px 0;line-height:1.45;border-bottom:1px solid var(--border);flex-wrap:wrap}
 #pane-vocab .vd-row:last-child{border-bottom:none}
 #pane-vocab .vd-grow{flex:1 1 220px;min-width:0}
-#pane-vocab .vd-meta{color:var(--muted);font-size:.88rem;margin-top:2px;overflow-wrap:anywhere}
+#pane-vocab .vd-meta{color:var(--muted);font-size:.88rem;margin-top:3px;overflow-wrap:anywhere}
+#pane-vocab .vd-row-en{margin-left:.4em}
+#pane-vocab .vd-row-ko{white-space:normal;overflow-wrap:anywhere}
 #pane-vocab .vd-actions{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}
 #pane-vocab .vd-actions .btn,#pane-vocab .actions .btn{min-height:44px}
 #pane-vocab .vd-session{max-width:720px;margin:0 auto}
@@ -22211,7 +22214,8 @@ document.addEventListener("click",queue,true);window.addEventListener("hashchang
 .vd-progress h2{margin:0 0 8px}
 .vd-progress .hint{margin:6px 0}
 .vd-progress .hint:last-child{margin-bottom:0}
-.vd-progress .vd-stats{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0}
+.vd-progress .vd-stats{display:block;line-height:1.9;margin:8px 0}
+.vd-progress .vd-stats>span{display:inline-block;max-width:100%;margin:0 18px 2px 0}
 .vd-progress .vd-stats b{font-size:1.25rem}
 #pane-vocab .vd-grade small{display:block;line-height:1.35;overflow-wrap:anywhere}
 #pane-vocab .vd-keys{line-height:1.5;overflow-wrap:anywhere}
@@ -22228,6 +22232,10 @@ document.addEventListener("click",queue,true);window.addEventListener("hashchang
  #pane-vocab .vd-grades{grid-template-columns:repeat(2,1fr)}
  #pane-vocab .vd-card{padding:13px}
  #pane-vocab .vd-row{align-items:flex-start}
+ #pane-vocab .vd-browse-row{flex-direction:column;align-items:stretch;gap:8px}
+ #pane-vocab .vd-browse-row .vd-grow{flex:none}
+ #pane-vocab .vd-browse-row .vd-actions{display:flex;width:100%}
+ #pane-vocab .vd-browse-row .vd-actions .btn{flex:1 1 30%;padding:7px 8px;min-width:0}
 }
 @media (prefers-reduced-motion:reduce){
  #pane-vocab .vd-bar span{transition:none}
@@ -23072,7 +23080,7 @@ function renderOptimiser(){
  var html='<div class="vd-opt"><h4>Scheduling optimiser</h4>';
  if(!st.unlocked){
   var pct=Math.min(100,Math.round(100*st.reviews/OPT_MIN_REVIEWS));
-  html+="<p>Locked until <b>"+OPT_MIN_REVIEWS+" reviews</b> — you have <b>"+
+  html+="<p aria-label=\"Locked until "+OPT_MIN_REVIEWS+" reviews. You have "+st.reviews+" of "+OPT_MIN_REVIEWS+".\">Locked until <b>"+OPT_MIN_REVIEWS+" reviews</b> — you have <b>"+
    st.reviews+" of "+OPT_MIN_REVIEWS+"</b>. Then it can tune how often "+
    "words return, using your own review history. Until then the "+
    "published defaults are safer than guessing.</p>"+
@@ -23167,6 +23175,24 @@ function findCardByKo(ko){
  var k=normKo(ko);
  return state().cards.find(function(c){return normKo(c.ko)===k})||null;
 }
+function koTokens(x){return String(x||"").trim().split(/\s+/).map(normKo).filter(Boolean)}
+/* Near-duplicate guard: a mistakes chunk that is the predicate suffix
+   of an existing sentence headword (or whose example IS that headword)
+   is already covered — never offer/add it again, never touch the
+   graded card. Single words and deliberate sources stay offered. */
+function coveringCard(cand,cards){
+ var ct=koTokens(cand&&cand.ko);
+ if(ct.length<2)return null;
+ return (cards||state().cards).find(function(c){
+  if(c.level==="B1"&&!b1Open())return false;
+  var ht=koTokens(c.ko);
+  if(ht.length<=ct.length)return false;
+  if(cand.ex&&normKo(cand.ex)===normKo(c.ko))return true;
+  if(cand.src!=="mistakes")return false;
+  if(!(ht.length>=3||/[.!?]$/.test(String(c.ko).trim())))return false;
+  return ct.every(function(t,i){return ht[ht.length-ct.length+i]===t});
+ })||null;
+}
 /* Add one candidate; duplicate word merges its example instead. */
 function addCandidate(cand,quiet){
  var s=state();
@@ -23174,6 +23200,13 @@ function addCandidate(cand,quiet){
  if(cand.level==="B1"&&!b1Open())return{ok:false,reason:"b1-hidden"};
  cand.en=cleanGloss(cand.en);
  var existing=findCardByKo(cand.ko);
+ if(!existing){
+  var covered=coveringCard(cand);
+  if(covered){
+   if(!quiet)toast("Already covered by "+covered.ko+" in 단어.");
+   return{ok:true,merged:true,covered:true,card:covered};
+  }
+ }
  if(existing){
   var added=false;
   if(cand.ex&&existing.ex!==cand.ex&&existing.examples.length<6&&
@@ -23219,7 +23252,9 @@ function candidates(){
   if(!cand.ko||!cand.en||cand.ko.length>60)return;
   if(cand.level==="B1"&&!b1Open())return;
   var k=normKo(cand.ko);
-  if(seen[k])return;seen[k]=1;
+  if(seen[k])return;
+  if(coveringCard(cand,s.cards))return; /* not seen: deliberate source may still offer it */
+  seen[k]=1;
   cand._prio=prio;out.push(cand);
  }
  /* 1. mistakes: short chunks, or the correct answer with its sentence */
@@ -23382,7 +23417,7 @@ function buildQueue(plan){
  .forEach(function(c){take(c.id)});
  for(var i=0;i<cands.length&&newIds.length<plan.newCount;i++){
   var r=addCandidate(cands[i],true);
-  if(r.ok&&r.card)take(r.card.id);
+  if(r.ok&&r.card&&!r.merged)take(r.card.id);
  }
  var ni=0;
  revs.forEach(function(id,idx){
@@ -23426,9 +23461,10 @@ function currentMod(card){
 }
 var browseQuery="",browseFilter="all",editId=null,historyId=null,browseKeep=0;
 var browseFocusId="",candQuery="",candKeep=0,candFocusAdd=false,vdAdding=false,browseFocusRow=false;
-function enterBrowse(){browseQuery="";browseFilter="all";historyId=null;
+function clearImportDraft(){importText="";importPreview=null}
+function enterBrowse(){clearImportDraft();editId=null;browseQuery="";browseFilter="all";historyId=null;
  browseFocusId="";view="browse"}
-function enterCandidates(){candQuery="";view="candidates"}
+function enterCandidates(){candQuery="";candSearch="";view="candidates"}
 var editReturn="browse";
 var importPreview=null,micHeard="",audioNote="";
 function currentCardRaw(){
@@ -23839,8 +23875,8 @@ function renderHome(){
    '<p>These keep slipping. Simplify the card, suspend it for 30 days, or delete it — '+
    'grinding the same card does not help.</p>'+
    st.leeches.slice(0,5).map(function(c){
-    return '<div class="vd-row"><span lang="ko"><b>'+esc(c.ko)+"</b></span>"+
-     "<span>"+esc(c.en)+"</span>"+
+    return '<div class="vd-row"><div class="vd-grow"><span class="vd-row-ko" lang="ko"><b>'+esc(c.ko)+"</b></span> "+
+     '<span class="vd-row-en">'+esc(c.en)+"</span></div> "+
      '<span class="vd-actions">'+
      '<button class="btn sm" type="button" data-vd-edit="'+esc(c.id)+'">Simplify</button>'+
      '<button class="btn sm" type="button" data-vd-suspend30="'+esc(c.id)+'">Suspend 30 days</button>'+
@@ -23849,9 +23885,9 @@ function renderHome(){
    (st.leeches.length>5?'<div class="actions"><button class="btn" type="button" data-vd="browse-leech">See all in Browse · Needs fixing</button></div>':"")+"</div>";
  }
  html+='<div class="vd-card"><h3>Your words</h3>'+
-  '<p class="vd-stats"><span><b>'+st.total+"</b> word"+(st.total===1?"":"s")+"</span> "+
-  "<span><b>"+st.young+"</b> young</span> "+
-  "<span><b>"+st.mature+"</b> mature</span> "+
+  '<p class="vd-stats" aria-label="'+st.total+" word"+(st.total===1?"":"s")+", "+st.young+" young, "+st.mature+" mature\"><span aria-hidden=\"true\"><b>"+st.total+"</b> word"+(st.total===1?"":"s")+"</span> "+
+  "<span aria-hidden=\"true\"><b>"+st.young+"</b> young</span> "+
+  "<span aria-hidden=\"true\"><b>"+st.mature+"</b> mature</span> "+
   (st.retention30!==null?"<span><b>"+st.retention30+
    "%</b> "+st.retentionLabel+"</span>"
    :st.introduced?"<span><b>"+st.introduced+"</b> introduced · "+
@@ -23894,7 +23930,7 @@ function renderSession(){
  syncPresent();var mod=currentMod(card);
  var pos=Math.min(sess.i+1,sess.queue.length);
  var html='<div class="vd-session">'+
-  '<div class="vd-top"><span>'+pos+" / "+sess.queue.length+"</span>"+
+  '<div class="vd-top"><span>'+pos+" / "+sess.queue.length+"</span> "+
   '<span class="vd-mod">'+MOD_LABEL[mod]+
   (card.state==="new"?" · new word":"")+"</span>"+
   '<span class="vd-actions">'+
@@ -23980,10 +24016,11 @@ function renderSession(){
    '<div class="vd-grades" role="group" aria-label="Grade your recall">'+
    [1,2,3,4].map(function(g){
     var capped=hintUsed&&g>2;
+    var sub=capped?"hint used":intervalPreview(card,g);
     return '<button type="button" class="vd-grade g'+g+'" data-vd-grade="'+g+'"'+
      (capped?' disabled title="Hint used — capped at Effort"':"")+
-     '><b>'+GRADE_LABEL[g]+"</b><small>"+
-     (capped?"hint used":intervalPreview(card,g))+"</small></button>"}).join("")+
+     ' aria-label="'+GRADE_LABEL[g]+", "+esc(sub)+'"><b>'+GRADE_LABEL[g]+"</b> <small>"+
+     esc(sub)+"</small></button>"}).join("")+
    "</div>"+
    '<p class="vd-keys">Forgot = did not recall · Effort = recalled '+
    'with effort · Got it = recalled · Easy = instant</p>';
@@ -24000,9 +24037,9 @@ function renderDone(){
   (repeats?" · including "+repeats+
    (repeats===1?" repeat":" repeats"):"")+
   ". Words return on weekdays when you are about to forget them.</p>"+
-  '<p class="vd-stats"><span><b>'+st.total+"</b> word"+(st.total===1?"":"s")+"</span> "+
-  "<span><b>"+st.mature+"</b> mature</span> "+
-  (st.retention30!==null?"<span><b>"+st.retention30+
+  '<p class="vd-stats" aria-label="'+st.total+" word"+(st.total===1?"":"s")+", "+st.young+" young, "+st.mature+" mature\"><span aria-hidden=\"true\"><b>"+st.total+"</b> word"+(st.total===1?"":"s")+"</span> "+
+  "<span aria-hidden=\"true\"><b>"+st.mature+"</b> mature</span> "+
+  (st.retention30!==null?"<span aria-hidden=\"true\"><b>"+st.retention30+
    "%</b> "+st.retentionLabel+"</span>"
    :st.introduced?"<span><b>"+st.introduced+"</b> introduced · "+
     "retention shows once words return on a later day</span>":"")+"</p>"+
@@ -24022,8 +24059,8 @@ function cardRow(c){
       " · next "+diffDays(l.day,l.due)+"d · returns "+l.due:
       l.interval?" · next "+l.interval+"d":" · 10 min")+
      "</div>"}).join("")||"No reviews yet.")+"</div>":"";
- return '<div class="vd-row vd-browse-row" data-vd-row="'+esc(c.id)+'" tabindex="-1"><div class="vd-grow">'+
-  '<span lang="ko"><b>'+esc(c.ko)+"</b></span> "+esc(c.en)+
+ return '<div class="vd-row vd-browse-row" data-vd-row="'+esc(c.id)+'" tabindex="-1" aria-label="'+esc(c.ko)+", "+esc(c.en)+", "+esc(strengthLabel(c))+'"><div class="vd-grow">'+
+  '<span class="vd-row-ko" lang="ko"><b>'+esc(c.ko)+'</b></span> <span class="vd-row-en">'+esc(c.en)+"</span>"+
   '<div class="vd-meta">'+esc(strengthLabel(c))+" · "+esc(c.src)+
   (c.due&&c.state!=="suspended"?" · returns "+esc(c.due):"")+
   (c.lapses?" · lapses "+c.lapses:"")+
@@ -24135,8 +24172,8 @@ function renderCandidates(){
    (candQuery?"":'<div class="vd-tools"><input id="vdCandSearch" type="search" autocomplete="off" placeholder="Search waiting pool — word, meaning, example, source or tag" value="'+esc(candSearch)+'" aria-label="Search waiting pool"></div>')+
    '<div class="vd-card">'+
    (cands.length?cands.map(function(c){
-   return '<div class="vd-row"><div class="vd-grow"><span lang="ko"><b>'+
-    esc(c.ko)+"</b></span> "+esc(c.en)+
+   return '<div class="vd-row" aria-label="'+esc(c.ko)+", "+esc(c.en)+'"><div class="vd-grow"><span class="vd-row-ko" lang="ko"><b>'+
+    esc(c.ko)+'</b></span> <span class="vd-row-en">'+esc(c.en)+"</span>"+
     '<div class="vd-meta">waiting pool · '+esc(srcLabel[c.src]||c.src)+
     (c.ex?' · <span lang="ko">'+esc(c.ex)+"</span>":"")+
     (candSearch?'<br>Matched: '+esc(matchReason(candSearch,
@@ -24263,37 +24300,51 @@ function previewImport(){
  var parsed=parseImport(importText);
  if(parsed.error){toast(parsed.error);importPreview=null;render();
   var again=$("vdImportText");if(again)again.focus();return}
- var s=state(),fresh=0,merge=0,skip=parsed.dropped||0,seen={},samples=[],rejected=(parsed.rejected||[]).slice();
+ var s=state(),fresh=0,merge=0,skip=parsed.dropped||0,seen={},seenId={},samples=[],rejected=(parsed.rejected||[]).slice();
+ var tombAt={};
+ (s.tomb||[]).concat(parsed.tomb||[]).forEach(function(t){
+  if(t&&typeof t.id==="string"&&t.id)tombAt[t.id]=Math.max(tombAt[t.id]||0,+t.at||0)});
  parsed.cards.forEach(function(c){
   var why=validImportCard(c);
   if(why){skip++;if(rejected.length<5)rejected.push(String((c&&c.ko)||"?")+" — "+why);return}
+  if(c.id&&typeof c.id==="string"){
+   if(seenId[c.id]){skip++;if(rejected.length<5)rejected.push(c.ko+" — duplicate id in import");return}
+   seenId[c.id]=1;
+   if(tombAt[c.id]!==undefined&&tombAt[c.id]>=(+c.updatedAt||0)){
+    skip++;if(rejected.length<5)rejected.push(c.ko+" — deleted (tombstone)");return}
+  }
   var k=normKo(c.ko);
   if(samples.length<5)samples.push(c.ko+" — "+cleanGloss(c.en));
   if(seen[k]||findCardByKo(c.ko)||s.cards.some(function(x){return x.id===c.id}))merge++;
   else fresh++;
   seen[k]=1;
  });
- var validLogList=(parsed.logs||[]).filter(function(l){
-  return l&&typeof l.id==="string"&&typeof l.cardId==="string"});
- var validLogs=validLogList.length;
- var badLogs=(parsed.logs||[]).length-validLogs;
+ function dedupeIds(list,needCard){
+  var seen={},out=[],bad=0,dup=0;
+  (list||[]).forEach(function(x){
+   if(!x||typeof x.id!=="string"||!x.id||(needCard&&(typeof x.cardId!=="string"||!x.cardId))){bad++;return}
+   if(seen[x.id]){dup++;return}seen[x.id]=1;out.push(x)});
+  return{list:out,bad:bad,dup:dup}}
+ var logD=dedupeIds(parsed.logs,true),tombD=dedupeIds(parsed.tomb),ltD=dedupeIds(parsed.logTomb);
+ var validLogList=logD.list;
+ var badLogs=logD.bad+logD.dup;
  var knownLogs={},knownTomb={},knownLogTomb={};
  s.logs.forEach(function(l){knownLogs[l.id]=1});
  (s.logTomb||[]).forEach(function(t){knownLogTomb[t.id]=1});
  (s.tomb||[]).forEach(function(t){knownTomb[t.id]=1});
  var newLogs=validLogList.filter(function(l){
   return !knownLogs[l.id]&&!knownLogTomb[l.id]}).length;
- var newTomb=(parsed.tomb||[]).filter(function(t){
-  return t&&typeof t.id==="string"&&!knownTomb[t.id]}).length;
- var newLogTomb=(parsed.logTomb||[]).filter(function(t){
-  return t&&typeof t.id==="string"&&!knownLogTomb[t.id]}).length;
+ var newTomb=tombD.list.filter(function(t){return !knownTomb[t.id]}).length;
+ var newLogTomb=ltD.list.filter(function(t){return !knownLogTomb[t.id]}).length;
+ var knownCount=(validLogList.length-newLogs)+(tombD.list.length-newTomb)+(ltD.list.length-newLogTomb);
+ skip+=badLogs+tombD.bad+tombD.dup+ltD.bad+ltD.dup;
  var fsrsChange=parsed.fsrs&&sanitizeFsrs(parsed.fsrs)&&
   (+parsed.fsrsAt||0)>(s.fsrsAt||0)?1:0;
  var changes=fresh+merge+newLogs+newTomb+newLogTomb+fsrsChange;
  importPreview={data:parsed,fresh:fresh,merge:merge,changes:changes,
   source:importText,
   summary:fresh+" new · "+merge+" merged into existing words · "+skip+" skipped"+
-   (validLogs?" · "+validLogs+" review logs":"")+(badLogs?" · "+badLogs+" bad logs skipped":"")+
+   (newLogs?" · "+newLogs+" new review logs":"")+(knownCount?" · "+knownCount+" already present":"")+
    (changes?". B1 cards import hidden until B1 unlock. Nothing changes until you apply."
     :". Nothing to apply.")+
    (samples.length?"<br>First rows: "+samples.map(esc).join(" · "):"")+
@@ -24329,11 +24380,11 @@ function wire(){
   el.onclick=function(){
    var act=el.dataset.vd,card=currentCard();
    if(act==="start")startSession();
-   else if(act==="home"){stopAudio();view="home";render()}
+   else if(act==="home"){stopAudio();clearImportDraft();editId=null;historyId=null;candSearch="";view="home";render()}
    else if(act==="browse"){stopAudio();enterBrowse();render()}
    else if(act==="browse-leech"){enterBrowse();browseFilter="leech";render()}
-   else if(act==="add"){view="add";render()}
-   else if(act==="candidates"){enterCandidates();render()}
+   else if(act==="add"){clearImportDraft();view="add";render()}
+   else if(act==="candidates"){clearImportDraft();enterCandidates();render()}
    else if(act==="reveal"){
     revealed=true;persistPresent();render();
     if(card)playKo(card.ko,0.9);
@@ -24354,7 +24405,7 @@ function wire(){
    else if(act==="undo")undoGrade();
    else if(act==="bury")buryCurrent();
    else if(act==="suspend-current")suspendCurrent();
-   else if(act==="leave"){stopAudio();view="home";render()}
+   else if(act==="leave"){stopAudio();clearImportDraft();editId=null;historyId=null;candSearch="";view="home";render()}
    else if(act==="export-json")
     download("oneul-vocab-drill.json",exportJSON());
    else if(act==="export-csv")
@@ -24547,16 +24598,19 @@ function paintProgressStats(){
   return;
  }
  el.innerHTML="<h2>단어 · app vocab drill</h2>"+
-  '<p class="vd-stats"><span><b>'+st.total+"</b> word"+(st.total===1?"":"s")+"</span> "+
-  "<span><b>"+st.young+"</b> young</span> "+
-  "<span><b>"+st.mature+"</b> mature</span> "+
+  '<p class="vd-stats" aria-label="'+st.total+" word"+(st.total===1?"":"s")+", "+st.young+" young, "+st.mature+" mature\"><span aria-hidden=\"true\"><b>"+st.total+"</b> word"+(st.total===1?"":"s")+"</span> "+
+  "<span aria-hidden=\"true\"><b>"+st.young+"</b> young</span> "+
+  "<span aria-hidden=\"true\"><b>"+st.mature+"</b> mature</span> "+
   (st.retention30!==null?"<span><b>"+st.retention30+
    "%</b> "+st.retentionLabel+" ("+st.reviews30+
    (st.reviews30===1?" first try on a return day":" first tries on return days")+")</span>"
    :st.introduced?"<span><b>"+st.introduced+"</b> introduced · "+
     "retention shows once words return on a later day</span>":"")+
   "</p>"+
-  '<p class="hint">Next weekdays (today included; holidays count as '+
+  '<p class="hint" aria-label="Review forecast, up to '+REV_CAP+
+  ' reviews a day plus up to '+NEW_CAP+' new. '+
+  st.forecast.map(function(f){return f.day+": "+f.n}).join(", ")+
+  '">Next weekdays (today included; holidays count as '+
   "weekdays here — missed days just move along, no debt), up to "+
   REV_CAP+" reviews a day (plus up to "+NEW_CAP+" new = "+PRES_CAP+
   " max): "+
@@ -24564,7 +24618,7 @@ function paintProgressStats(){
    var d=parseKey(f.day);
    var lbl=f.day===todayKey()?"Today":
     d?d.toLocaleDateString([],{weekday:"short",day:"numeric",month:"short"}):f.day;
-   return esc(lbl)+" · "+f.n}).join(" · ")+"</p>"+
+   return esc(lbl)+": "+f.n}).join(" · ")+"</p>"+
   '<p class="hint">Scheduling optimiser: '+
   (function(){var o=optimiserStatus();
    return o.optimised?("tuned from "+o.fsrs.reviews+
@@ -24642,7 +24696,7 @@ function resetEntry(){
  if(Date.now()<=Math.max(browseKeep,candKeep))return false;
  view="home";browseQuery="";browseFilter="all";browseFocusId="";
  historyId=null;editId=null;candQuery="";candSearch="";
- importText="";importPreview=null;candFocusAdd=false;
+ importText="";importPreview=null;candFocusAdd=false;micHeard="";audioNote="";optMsg="";optPreview=null;
  clearSr();stopAudio();
  var p=pane();if(p)p.scrollTop=0;
  return true;
@@ -24668,7 +24722,7 @@ function init(){
     render();
    }else{
     clearSr();stopAudio();
-    importText="";importPreview=null;micHeard="";audioNote="";optMsg="";
+    importText="";importPreview=null;micHeard="";audioNote="";optMsg="";optPreview=null;
    }})
    .observe(p,{attributes:true,attributeFilter:["hidden"]});
  var pg=$("pane-progress");
@@ -24682,8 +24736,11 @@ function init(){
   }).observe(pgBox,{childList:true});
  }
  document.addEventListener("click",function(e){
+  var scr=e.target.closest?e.target.closest("[data-screen]"):null;
+  if(scr&&scr.dataset.screen!=="practice")clearImportDraft();
   var t=e.target.closest?e.target.closest("[data-tab]"):null;
   if(t&&t.dataset.tab!=="vocab"){
+   clearImportDraft();
    try{if(window.KoreanAudio)window.KoreanAudio.stop()}catch(err){}}
   /* Re-tapping 단어 while already in it returns to the landing. */
   var nav=e.target.closest?
