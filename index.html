@@ -22155,7 +22155,7 @@ document.addEventListener("click",queue,true);window.addEventListener("hashchang
 #pane-vocab .vd-card{border:1px solid var(--border);border-radius:12px;padding:16px;margin:0 0 12px;background:var(--surface)}
 #pane-vocab .vd-card h3{margin:0 0 6px}
 #pane-vocab .vd-leech{border-color:var(--orange,#d29922)}
-#pane-vocab .vd-stats{display:block;line-height:1.9;margin:8px 0}
+#pane-vocab .vd-stats{display:block;line-height:1.9;margin:8px 0;font-size:1.05rem;font-weight:600}
 #pane-vocab .vd-stats>span{display:inline-block;max-width:100%;margin:0 0 2px 0}
 #pane-vocab .vd-stats b{font-size:1.05rem}
 #pane-vocab .vd-ret{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
@@ -22214,7 +22214,7 @@ document.addEventListener("click",queue,true);window.addEventListener("hashchang
 .vd-progress h2{margin:0 0 8px}
 .vd-progress .hint{margin:6px 0}
 .vd-progress .hint:last-child{margin-bottom:0}
-.vd-progress .vd-stats{display:block;line-height:1.9;margin:8px 0}
+.vd-progress .vd-stats{display:block;line-height:1.9;margin:8px 0;font-size:1.05rem;font-weight:600}
 .vd-progress .vd-stats>span{display:inline-block;max-width:100%;margin:0 0 2px 0}
 .vd-progress .vd-stats b{font-size:1.05rem}
 #pane-vocab .vd-grade small{display:block;line-height:1.35;overflow-wrap:anywhere}
@@ -23836,18 +23836,17 @@ function stats(){
   leeches:s.cards.filter(isLeech)};
 }
 function statsLine(st,withReviews){
- /* Each phrase is a single text node and phrases are joined by a real
-    " \u00b7 " text node, so inner text keeps its spacing even when an
-    extractor joins element text without boundary whitespace. */
- var parts=["<span><b>"+st.total+" word"+(st.total===1?"":"s")+"</b></span>",
-  "<span><b>"+st.young+" young</b></span>",
-  "<span><b>"+st.mature+" mature</b></span>"];
- if(st.retention30!==null)parts.push("<span><b>"+st.retention30+"% "+
+ /* Whole counter line is ONE text node with real " \u00b7 " separators,
+    so inner text keeps middot spacing even when an extractor trims
+    each text node and joins them with no separator. */
+ var parts=[st.total+" word"+(st.total===1?"":"s"),
+  st.young+" young",st.mature+" mature"];
+ if(st.retention30!==null)parts.push(st.retention30+"% "+
   st.retentionLabel+(withReviews?" ("+st.reviews30+
    (st.reviews30===1?" first try on a return day":
-    " first tries on return days")+")":"")+"</b></span>");
- else if(st.introduced)parts.push("<span>"+st.introduced+
-  " introduced \u00b7 retention shows once words return on a later day</span>");
+    " first tries on return days")+")":""));
+ else if(st.introduced)parts.push(st.introduced+
+  " introduced \u00b7 retention shows once words return on a later day");
  return '<p class="vd-stats">'+parts.join(" \u00b7 ")+"</p>";
 }
 function retentionSeg(){
