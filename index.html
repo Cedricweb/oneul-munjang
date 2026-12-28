@@ -22156,8 +22156,8 @@ document.addEventListener("click",queue,true);window.addEventListener("hashchang
 #pane-vocab .vd-card h3{margin:0 0 6px}
 #pane-vocab .vd-leech{border-color:var(--orange,#d29922)}
 #pane-vocab .vd-stats{display:block;line-height:1.9;margin:8px 0}
-#pane-vocab .vd-stats>span{display:inline-block;max-width:100%;margin:0 18px 2px 0}
-#pane-vocab .vd-stats b{font-size:1.25rem}
+#pane-vocab .vd-stats>span{display:inline-block;max-width:100%;margin:0 0 2px 0}
+#pane-vocab .vd-stats b{font-size:1.05rem}
 #pane-vocab .vd-ret{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
 #pane-vocab .vd-ret small{color:var(--muted)}
 #pane-vocab .vd-opt{border-top:1px solid var(--border);margin-top:14px;padding-top:12px}
@@ -22170,7 +22170,7 @@ document.addEventListener("click",queue,true);window.addEventListener("hashchang
 #pane-vocab .vd-row:last-child{border-bottom:none}
 #pane-vocab .vd-grow{flex:1 1 220px;min-width:0}
 #pane-vocab .vd-meta{color:var(--muted);font-size:.88rem;margin-top:3px;overflow-wrap:anywhere}
-#pane-vocab .vd-row-en{margin-left:.4em}
+#pane-vocab .vd-row-en{margin-left:0}
 #pane-vocab .vd-row-ko{white-space:normal;overflow-wrap:anywhere}
 #pane-vocab .vd-actions{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}
 #pane-vocab .vd-actions .btn,#pane-vocab .actions .btn{min-height:44px}
@@ -22215,8 +22215,8 @@ document.addEventListener("click",queue,true);window.addEventListener("hashchang
 .vd-progress .hint{margin:6px 0}
 .vd-progress .hint:last-child{margin-bottom:0}
 .vd-progress .vd-stats{display:block;line-height:1.9;margin:8px 0}
-.vd-progress .vd-stats>span{display:inline-block;max-width:100%;margin:0 18px 2px 0}
-.vd-progress .vd-stats b{font-size:1.25rem}
+.vd-progress .vd-stats>span{display:inline-block;max-width:100%;margin:0 0 2px 0}
+.vd-progress .vd-stats b{font-size:1.05rem}
 #pane-vocab .vd-grade small{display:block;line-height:1.35;overflow-wrap:anywhere}
 #pane-vocab .vd-keys{line-height:1.5;overflow-wrap:anywhere}
 #pane-vocab .vd-head .btn{scroll-margin-bottom:110px}
@@ -23080,8 +23080,8 @@ function renderOptimiser(){
  var html='<div class="vd-opt"><h4>Scheduling optimiser</h4>';
  if(!st.unlocked){
   var pct=Math.min(100,Math.round(100*st.reviews/OPT_MIN_REVIEWS));
-  html+="<p aria-label=\"Locked until "+OPT_MIN_REVIEWS+" reviews. You have "+st.reviews+" of "+OPT_MIN_REVIEWS+".\">Locked until <b>"+OPT_MIN_REVIEWS+" reviews</b> — you have <b>"+
-   st.reviews+" of "+OPT_MIN_REVIEWS+"</b>. Then it can tune how often "+
+  html+="<p>Locked until "+OPT_MIN_REVIEWS+" reviews — you have "+
+   st.reviews+" of "+OPT_MIN_REVIEWS+". Then it can tune how often "+
    "words return, using your own review history. Until then the "+
    "published defaults are safer than guessing.</p>"+
    '<div class="vd-bar" role="progressbar" aria-valuemin="0" '+
@@ -23090,11 +23090,11 @@ function renderOptimiser(){
    '" aria-label="Reviews toward optimiser unlock"><span style="width:'+
    pct+'%"></span></div>';
  }else if(st.optimised){
-  html+="<p>Tuned on <b>"+esc(keyOf(new Date(st.fsrs.at)))+"</b> from <b>"+
-   st.fsrs.reviews+" review"+(st.fsrs.reviews===1?"":"s")+"</b>. Only future scheduling uses it — "+
+  html+="<p>Tuned on "+esc(keyOf(new Date(st.fsrs.at)))+" from "+
+   st.fsrs.reviews+" review"+(st.fsrs.reviews===1?"":"s")+". Only future scheduling uses it — "+
    "existing due dates never move.</p>";
  }else{
-  html+="<p>Unlocked with <b>"+st.reviews+" review"+(st.reviews===1?"":"s")+"</b>. It checks "+
+  html+="<p>Unlocked with "+st.reviews+" review"+(st.reviews===1?"":"s")+". It checks "+
    "whether tuning beats the published defaults on reviews it did not "+
    "train on, shows a preview first, and changes nothing unless you apply.</p>";
  }
@@ -23122,8 +23122,8 @@ function renderOptimiser(){
     (optBusy?" disabled":"")+">"+
     (optBusy?"Checking…":"Check for better scheduling")+"</button>";
   else if(st.unlocked)
-   html+="<span>Next check after <b>"+
-    esc(keyOf(new Date(st.nextOptAt)))+"</b> (monthly at most).</span>";
+   html+="<span>Next check after "+
+    esc(keyOf(new Date(st.nextOptAt)))+" (monthly at most).</span>";
   if(st.optimised)
    html+='<button class="btn" type="button" data-vd-opt="revert">Revert to defaults</button>';
   html+="</div>";
@@ -23835,6 +23835,21 @@ function stats(){
   modStats:modStats,
   leeches:s.cards.filter(isLeech)};
 }
+function statsLine(st,withReviews){
+ /* Each phrase is a single text node and phrases are joined by a real
+    " \u00b7 " text node, so inner text keeps its spacing even when an
+    extractor joins element text without boundary whitespace. */
+ var parts=["<span><b>"+st.total+" word"+(st.total===1?"":"s")+"</b></span>",
+  "<span><b>"+st.young+" young</b></span>",
+  "<span><b>"+st.mature+" mature</b></span>"];
+ if(st.retention30!==null)parts.push("<span><b>"+st.retention30+"% "+
+  st.retentionLabel+(withReviews?" ("+st.reviews30+
+   (st.reviews30===1?" first try on a return day":
+    " first tries on return days")+")":"")+"</b></span>");
+ else if(st.introduced)parts.push("<span>"+st.introduced+
+  " introduced \u00b7 retention shows once words return on a later day</span>");
+ return '<p class="vd-stats">'+parts.join(" \u00b7 ")+"</p>";
+}
 function retentionSeg(){
  var r=state().retention;
  return '<span class="seg" role="group" aria-label="Retention preset">'+
@@ -23875,7 +23890,7 @@ function renderHome(){
    '<p>These keep slipping. Simplify the card, suspend it for 30 days, or delete it — '+
    'grinding the same card does not help.</p>'+
    st.leeches.slice(0,5).map(function(c){
-    return '<div class="vd-row"><div class="vd-grow"><span class="vd-row-ko" lang="ko"><b>'+esc(c.ko)+"</b></span> "+
+    return '<div class="vd-row"><div class="vd-grow"><span class="vd-row-ko" lang="ko"><b>'+esc(c.ko)+"</b></span> · "+
      '<span class="vd-row-en">'+esc(c.en)+"</span></div> "+
      '<span class="vd-actions">'+
      '<button class="btn sm" type="button" data-vd-edit="'+esc(c.id)+'">Simplify</button>'+
@@ -23885,13 +23900,7 @@ function renderHome(){
    (st.leeches.length>5?'<div class="actions"><button class="btn" type="button" data-vd="browse-leech">See all in Browse · Needs fixing</button></div>':"")+"</div>";
  }
  html+='<div class="vd-card"><h3>Your words</h3>'+
-  '<p class="vd-stats" aria-label="'+st.total+" word"+(st.total===1?"":"s")+", "+st.young+" young, "+st.mature+" mature\"><span aria-hidden=\"true\"><b>"+st.total+"</b> word"+(st.total===1?"":"s")+"</span> "+
-  "<span aria-hidden=\"true\"><b>"+st.young+"</b> young</span> "+
-  "<span aria-hidden=\"true\"><b>"+st.mature+"</b> mature</span> "+
-  (st.retention30!==null?"<span><b>"+st.retention30+
-   "%</b> "+st.retentionLabel+"</span>"
-   :st.introduced?"<span><b>"+st.introduced+"</b> introduced · "+
-    "retention shows once words return on a later day</span>":"")+"</p>"+
+  statsLine(st)+
   '<div class="actions">'+
   '<button class="btn" type="button" data-vd="browse">Browse words</button>'+
   '<button class="btn" type="button" data-vd="add">Add a word</button>'+
@@ -23930,9 +23939,9 @@ function renderSession(){
  syncPresent();var mod=currentMod(card);
  var pos=Math.min(sess.i+1,sess.queue.length);
  var html='<div class="vd-session">'+
-  '<div class="vd-top"><span>'+pos+" / "+sess.queue.length+"</span> "+
+  '<div class="vd-top"><span>'+pos+" / "+sess.queue.length+" · "+
   '<span class="vd-mod">'+MOD_LABEL[mod]+
-  (card.state==="new"?" · new word":"")+"</span>"+
+  (card.state==="new"?" · new word":"")+"</span></span>"+
   '<span class="vd-actions">'+
   ((sess.journal&&sess.journal.length)||sess.undo?'<button class="btn sm" type="button" data-vd="undo">Undo</button>':"")+
   '<button class="btn sm" type="button" data-vd="leave">Stop for now</button>'+
@@ -23990,7 +23999,7 @@ function renderSession(){
  }else{
   html+='<p class="vd-ko" lang="ko">'+esc(card.ko)+
    (card.polite&&card.polite!==card.ko?
-    ' <small class="vd-polite">'+esc(card.polite)+"</small>":"")+"</p>"+
+    ' <small class="vd-polite">('+esc(card.polite)+")</small>":"")+"</p>"+
    '<p class="vd-en">'+esc(card.en)+"</p>";
   if(card.ex)
    html+='<p class="vd-ex" lang="ko">'+esc(card.ex)+"</p>"+
@@ -24037,12 +24046,7 @@ function renderDone(){
   (repeats?" · including "+repeats+
    (repeats===1?" repeat":" repeats"):"")+
   ". Words return on weekdays when you are about to forget them.</p>"+
-  '<p class="vd-stats" aria-label="'+st.total+" word"+(st.total===1?"":"s")+", "+st.young+" young, "+st.mature+" mature\"><span aria-hidden=\"true\"><b>"+st.total+"</b> word"+(st.total===1?"":"s")+"</span> "+
-  "<span aria-hidden=\"true\"><b>"+st.mature+"</b> mature</span> "+
-  (st.retention30!==null?"<span aria-hidden=\"true\"><b>"+st.retention30+
-   "%</b> "+st.retentionLabel+"</span>"
-   :st.introduced?"<span><b>"+st.introduced+"</b> introduced · "+
-    "retention shows once words return on a later day</span>":"")+"</p>"+
+  statsLine(st)+
   '<div class="actions">'+(state().journal&&state().journal.length?
    '<button class="btn" type="button" data-vd="undo">Undo last</button>':"")+
   '<button class="btn" type="button" data-vd="home">Back</button>'+
@@ -24060,7 +24064,7 @@ function cardRow(c){
       l.interval?" · next "+l.interval+"d":" · 10 min")+
      "</div>"}).join("")||"No reviews yet.")+"</div>":"";
  return '<div class="vd-row vd-browse-row" data-vd-row="'+esc(c.id)+'" tabindex="-1" aria-label="'+esc(c.ko)+", "+esc(c.en)+", "+esc(strengthLabel(c))+'"><div class="vd-grow">'+
-  '<span class="vd-row-ko" lang="ko"><b>'+esc(c.ko)+'</b></span> <span class="vd-row-en">'+esc(c.en)+"</span>"+
+  '<span class="vd-row-ko" lang="ko"><b>'+esc(c.ko)+'</b></span> · <span class="vd-row-en">'+esc(c.en)+"</span>"+
   '<div class="vd-meta">'+esc(strengthLabel(c))+" · "+esc(c.src)+
   (c.due&&c.state!=="suspended"?" · returns "+esc(c.due):"")+
   (c.lapses?" · lapses "+c.lapses:"")+
@@ -24173,7 +24177,7 @@ function renderCandidates(){
    '<div class="vd-card">'+
    (cands.length?cands.map(function(c){
    return '<div class="vd-row" aria-label="'+esc(c.ko)+", "+esc(c.en)+'"><div class="vd-grow"><span class="vd-row-ko" lang="ko"><b>'+
-    esc(c.ko)+'</b></span> <span class="vd-row-en">'+esc(c.en)+"</span>"+
+    esc(c.ko)+'</b></span> · <span class="vd-row-en">'+esc(c.en)+"</span>"+
     '<div class="vd-meta">waiting pool · '+esc(srcLabel[c.src]||c.src)+
     (c.ex?' · <span lang="ko">'+esc(c.ex)+"</span>":"")+
     (candSearch?'<br>Matched: '+esc(matchReason(candSearch,
@@ -24598,15 +24602,7 @@ function paintProgressStats(){
   return;
  }
  el.innerHTML="<h2>단어 · app vocab drill</h2>"+
-  '<p class="vd-stats" aria-label="'+st.total+" word"+(st.total===1?"":"s")+", "+st.young+" young, "+st.mature+" mature\"><span aria-hidden=\"true\"><b>"+st.total+"</b> word"+(st.total===1?"":"s")+"</span> "+
-  "<span aria-hidden=\"true\"><b>"+st.young+"</b> young</span> "+
-  "<span aria-hidden=\"true\"><b>"+st.mature+"</b> mature</span> "+
-  (st.retention30!==null?"<span><b>"+st.retention30+
-   "%</b> "+st.retentionLabel+" ("+st.reviews30+
-   (st.reviews30===1?" first try on a return day":" first tries on return days")+")</span>"
-   :st.introduced?"<span><b>"+st.introduced+"</b> introduced · "+
-    "retention shows once words return on a later day</span>":"")+
-  "</p>"+
+  statsLine(st,true)+
   '<p class="hint" aria-label="Review forecast, up to '+REV_CAP+
   ' reviews a day plus up to '+NEW_CAP+' new. '+
   st.forecast.map(function(f){return f.day+": "+f.n}).join(", ")+
