@@ -1054,28 +1054,28 @@ input[type="range"]{min-height:40px;min-width:min(160px,100%)}
      <div class="tabs" role="tablist" aria-label="Practice modes">
       <div class="tab-group" role="group" aria-label="Core Practice">
        <span class="tab-group-label" aria-hidden="true">Core Practice</span>
-       <button class="tab" role="tab" id="tab-session" aria-controls="pane-session" aria-selected="true" data-tab="session" type="button">Recommended</button>
-       <button class="tab" role="tab" id="tab-translate" aria-controls="pane-translate" aria-selected="false" tabindex="-1" data-tab="translate" type="button">Translate</button>
-       <button class="tab" role="tab" id="tab-listen" aria-controls="pane-listen" aria-selected="false" tabindex="-1" data-tab="listen" type="button">Listen</button>
-       <button class="tab" role="tab" id="tab-dictation" aria-controls="pane-dictation" aria-selected="false" tabindex="-1" data-tab="dictation" type="button">Dictation</button>
-       <button class="tab" role="tab" id="tab-read" aria-controls="pane-read" aria-selected="false" tabindex="-1" data-tab="read" type="button">Read</button>
-       <button class="tab" role="tab" id="tab-type" aria-controls="pane-type" aria-selected="false" tabindex="-1" data-tab="type" type="button">Type</button>
-       <button class="tab" role="tab" id="tab-speak" aria-controls="pane-speak" aria-selected="false" tabindex="-1" data-tab="speak" type="button">Speak</button>
-       <button class="tab" role="tab" id="tab-diary" aria-controls="pane-diary" aria-selected="false" tabindex="-1" data-tab="diary" type="button">일기 Diary</button>
-        <button class="tab" role="tab" id="tab-review" aria-controls="pane-review" aria-selected="false" tabindex="-1" data-tab="review" type="button">Review<span class="badge" id="dueBadge" hidden></span></button>
-       <button class="tab" role="tab" id="tab-mistakes" aria-controls="pane-mistakes" aria-selected="false" tabindex="-1" data-tab="mistakes" type="button">Mistakes<span class="badge" id="missBadge" hidden></span></button>
+       <button class="tab" role="tab" id="tab-session" aria-controls="pane-session" aria-selected="true" data-tab="session" data-group="Core Practice" type="button">Recommended</button>
+       <button class="tab" role="tab" id="tab-translate" aria-controls="pane-translate" aria-selected="false" tabindex="-1" data-tab="translate" data-group="Core Practice" type="button">Translate</button>
+       <button class="tab" role="tab" id="tab-listen" aria-controls="pane-listen" aria-selected="false" tabindex="-1" data-tab="listen" data-group="Core Practice" type="button">Listen</button>
+       <button class="tab" role="tab" id="tab-dictation" aria-controls="pane-dictation" aria-selected="false" tabindex="-1" data-tab="dictation" data-group="Core Practice" type="button">Dictation</button>
+       <button class="tab" role="tab" id="tab-read" aria-controls="pane-read" aria-selected="false" tabindex="-1" data-tab="read" data-group="Core Practice" type="button">Read</button>
+       <button class="tab" role="tab" id="tab-type" aria-controls="pane-type" aria-selected="false" tabindex="-1" data-tab="type" data-group="Core Practice" type="button">Type</button>
+       <button class="tab" role="tab" id="tab-speak" aria-controls="pane-speak" aria-selected="false" tabindex="-1" data-tab="speak" data-group="Core Practice" type="button">Speak</button>
+       <button class="tab" role="tab" id="tab-predict" aria-controls="pane-predict" aria-selected="false" tabindex="-1" data-tab="predict" data-group="Grammar & Story" type="button">Predict</button>
+       <button class="tab" role="tab" id="tab-mistakes" aria-controls="pane-mistakes" aria-selected="false" tabindex="-1" data-tab="mistakes" data-group="Core Practice" type="button">Mistakes<span class="badge" id="missBadge" hidden></span></button>
+       <button class="tab" role="tab" id="tab-diary" aria-controls="pane-diary" aria-selected="false" tabindex="-1" data-tab="diary" data-group="Writing" type="button">일기 Diary</button>
+        <button class="tab" role="tab" id="tab-review" aria-controls="pane-review" aria-selected="false" tabindex="-1" data-tab="review" data-group="Core Practice" type="button">Review<span class="badge" id="dueBadge" hidden></span></button>
       </div>
       <div class="tab-group" role="group" aria-label="Grammar &amp; Story">
        <span class="tab-group-label" aria-hidden="true">Grammar &amp; Story</span>
-       <button class="tab" role="tab" id="tab-predict" aria-controls="pane-predict" aria-selected="false" tabindex="-1" data-tab="predict" type="button">Predict</button>
-       <button class="tab" role="tab" id="tab-clause" aria-controls="pane-clause" aria-selected="false" tabindex="-1" data-tab="clause" type="button">Clause Combiner</button>
-       <button class="tab" role="tab" id="tab-modifier" aria-controls="pane-modifier" aria-selected="false" tabindex="-1" data-tab="modifier" type="button">Noun-Modifier</button>
-       <button class="tab" role="tab" id="tab-story" aria-controls="pane-story" aria-selected="false" tabindex="-1" data-tab="story" type="button">Story Chain</button>
-       <button class="tab" role="tab" id="tab-fix" aria-controls="pane-fix" aria-selected="false" tabindex="-1" data-tab="fix" type="button">Fix it</button>
-       <button class="tab" role="tab" id="tab-game" aria-controls="pane-game" aria-selected="false" tabindex="-1" data-tab="game" type="button">🏪 Game</button>
-       <button class="tab" role="tab" id="tab-strengths" aria-controls="pane-strengths" aria-selected="false" tabindex="-1" data-tab="strengths" type="button">Strengths</button>
-       <button class="tab" role="tab" id="tab-progress" aria-controls="pane-progress" aria-selected="false" tabindex="-1" data-tab="progress" type="button">Progress</button>
-       <button class="tab" role="tab" id="tab-backup" aria-controls="pane-backup" aria-selected="false" tabindex="-1" data-tab="backup" type="button" hidden>Backup</button>
+       <button class="tab" role="tab" id="tab-clause" aria-controls="pane-clause" aria-selected="false" tabindex="-1" data-tab="clause" data-group="Grammar & Story" type="button">Clause Combiner</button>
+       <button class="tab" role="tab" id="tab-modifier" aria-controls="pane-modifier" aria-selected="false" tabindex="-1" data-tab="modifier" data-group="Grammar & Story" type="button">Noun-Modifier</button>
+       <button class="tab" role="tab" id="tab-story" aria-controls="pane-story" aria-selected="false" tabindex="-1" data-tab="story" data-group="Grammar & Story" type="button">Story Chain</button>
+       <button class="tab" role="tab" id="tab-fix" aria-controls="pane-fix" aria-selected="false" tabindex="-1" data-tab="fix" data-group="Grammar & Story" type="button">Fix it</button>
+       <button class="tab" role="tab" id="tab-game" aria-controls="pane-game" aria-selected="false" tabindex="-1" data-tab="game" data-group="Extras" type="button">🏪 Game</button>
+       <button class="tab" role="tab" id="tab-strengths" aria-controls="pane-strengths" aria-selected="false" tabindex="-1" data-tab="strengths" data-group="Extras" type="button">Strengths</button>
+       <button class="tab" role="tab" id="tab-progress" aria-controls="pane-progress" aria-selected="false" tabindex="-1" data-tab="progress" data-group="Extras" type="button">Progress</button>
+       <button class="tab" role="tab" id="tab-backup" aria-controls="pane-backup" aria-selected="false" tabindex="-1" data-tab="backup" data-group="Extras" type="button" hidden>Backup</button>
       </div>
      </div>
      <div role="tabpanel" id="pane-session" aria-labelledby="tab-session">
@@ -2823,13 +2823,14 @@ function switchTab(name,focus){
   if(window.toast)toast("🔒 "+((_sch.MODES[name]&&_sch.MODES[name].label)||name)+(_sch.free()?" is locked until B1 is unlocked":" unlocks "+_sch.unlockText(name)+" — strict schedule"));
   return false}
  if(window.__ksbApp&&window.__ksbApp.micStopAll)window.__ksbApp.micStopAll();
- curTab=name;
+ curTab=name;window.__ksbTabName=name;
  const bkTab=document.getElementById("tab-backup");if(bkTab)bkTab.hidden=name!=="backup";
  let selTab=null;
  document.querySelectorAll(".tab").forEach(b=>{const on=b.dataset.tab===name;b.setAttribute("aria-selected",on);b.tabIndex=on?0:-1;if(on)selTab=b});
  const _ae=document.activeElement;
  if(_ae&&_ae.classList&&_ae.classList.contains("tab")&&_ae!==selTab)_ae.blur();
  document.querySelectorAll("#practiceCard [role=tabpanel]").forEach(p=>p.hidden=p.id!=="pane-"+name);
+ if(window.__ksbPaintNav)window.__ksbPaintNav();
  if(selTab&&!selTab.hidden){
   if(focus)selTab.focus({preventScroll:true});
   selTab.scrollIntoView({inline:"center",block:"nearest",behavior:"auto"});
@@ -4035,7 +4036,7 @@ function initPractice(){
  $("ls").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="lsTypeOut"){e.preventDefault();lsCheck()}});
  document.querySelector(".tabs").addEventListener("keydown",e=>{
    const _sch=window.__ksbSchedule;
-   const tabs=[...document.querySelectorAll(".tab:not([hidden])")].filter(b=>b.style.display!=="none"&&getComputedStyle(b).display!=="none"&&(!_sch||["strengths","progress","dictation"].includes(b.dataset.tab)||_sch.allowed(b.dataset.tab)));
+   const tabs=[...document.querySelectorAll(".tab:not([hidden])")].filter(b=>b.style.display!=="none"&&getComputedStyle(b).display!=="none"&&(!_sch||["strengths","progress","dictation"].includes(b.dataset.tab)||_sch.allowed(b.dataset.tab))).sort((a,b)=>((parseInt(a.style.order)||0)-(parseInt(b.style.order)||0)));
    if(!tabs.length)return;
    const i=Math.max(0,tabs.findIndex(b=>b.dataset.tab===curTab));
   let n=-1;
@@ -5773,7 +5774,10 @@ function paintNavActive(){window.__ksbPaintNav=paintNavActive;
   else if(el.hasAttribute("aria-current"))el.removeAttribute("aria-current")};
  _setCur($id("settingsBtn"),curScreen==="settings");
  _setCur($id("backupBtn"),curScreen==="practice"&&window.__ksbTabName==="backup");
- const _ov=$id("b1pOverlay");_setCur($id("b1pNav"),!!(_ov&&!_ov.hidden));
+ const _ov=$id("b1pOverlay"),_b1=$id("b1pNav"),_b1on=!!(_ov&&!_ov.hidden);
+ if(_b1){if(_b1.classList.contains("on")!==_b1on)_b1.classList.toggle("on",_b1on);
+  _b1.removeAttribute("aria-current");
+  if(_b1.getAttribute("aria-expanded")!==String(_b1on))_b1.setAttribute("aria-expanded",String(_b1on))}
 }
 let hubSheetEl=null,hubSheetReturn=null;
 function closeHubSheet(){
@@ -7755,12 +7759,13 @@ const _update=update;
 update=function(msg){const r=_update(msg);afterUpdate();return r};
 const _switchTab=switchTab;
 switchTab=function(name,focus){
- _switchTab(name,focus);
+ const _ok=_switchTab(name,focus);if(_ok===false)return false;
  if(name==="session"){if(RS)renderRS();else renderHub()}
  if(name==="type"&&!typeItem)newType();
  if(name==="speak"&&!speakItem)newSpeak();
  if(name==="game")renderGame();
  if(name==="translate")renderChStats();
+ return true;
 };
 const _recordQuiz=recordQuiz;
 recordQuiz=function(key,ok){
@@ -15741,16 +15746,17 @@ let tab="home",state={};
 function ensureUI(){
  if($("b1pOverlay"))return;
  const d=document.createElement("div");d.id="b1pOverlay";d.hidden=true;
- d.innerHTML=`<div class="b1p-box" role="dialog" aria-modal="true" aria-label="B1 B2 study">
-  <div class="b1p-head"><b>B1–B2 study</b><span id="b1pStudyToday"></span><button class="btn sm ghost" id="b1pClose" type="button">Close</button></div>
-  <nav class="b1p-tabs" id="b1pTabs"></nav><div id="b1pBody"></div></div>`;
+  d.innerHTML=`<div class="b1p-box" role="dialog" aria-modal="true" aria-label="B1 B2 study">
+  <div class="b1p-head"><b>B1–B2 study</b><span id="b1pStudyToday"></span><button class="btn sm ghost" id="b1pClose" type="button" aria-label="Close B1–B2 study">×</button></div>
+  <nav class="b1p-tabs" id="b1pTabs" role="tablist" aria-label="B1–B2 study sections"></nav><div id="b1pBody" role="tabpanel"></div></div>`;
  document.body.appendChild(d);
- const closeB1=()=>{d.hidden=true;try{if(window.KoreanAudio)KoreanAudio.stop()}catch(e){}};
+ const closeB1=()=>{d.hidden=true;try{if(window.KoreanAudio)KoreanAudio.stop()}catch(e){}if(window.__ksbPaintNav)window.__ksbPaintNav();const _n=document.getElementById("b1pNav");if(_n)_n.focus({preventScroll:true})};
  $("b1pClose").onclick=closeB1;
  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!d.hidden){e.preventDefault();e.stopPropagation();closeB1()}},true);
  const aside=document.querySelector("aside");
  if(aside){const b=document.createElement("button");b.className="side-link";b.type="button";b.id="b1pNav";
-  b.innerHTML=`<span class="lbl">B1–B2 study</span>`;b.onclick=open;b.title="Spaced review, study time, B1 entry test and more";
+  b.innerHTML=`<span class="lbl">B1–B2 study</span>`;b.onclick=()=>open();b.title="Spaced review, study time, B1 entry test and more";
+  b.setAttribute("aria-label","B1–B2 study");b.setAttribute("aria-haspopup","dialog");b.setAttribute("aria-expanded","false");b.setAttribute("aria-controls","b1pOverlay");
   aside.insertBefore(b,aside.querySelector(".spacer")||null)}
  /* placement/lock-in replaced by entry test */
  document.addEventListener("click",e=>{
@@ -15761,13 +15767,16 @@ function ensureUI(){
   if(b.dataset.b1p)return;b.dataset.b1p="1";b.textContent="B1 Entry Test"});
  new MutationObserver(relabel).observe(document.body,{childList:true,subtree:true});relabel();
 }
-function open(t){ensureUI();if(t)tab=t;$("b1pOverlay").hidden=false;render()}
+function open(t){ensureUI();if(t&&TABS.some(x=>x[0]===t))tab=t;$("b1pOverlay").hidden=false;render();if(window.__ksbPaintNav)window.__ksbPaintNav();const _sel=document.querySelector("[data-b1p-tab][aria-selected=\"true\"]");if(_sel)_sel.focus({preventScroll:true})}
 const TABS=[["home","Home"],["srs","Spaced review"],["weak","Weak points"],["register","Register"],["retell","Retelling"],["checklist","Real life"],["grammar","Grammar B1–B2"],["library","Library"],["entry","B1 Entry Test"]];
 function render(){
  ensureUI();const s=S();
  $("b1pStudyToday").textContent=studyMinutes()+" / "+s.study.target+" min today";
- $("b1pTabs").innerHTML=TABS.map(([k,l])=>`<button type="button" class="btn sm ${tab===k?"primary":"ghost"}" data-b1p-tab="${k}">${l}</button>`).join("");
- document.querySelectorAll("[data-b1p-tab]").forEach(b=>b.onclick=()=>{const keep=state.test;tab=b.dataset.b1pTab;state=keep?{test:keep}:{};render()});
+ const _hadFocus=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.b1pTab:null;
+ $("b1pTabs").innerHTML=TABS.map(([k,l])=>`<button type="button" role="tab" id="b1p-tab-${k}" aria-controls="b1pBody" aria-selected="${tab===k}" tabindex="${tab===k?0:-1}" class="btn sm b1p-tab ${tab===k?"primary":"ghost"}" data-b1p-tab="${k}">${l}</button>`).join("");
+ document.querySelectorAll("[data-b1p-tab]").forEach(b=>b.onclick=()=>{const keep=state.test;tab=b.dataset.b1pTab;state=keep?{test:keep}:{};render();const _n=document.querySelector('[data-b1p-tab="'+tab+'"]');if(_n)_n.focus({preventScroll:true})});
+ if(_hadFocus&&document.activeElement===document.body){const _r=document.querySelector('[data-b1p-tab="'+_hadFocus+'"]');if(_r)_r.focus({preventScroll:true})}
+ try{if(window.__ksbIntegrator2&&window.__ksbIntegrator2.paint)window.__ksbIntegrator2.paint()}catch(e){}
  ({home:rHome,srs:rSRS,weak:rWeak,register:rRegister,retell:rRetell,checklist:rChecklist,grammar:rGrammar,library:rLibrary,entry:rEntry}[tab]||rHome)();
 }
 function body(html){$("b1pBody").innerHTML=html}
@@ -15778,7 +15787,7 @@ function rHome(){
  const due=dueItems().length;
  body(`<h2>Study time</h2>
  <p>Today: <b>${studyMinutes()} / ${s.study.target} min</b> · Last 7 days: <b>${week} min</b></p>
- <p>Daily target: ${[20,60,120].map(n=>`<button class="btn sm ${s.study.target===n?"primary":""}" data-target="${n}" type="button">${n} min</button>`).join(" ")}</p>
+ <p>Daily target: <span role="group" aria-label="Daily target">${[20,60,120].map(n=>`<button class="btn sm" data-target="${n}" type="button" aria-pressed="${s.study.target===n}">${n} min</button>`).join(" ")}</span></p>
  <p>Outside study: <button class="btn sm" data-manual="15" type="button">+15</button>
  <button class="btn sm" data-manual="30" type="button">+30</button>
  <button class="btn sm" data-manual="-15" type="button">−15</button></p>
@@ -17488,6 +17497,8 @@ function init(){
  function makeChip(tab){
   var b=document.createElement("button");b.type="button";b.className="mp-chip";
   b.setAttribute("role","tab");
+  b.setAttribute("aria-controls","pane-"+tab.dataset.tab);
+  b.tabIndex=tab.getAttribute("aria-selected")==="true"?0:-1;
   b.setAttribute("aria-selected",tab.getAttribute("aria-selected")==="true"?"true":"false");
   if(tab.classList.contains("sched-locked"))b.classList.add("sched-locked");
   b.innerHTML=chipHTML(tab);
@@ -17567,10 +17578,8 @@ function init(){
     "(max-width:767px), (max-height:500px) and (max-width:1023px)").matches
     ?"Search…":full;};
   fitSearch();window.addEventListener("resize",fitSearch);}
- var timer=null;
  new MutationObserver(function(){
-  clearTimeout(timer);timer=setTimeout(function(){
-   render();if(!sheet.hidden)renderSheet();},60);
+  render();if(!sheet.hidden)renderSheet();
  }).observe(tabsBox,{subtree:true,childList:true,attributes:true,
   attributeFilter:["aria-selected","class","hidden","style"]});
 }
@@ -18348,7 +18357,7 @@ else init();
   border-radius:6px;background:var(--surface-2);border:1px solid var(--border);
   color:var(--muted);cursor:pointer}
  #dpMoreMenu .dp-item:hover{color:var(--text)}
- #dpMoreMenu .dp-item[aria-selected="true"]{background:var(--surface-3);
+ #dpMoreMenu .dp-item[aria-current="true"]{background:var(--surface-3);
   color:var(--text);font-weight:600;border-color:var(--blue)}
  #dpMoreMenu .dp-item.sched-locked{opacity:.55}
  #dpMoreMenu .dp-item .badge{margin:0;background:var(--red-fill);color:#fff;
@@ -18474,12 +18483,11 @@ function init(){
     var b=document.createElement("button");b.type="button";
     b.className="dp-item"+(t.classList.contains("sched-locked")?" sched-locked":"");b.dataset.tab=t.dataset.tab;
     if(t.classList.contains("sched-locked")){b.setAttribute("aria-disabled","true");if(t.title)b.title=t.title}
-    b.setAttribute("aria-selected",
-     t.getAttribute("aria-selected")==="true"?"true":"false");
+    if(t.getAttribute("aria-selected")==="true")b.setAttribute("aria-current","true");
     if(t.classList.contains("sched-locked"))
      b.setAttribute("aria-label",labelOf(t)+" (locked today)");
     b.innerHTML=itemHTML(t);
-    b.addEventListener("click",function(){closeMenu();t.click();});
+    b.addEventListener("click",function(){closeMenu();t.click();var sel=tabsBox.querySelector('.tab[aria-selected="true"]');if(sel&&getComputedStyle(sel).display!=="none")sel.focus({preventScroll:true});else btn.focus({preventScroll:true});});
     grid.appendChild(b);
    });
    menu.appendChild(grid);
@@ -18551,12 +18559,9 @@ function init(){
  if(dueBadge)new MutationObserver(syncDue).observe(dueBadge,
   {childList:true,attributes:true,attributeFilter:["hidden"]});
  render();
- var timer=null;
  new MutationObserver(function(records){
-  /* ignore our own More button/menu mutations inside the tabs box */
   var relevant=records.some(function(r){return !wrap.contains(r.target);});
-  if(!relevant)return;
-  clearTimeout(timer);timer=setTimeout(render,60);
+  if(relevant)render();
  }).observe(tabsBox,{subtree:true,childList:true,attributes:true,
   attributeFilter:["aria-selected","class","hidden","style"]});
  window.__ksbDesktopPractice={render:render,
@@ -21115,7 +21120,7 @@ function bounceOverlays(){
  if(free())return;
  var b1ov=$("b1pOverlay");
  if(b1ov&&!b1ov.hidden){
-  var cur=b1ov.querySelector("[data-b1p-tab].primary");
+  var cur=b1ov.querySelector('[data-b1p-tab][aria-selected="true"]')||b1ov.querySelector("[data-b1p-tab].primary");
   if(cur&&!B1_OPEN[cur.dataset.b1pTab]){
    var home=b1ov.querySelector('[data-b1p-tab="home"]');if(home)home.click();
   }
@@ -21729,7 +21734,7 @@ function dedupeCourse(){
   });
  }catch(e){}
 }
-function paint(){paintNav();dedupeCourse()}
+function paint(){if(window.__ksbPaintNav)window.__ksbPaintNav();dedupeCourse()}
 var t=null;function queue(){clearTimeout(t);t=setTimeout(paint,90)}
 new MutationObserver(queue).observe(document.body,{childList:true,subtree:true});
 document.addEventListener("click",function(e){
@@ -21795,6 +21800,9 @@ clampCourse();
 var GROUP={diary:"Writing",fix:"Grammar & Story",game:"Extras",strengths:"Extras",progress:"Extras",backup:"Extras",predict:"Grammar & Story",clause:"Grammar & Story",modifier:"Grammar & Story",story:"Grammar & Story"};
 function regroup(menu,labelSel,itemSel){
  if(!menu)return;var items=[].slice.call(menu.querySelectorAll(itemSel));if(!items.length)return;
+ var sig=items.map(function(b){return b.dataset.tab}).join(",");
+ if(menu.dataset.regroupSig===sig&&menu.querySelector(labelSel))return;menu.dataset.regroupSig=sig;
+ menu.querySelectorAll(".dp-grid,.mp-grid").forEach(function(x){if(!x.children.length)x.remove()});
  var groups={},order=[];
  items.forEach(function(b){var g=GROUP[b.dataset.tab]||"Core Practice";if(!groups[g]){groups[g]=[];order.push(g)}groups[g].push(b)});
  menu.querySelectorAll(labelSel).forEach(function(x){x.remove()});
@@ -21828,7 +21836,7 @@ function recovery(){
    li.appendChild(b)}
   host.appendChild(li)}catch(e){}
 }
-var t=null;function queue(){clearTimeout(t);t=setTimeout(function(){fixMore();navClean();recovery()},80)}
+var t=null;function queue(){clearTimeout(t);t=setTimeout(function(){fixMore();if(window.__ksbPaintNav)window.__ksbPaintNav();recovery()},80)}
 new MutationObserver(queue).observe(document.body,{childList:true,subtree:true});
 document.addEventListener("click",queue,true);window.addEventListener("hashchange",queue);
 window.addEventListener("pageshow",function(e){if(e.persisted){try{var b=window.__ksbSyncBridge;if(b&&b.collect&&b.merge&&b.applyInPlace){var local=b.collect();b.applyInPlace(b.merge(local,local))}}catch(_){}queue()}});
@@ -21857,18 +21865,8 @@ queue();
  }
  setInterval(paintPredict,400);
  document.addEventListener("click",function(){setTimeout(paintPredict,60);setTimeout(paintPredict,350)},true);
- // Single nav highlight owner: clear all, let paintNavActive set one; run after other painters
- function cleanNav(){
-  if(window.__ksbPaintNav){try{window.__ksbPaintNav()}catch(e){}}
-  var ons=[].slice.call(document.querySelectorAll("#side .on,[data-hub].on,#settingsBtn.on,#backupBtn.on"));
-  if(ons.length>1){ // keep last painted by paintNavActive priority: settings/backup/stats over generic
-   var keep=ons.find(function(e){return e.id==="settingsBtn"||e.id==="backupBtn"})||ons[ons.length-1];
-   ons.forEach(function(e){if(e!==keep){e.classList.remove("on");e.removeAttribute("aria-current")}});
-  }
- }
- var t;new MutationObserver(function(){clearTimeout(t);t=setTimeout(cleanNav,120)}).observe(document.body,{attributes:true,subtree:true,attributeFilter:["class"]});
- document.addEventListener("click",function(){setTimeout(cleanNav,150)},true);
- window.addEventListener("hashchange",function(){setTimeout(cleanNav,150)});
+ // paintNavActive is sole nav owner (sidebar+bottom hub both .on by design); no stripper.
+ document.addEventListener("click",function(){if(window.__ksbPaintNav)window.__ksbPaintNav()},true);
  // Banner: don't pin over scrolled content — cap + dismiss already; move toast above dock measured
  function dockH(){var d=document.getElementById("hcDock");if(d&&d.classList.contains("on"))document.documentElement.style.setProperty("--hc-dock-h",d.offsetHeight+"px")}
  setInterval(dockH,1000);
@@ -21880,6 +21878,13 @@ queue();
    b.textContent=locked?"Open in builder (Sat)":"Open in builder";b.classList.toggle("ghost",!!locked)}catch(e){}},800);
 })();
 </script>
+<style id="tab-glitch-css">
+#practiceCard .tab[aria-selected="true"]:focus-visible,.navitem.on:focus-visible,.side-link.on:focus-visible,#bottomnav button.on:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;box-shadow:inset 2px 0 0 var(--blue),0 0 0 3px color-mix(in srgb,var(--focus) 35%,transparent)}
+.mp-chip:focus-visible,#bottomnav button:focus-visible{outline-offset:-2px}
+.b1p-tab[aria-selected="true"]{box-shadow:inset 0 -3px 0 var(--blue);font-weight:700}
+#b1pBody [data-target][aria-pressed="true"]{background:var(--surface-3);border-color:var(--blue);color:var(--text);font-weight:700}
+#dpMoreBtn.sel,#mpMoreBtn.sel{background:var(--surface-3);color:var(--text);border-color:var(--blue)}
+</style>
 <style id="live-bugs6-css">
 #bannerSlot .banner{box-shadow:none}
 </style>
