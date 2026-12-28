@@ -3396,7 +3396,7 @@ function weekSummary(){
  const better=Object.entries(cur).filter(([k,v])=>v[1]>=2&&v[0]/v[1]>=.8&&prev[k]&&prev[k][1]>=2&&prev[k][0]/prev[k][1]<.6).slice(0,2);
  const mix=topMixups().slice(0,2);
  const acc=Math.round(ok/n*100),cmp=pn>=5?` (${Math.round(pok/pn*100)}% the week before)`:"";
- let h=`<div class="week"><h3 class="pgh" style="margin-top:0">This week</h3><p>${n} answers on ${days.size} day${days.size>1?"s":""} · ${acc}% correct${cmp}</p>`;
+ let h=`<div class="week"><h3 class="pgh" style="margin-top:0">This week</h3><p>${n} answer${n===1?"":"s"} on ${days.size} day${days.size===1?"":"s"} · ${acc}% correct${cmp}</p>`;
  if(missing.length)h+=`<p><b>Still getting wrong:</b> ${missing.map(([k,v])=>`${esc(lab(k))} (${v[1]-v[0]} of ${v[1]} wrong)`).join(", ")}</p>`;
  if(better.length)h+=`<p><b>Improving:</b> ${better.map(([k])=>esc(lab(k))).join(", ")}</p>`;
  if(mix.length)h+=`<p><b>Mix-ups:</b> ${mix.map(c=>`${esc(lab(c.feat))}: you pick <span lang="ko">${esc(showTail(c.w))}</span> instead of <span lang="ko">${esc(showTail(c.r))}</span> (${c.n}×)`).join("; ")}</p>`;
@@ -4047,7 +4047,7 @@ function initPractice(){
  $("ls").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="lsTypeOut"){e.preventDefault();lsCheck()}});
  document.querySelector(".tabs").addEventListener("keydown",e=>{
    const _sch=window.__ksbSchedule;
-   const tabs=[...document.querySelectorAll(".tab:not([hidden])")].filter(b=>b.style.display!=="none"&&getComputedStyle(b).display!=="none"&&(!_sch||["strengths","progress","dictation","vocab"].includes(b.dataset.tab)||_sch.allowed(b.dataset.tab))).sort((a,b)=>((parseInt(a.style.order)||0)-(parseInt(b.style.order)||0)));
+   const tabs=[...document.querySelectorAll(".tab:not([hidden])")].filter(b=>b.style.display!=="none"&&getComputedStyle(b).display!=="none"&&(!_sch||["strengths","progress","dictation","vocab"].includes(b.dataset.tab)||_sch.allowed(b.dataset.tab)));
    if(!tabs.length)return;
    const i=Math.max(0,tabs.findIndex(b=>b.dataset.tab===curTab));
   let n=-1;
@@ -5802,8 +5802,15 @@ function hubOf(screen){
 }
 function goSub(k){
  closeHubSheet();
- if(k==="stats"){showScreen("practice/progress");return}
- if(k==="vocab"){showScreen("practice/vocab");return}
+ if(k==="stats"||k==="vocab"){
+  showScreen("practice/"+(k==="stats"?"progress":"vocab"));
+  /* route focus lands on the selected tab, not the sidebar row:
+     one highlight (Stats/단어) + one focus ring, in the same place */
+  requestAnimationFrame(()=>{const t=document.getElementById(
+   k==="stats"?"tab-progress":"tab-vocab");
+   if(t&&t.getAttribute("aria-selected")==="true"&&
+      getComputedStyle(t).display!=="none")t.focus({preventScroll:true})});
+  return}
  showScreen(k);
 }
 function paintNavActive(){window.__ksbPaintNav=paintNavActive;
@@ -6123,7 +6130,7 @@ function contribGrid(weeks,homeRecorded){window.__ksbContribGrid=contribGrid;
  const first=rendered.findIndex(r=>r.recordedDays>0);
  if(first<0){
   const emptyCells=weekHTML(weeks-2).html+weekHTML(weeks-1).html;
-  return `<div class="contrib-cap">Recorded activity · none yet</div><div class="contrib" style="--cg:17px" role="group" aria-label="Recorded activity, none in the last ${weeks} weeks" data-active-weeks="0" data-recorded-days="0" data-shown-weeks="2">${emptyCells}</div><p class="hint" style="margin:4px 0">No recorded activity yet — a short session today starts the grid.</p>${legend}`;
+  return `<div class="contrib-cap">Study activity · none yet · today 0 min</div><div class="contrib" style="--cg:17px" role="group" aria-label="Recorded activity, none in the last ${weeks} weeks" data-active-weeks="0" data-recorded-days="0" data-shown-weeks="2">${emptyCells}</div><p class="hint" style="margin:4px 0">No recorded activity yet — a short session today starts the grid.</p>${legend}`;
  }
  let cells=first>0?weekHTML(first-1).html:""; /* the one pre-first week */
  let activeWeeks=0,recordedDays=0;
@@ -6134,7 +6141,7 @@ function contribGrid(weeks,homeRecorded){window.__ksbContribGrid=contribGrid;
  const shownWeeks=Math.min(weeks,weeks-first+(first>0?1:0));
  const label=`Recorded activity, ${recordedDays} day${recordedDays===1?"":"s"} across ${activeWeeks} week${activeWeeks===1?"":"s"} in the last ${weeks} weeks, starting one week before the first recorded activity through the current week`;
   const cg=shownWeeks<=4?17:shownWeeks<=8?15:shownWeeks<=14?13:11;
-  return `<div class="contrib-cap">Recorded activity · ${shownWeeks} week${shownWeeks===1?"":"s"} shown</div><div class="contrib" style="--cg:${cg}px" role="group" aria-label="${label}" data-active-weeks="${activeWeeks}" data-recorded-days="${recordedDays}" data-shown-weeks="${shownWeeks}">${cells}</div>${legend}`;
+  return `<div class="contrib-cap">Study activity · ${shownWeeks} week${shownWeeks===1?"":"s"} shown · today ${window.__ksbDayMinutes?window.__ksbDayMinutes(window.__ksbAmsToday()):0} min</div><div class="contrib" style="--cg:${cg}px" role="group" aria-label="${label}" data-active-weeks="${activeWeeks}" data-recorded-days="${recordedDays}" data-shown-weeks="${shownWeeks}">${cells}</div>${legend}`;
 }
 /* Contribution grid hover/tap/focus tooltip: date · minutes only. */
 (function(){
@@ -6210,7 +6217,7 @@ function renderDashboard(){
  const ko=currentSentenceKo();
  const due=dueItems().length,miss=(prog.miss||[]).length;
  $id("greetingSub").textContent=m.streak.last===todayKey()
-  ?`Day ${m.streak.cur} streak — today's Korean is done. Any more is a bonus.`
+  ?`Daily streak ${streakDisplay(m)} day${streakDisplay(m)===1?'':'s'} — today's Korean is done. Any more is a bonus.`
   :"Continue first — small steps today, in order.";
  let contTitle,contBody,contBtn,contAct;
  const _hasRes=m=>{try{return m==="course"?!!(window.__ksbCourse&&window.__ksbCourse.resumeInfo&&window.__ksbCourse.resumeInfo()):m==="assignments"?!!(window.__ksbAssignments&&window.__ksbAssignments.resumeInfo&&window.__ksbAssignments.resumeInfo()):m==="conversation"?!!(window.__ksbConversation&&window.__ksbConversation.resumeInfo&&window.__ksbConversation.resumeInfo()):m==="reading"?!!(window.__ksbReading&&window.__ksbReading.resumeInfo&&window.__ksbReading.resumeInfo()):false}catch(e){return false}};
@@ -9700,16 +9707,17 @@ function renderHome(){
  const c=C(),done=chapterLessonsDone();
  const due=c.review.filter(r=>r.due<=Date.now()).length;
  const nextLesson=LESSONS.find(l=>l.n<=33&&!lessonDone(l.n));
+ const _resume=courseResumeInfo();
  const startCard=`<div class="card"><span class="eyebrow">Start here · Chapter 1</span>
    <h2>${nextLesson?`Lesson ${nextLesson.n} · ${E(nextLesson.title)}`:"Chapter 1 complete"}</h2>
    <p>${done}/8 lessons done. Work through Lessons 26–33 in order — study, checks and homework in each lesson.</p>
-   <div class="course-actions">${nextLesson?`<button class="btn primary" data-course-lesson="${nextLesson.n}" type="button">Start Lesson ${nextLesson.n}</button>`
-    :`<button class="btn primary" data-course-act="entry" type="button">B1 Entry Test</button>`}</div></div>`;
+   <div class="course-actions">${nextLesson?`<button class="btn ${_resume?"":"primary"}" data-course-lesson="${nextLesson.n}" type="button">${_resume?"Lesson":"Start Lesson"} ${nextLesson.n}</button>`
+    :`<button class="btn ${_resume?"":"primary"}" data-course-act="entry" type="button">B1 Entry Test</button>`}</div></div>`;
  const lessonRows=LESSONS.filter(l=>l.n<34||(window.__ksbB1&&window.__ksbB1.unlocked())).map(l=>{
   const st=lessonState(l.n),un=lessonUnlocked(l.n);
   return `<button class="lesson-row ${st.completedAt?"done":""}" type="button" data-course-lesson="${l.n}" ${un?"":"disabled"}>
    <span class="lesson-num">${st.completedAt?"✓":l.n}</span>
-   <span><b>Lesson ${l.n} · ${E(l.title)}${l.n>=34?" · B1":""}</b><small>${l.n>=34&&!un?"🔒 B1 content — unlocks when B1 content is unlocked (ready to start B1)":E(l.topic)+" — "+E(l.goal)}</small></span>
+   <span class="lr-main"><b>Lesson ${l.n} · ${E(l.title)}${l.n>=34?" · B1":""}</b><small>${l.n>=34&&!un?"🔒 B1 content — unlocks when B1 content is unlocked (ready to start B1)":E(l.topic)+" — "+E(l.goal)}</small></span>
    <span class="chev">${un?"›":"🔒"}</span></button>`;
  }).join("");
  const b1Open=!!(window.__ksbB1&&window.__ksbB1.unlocked());
@@ -9717,15 +9725,15 @@ function renderHome(){
   <h2>${b1Open?"B1 unlocked":"Unlock B1"}</h2>
   <p>${b1Open?"B1 content is unlocked — ready to start B1. Lessons 34–49 are open below."
     :"The only way to unlock B1. Listening 15% · Reading 30% · Writing 30% · Speaking 25%. Pass with 80% overall, 70% in every section, and 9/10 particles. Starting counts as an attempt; a retake needs 3 days and 30 more study minutes."}</p>
-  <div class="course-actions"><button class="btn speak" data-course-act="entry" type="button">B1 Entry Test</button></div></div>`;
+  <div class="course-actions"><button class="btn" data-course-act="entry" type="button">B1 Entry Test</button></div></div>`;
  const reviewCard=due?`<div class="card"><span class="eyebrow">Homework review</span>
   <h2>${due} item${due===1?"":"s"} due</h2><p>Mistakes you made, back for another try.</p>
-  <div class="course-actions"><button class="btn primary" data-course-act="review" type="button">Review now</button></div></div>`:"";
+  <div class="course-actions"><button class="btn" data-course-act="review" type="button">Review now</button></div></div>`:"";
  root().innerHTML=`<div class="course-wrap">
   <h1 class="scr">Course</h1>
   <p class="sub">Lessons with chapters, like school. Study the lesson, do the checks and homework. B1 unlocks with the B1 Entry Test.</p>
   ${creditLine()}
-  ${(()=>{const info=courseResumeInfo();return info?`<div class="card"><span class="eyebrow">In progress</span><h2>${E(info.title)}</h2><p>${E(info.detail)}</p><div class="course-actions"><button class="btn primary" data-course-resume type="button">Continue</button></div></div>`:""})()}
+  ${_resume?`<div class="card"><span class="eyebrow">In progress</span><h2>${E(_resume.title)}</h2><p>${E(_resume.detail)}</p><div class="course-actions"><button class="btn primary" data-course-resume type="button">Continue</button></div></div>`:""}
   <div class="course-grid">${startCard}${entryCard}${reviewCard}</div>
   <div class="card course-hero"><span class="eyebrow">Unit 2 · Lower-Intermediate · Chapter 1</span>
    <h2>Lessons 26–33: describing nouns and more</h2>
@@ -10080,7 +10088,7 @@ function finishQuiz(){
 function renderResult(r){
  if(!r){view={name:"home"};return render()}
  const weak=r.weakLessons&&r.weakLessons.length?
-  `<div class="course-lessons">${r.weakLessons.map(n=>{const l=lessonByN(n);return l?`<button class="lesson-row" type="button" data-course-lesson="${n}"><span class="lesson-num">${n}</span><span><b>Review Lesson ${n} · ${E(l.title)}</b><small>${E(l.topic)}</small></span><span class="chev">›</span></button>`:""}).join("")}</div>`:"";
+  `<div class="course-lessons">${r.weakLessons.map(n=>{const l=lessonByN(n);return l?`<button class="lesson-row" type="button" data-course-lesson="${n}"><span class="lesson-num">${n}</span><span class="lr-main"><b>Review Lesson ${n} · ${E(l.title)}</b><small>${E(l.topic)}</small></span><span class="chev">›</span></button>`:""}).join("")}</div>`:"";
  root().innerHTML=`<div class="course-wrap"><div class="card" style="text-align:center;padding:34px 22px">
   <div class="result-big">${E(r.title||"Done")}</div>
   <p>${E(r.body||"")}</p>
@@ -16683,7 +16691,7 @@ function skillRows(model){
   return`<div class="mm-row"><span class="mm-name">${name}</span>
    <span class="mm-bar" role="img" aria-label="${name} estimate ${bandLabel(s.lo,s.hi)}">
     <em style="left:${loPct}%;width:${Math.max(2,hiPct-loPct)}%"></em><i style="width:${pct}%"></i></span>
-   <span class="mm-lvl"><b>${bandLabel(s.lo,s.hi)}</b> · ${Math.round(clamp((s.level-2)/2,0,1)*100)}% to B2 <span class="hint">· ${s.n} answers · ${s.sources} source${s.sources===1?"":"s"}${s.top&&s.top.length?" · "+esc(s.top.join(", ")):""}</span></span></div>`;
+   <span class="mm-lvl"><b>${bandLabel(s.lo,s.hi)}</b> · ${Math.round(clamp((s.level-2)/2,0,1)*100)}% to B2 <span class="hint">· ${s.n} answer${s.n===1?"":"s"} · ${s.sources} source${s.sources===1?"":"s"}${s.top&&s.top.length?" · "+esc(s.top.join(", ")):""}</span></span></div>`;
  }).join("");
 }
 function cardHTML(model,compact){
@@ -17627,8 +17635,8 @@ function init(){
   /* 단어 second so it is on-screen at phone width, not buried in scroll */
   var ordered=visibleTabs().map(function(t,i){return{t:t,i:i}})
    .sort(function(a,b){
-    var pa=a.t.dataset.tab==="session"?0:a.t.dataset.tab==="vocab"?1:a.i+2;
-    var pb=b.t.dataset.tab==="session"?0:b.t.dataset.tab==="vocab"?1:b.i+2;
+    var _canon=["session","translate","listen","dictation","vocab","read","type","speak","predict","mistakes","diary","review","clause","modifier","story","fix","game","strengths","progress","backup"];var pa=a.t.dataset.tab==="session"?0:a.t.dataset.tab==="vocab"?1:_canon.indexOf(a.t.dataset.tab)+2;
+    var pb=b.t.dataset.tab==="session"?0:b.t.dataset.tab==="vocab"?1:_canon.indexOf(b.t.dataset.tab)+2;
     return pa-pb});
   ordered.forEach(function(o){chips.appendChild(makeChip(o.t));});
   chips.scrollLeft=sl;
@@ -17644,13 +17652,16 @@ function init(){
   var body=sheet.querySelector(".mp-body");body.innerHTML="";
   var grid=document.createElement("div");grid.className="mp-grid";
   body.appendChild(grid);
-  tabsBox.querySelectorAll(".tab-group").forEach(function(g){
-   var items=[];
-   g.querySelectorAll(".tab").forEach(function(t){
-    if(t.hidden||t.style.display==="none")return;
-    items.push(t);});
+  var _seenG=[];
+   visibleTabs().forEach(function(t){
+    var g=t.dataset.group||"Core Practice";
+    if(_seenG.indexOf(g)<0)_seenG.push(g);});
+   _seenG.forEach(function(gname){
+    var items=visibleTabs().filter(function(t){
+     return (t.dataset.group||"Core Practice")===gname;});
+   var _canon=["session","translate","listen","dictation","vocab","read","type","speak","predict","mistakes","diary","review","clause","modifier","story","fix","game","strengths","progress","backup"];
    items.sort(function(a,b){
-    return (a.dataset.tab==="vocab"?1:0)-(b.dataset.tab==="vocab"?1:0)});
+    return _canon.indexOf(a.dataset.tab)-_canon.indexOf(b.dataset.tab)});
    items.forEach(function(t){
     var c=makeChip(t);
     c.addEventListener("click",function(){pickClose();});
@@ -17964,7 +17975,7 @@ function render(){
  var html='<h3 style="margin-top:0">Last 14 days</h3><div class="ui-chart-row">'+
   '<div><h4>Study minutes</h4><p class="ui-chart-sub">'+totMin+
   " min total · target "+s.target+" min/day</p>"+bars(rows,"mins","minutes","Study minutes")+"</div>"+
-  '<div><h4>Answers</h4><p class="ui-chart-sub">'+totAns+" answers · "+acc+"</p>"+
+  '<div><h4>Answers</h4><p class="ui-chart-sub">'+totAns+" answer"+(totAns===1?"":"s")+" · "+acc+"</p>"+
   bars(rows,"ans","answers","Answers")+"</div></div>";
  if(!el){
   el=document.createElement("div");
@@ -18577,7 +18588,8 @@ function init(){
    t.classList.toggle("dp-show",show);
    var ord=PRIMARY.indexOf(name)>=0?PRIMARY.indexOf(name)
     :(name==="backup"||name==="progress")?7:50;
-   if(t.style.order!==String(ord))t.style.order=ord;
+   t.dataset.dpOrd=ord;
+   if(t.style.order)t.style.order="";
    if(!show&&ELSEWHERE.indexOf(name)<0){
     hiddenCount++;
     var b=t.querySelector(".badge");
@@ -18592,18 +18604,36 @@ function init(){
   var btnHTML='More <span aria-hidden="true">▾</span>'+
    (aggBadge?'<span class="badge">'+aggBadge+"</span>":"");
   if(btn.innerHTML!==btnHTML)btn.innerHTML=btnHTML;
-  /* grouped menu: only modes not already in the bar */
+  /* Physically reorder shown tabs before More so visual, DOM, tab
+     and arrow-key order all agree (no CSS order). Focus survives. */
+  var _focusTab=tabsBox.contains(document.activeElement)&&
+   document.activeElement.classList.contains("tab")?
+   document.activeElement.dataset.tab:null;
+  tabs.filter(function(t){return shown[t.dataset.tab]})
+   .sort(function(a,b){return (+a.dataset.dpOrd||0)-(+b.dataset.dpOrd||0)})
+   .forEach(function(t){tabsBox.insertBefore(t,wrap)});
+  if(wrap.style.order)wrap.style.order="";
+  if(_focusTab&&document.activeElement===document.body){
+   var _ft=tabsBox.querySelector('.tab[data-tab="'+_focusTab+'"]');
+   if(_ft)_ft.focus({preventScroll:true});}
+  /* grouped menu: only modes not already in the bar, by data-group
+     (shown tabs now live outside their original .tab-group) */
   menu.innerHTML="";
-  tabsBox.querySelectorAll(".tab-group").forEach(function(g){
-   var items=[];
-   g.querySelectorAll(".tab").forEach(function(t){
-    if(!isGated(t)&&!shown[t.dataset.tab]&&
-       ELSEWHERE.indexOf(t.dataset.tab)<0)items.push(t);});
+  var _groups=[];
+  tabs.forEach(function(t){
+   var g=t.dataset.group||"Core Practice";
+   if(_groups.indexOf(g)<0)_groups.push(g);});
+  _groups.forEach(function(gname){
+   var items=tabs.filter(function(t){
+    return (t.dataset.group||"Core Practice")===gname&&
+     !shown[t.dataset.tab]&&ELSEWHERE.indexOf(t.dataset.tab)<0});
    if(!items.length)return;
    var lab=document.createElement("div");lab.className="dp-group-label";
-   lab.textContent=g.getAttribute("aria-label")||"";
+   lab.textContent=gname;
    menu.appendChild(lab);
    var grid=document.createElement("div");grid.className="dp-grid";
+   var _canon=["session","translate","listen","dictation","vocab","read","type","speak","predict","mistakes","diary","review","clause","modifier","story","fix","game","strengths","progress","backup"];
+   items.sort(function(a,b){return _canon.indexOf(a.dataset.tab)-_canon.indexOf(b.dataset.tab)});
    items.forEach(function(t){
     var b=document.createElement("button");b.type="button";
     b.className="dp-item"+(t.classList.contains("sched-locked")?" sched-locked":"");b.dataset.tab=t.dataset.tab;
@@ -22949,7 +22979,7 @@ function computeOptimisation(){
    fit.fitted.brierVal<=current.brierVal+0.001);
  if(!improves)
   return{ok:false,reason:"no-improvement",reviews:st.reviews,
-   message:"Checked your "+st.reviews+" reviews — the current "+
+   message:"Checked your "+st.reviews+" review"+(st.reviews===1?"":"s")+" — the current "+
     "scheduling already fits you as well as a tuned version would. "+
     "Nothing changed."};
  return{ok:true,weights:fit.weights,reviews:st.reviews,
@@ -22995,10 +23025,10 @@ function renderOptimiser(){
    pct+'%"></span></div>';
  }else if(st.optimised){
   html+="<p>Tuned on <b>"+esc(keyOf(new Date(st.fsrs.at)))+"</b> from <b>"+
-   st.fsrs.reviews+" reviews</b>. Only future scheduling uses it — "+
+   st.fsrs.reviews+" review"+(st.fsrs.reviews===1?"":"s")+"</b>. Only future scheduling uses it — "+
    "existing due dates never move.</p>";
  }else{
-  html+="<p>Unlocked with <b>"+st.reviews+" reviews</b>. It checks "+
+  html+="<p>Unlocked with <b>"+st.reviews+" review"+(st.reviews===1?"":"s")+"</b>. It checks "+
    "whether tuning beats the published defaults on reviews it did not "+
    "train on, shows a preview first, and changes nothing unless you apply.</p>";
  }
@@ -23298,7 +23328,7 @@ function buildQueue(plan){
 }
 var view="home",revealed=false,hintUsed=false,grading=false,presentToken=0;
 var browseQuery="",browseFilter="all",editId=null,historyId=null,browseKeep=0;
-var browseFocusId="",candQuery="",candKeep=0,candFocusAdd=false;
+var browseFocusId="",candQuery="",candKeep=0,candFocusAdd=false,vdAdding=false,browseFocusRow=false;
 function enterBrowse(){browseQuery="";browseFilter="all";historyId=null;
  browseFocusId="";view="browse"}
 function enterCandidates(){candQuery="";view="candidates"}
@@ -23606,7 +23636,7 @@ function renderHome(){
    '<div class="actions"><button class="btn primary" type="button" data-vd="start">Continue</button></div></div>';
  }else if(plan.total>0){
   html+='<div class="vd-card"><h3>Today: up to '+MIN_CAP+' minutes</h3>'+
-   '<p>'+plan.newCount+" new · "+plan.reviews.length+" reviews"+
+   '<p>'+plan.newCount+" new · "+plan.reviews.length+" review"+(plan.reviews.length===1?"":"s")+
    (plan.pauseNew?" · new words paused while you settle back in":"")+
    '. Reviews first, new words mixed in.</p>'+
    '<div class="actions"><button class="btn primary" type="button" data-vd="start">Start today\'s 단어</button></div></div>';
@@ -23629,7 +23659,7 @@ function renderHome(){
      "</span></div>"}).join("")+"</div>";
  }
  html+='<div class="vd-card"><h3>Your words</h3>'+
-  '<p class="vd-stats"><span><b>'+st.total+"</b> words</span>"+
+  '<p class="vd-stats"><span><b>'+st.total+"</b> word"+(st.total===1?"":"s")+"</span>"+
   "<span><b>"+st.young+"</b> young</span>"+
   "<span><b>"+st.mature+"</b> mature</span>"+
   (st.retention30!==null?"<span><b>"+st.retention30+
@@ -23774,7 +23804,7 @@ function renderDone(){
   (repeats?" · including "+repeats+
    (repeats===1?" repeat":" repeats"):"")+
   ". Words return on weekdays when you are about to forget them.</p>"+
-  '<p class="vd-stats"><span><b>'+st.total+"</b> words</span>"+
+  '<p class="vd-stats"><span><b>'+st.total+"</b> word"+(st.total===1?"":"s")+"</span>"+
   "<span><b>"+st.mature+"</b> mature</span>"+
   (st.retention30!==null?"<span><b>"+st.retention30+
    "%</b> "+st.retentionLabel+"</span>"
@@ -23794,7 +23824,7 @@ function cardRow(c){
       " · next "+diffDays(l.day,l.due)+"d · returns "+l.due:
       l.interval?" · next "+l.interval+"d":" · 10 min")+
      "</div>"}).join("")||"No reviews yet.")+"</div>":"";
- return '<div class="vd-row vd-browse-row"><div class="vd-grow">'+
+ return '<div class="vd-row vd-browse-row" data-vd-row="'+esc(c.id)+'" tabindex="-1"><div class="vd-grow">'+
   '<span lang="ko"><b>'+esc(c.ko)+"</b></span> "+esc(c.en)+
   '<div class="vd-meta">'+esc(strengthLabel(c))+" · "+esc(c.src)+
   (c.due&&c.state!=="suspended"?" · returns "+esc(c.due):"")+
@@ -23827,7 +23857,7 @@ function renderBrowse(){
  }).sort(function(a,b){return String(a.due||"9999").localeCompare(String(b.due||"9999"))});
  var html='<div class="vd-head"><div><h2>Your words</h2>'+
   '<p class="hint" style="margin:0">'+visible.length+
-  ' words in your words. Search, edit, suspend or delete — deleting keeps a tombstone so sync does not bring it back. Words not added yet live in the waiting pool.</p></div>'+
+   (visible.length===1?' word':' words')+' in your words. Search, edit, suspend or delete — deleting keeps a tombstone so sync does not bring it back. Words not added yet live in the waiting pool.</p></div>'+
   '<button class="btn" type="button" data-vd="home">Back</button></div>'+
   '<div class="vd-tools"><input id="vdSearch" type="search" autocomplete="off" placeholder="Search Korean, English, source, tag" value="'+
   esc(browseQuery)+'" aria-label="Search words">'+
@@ -23904,7 +23934,7 @@ function renderCandidates(){
     esc(c.ko)+"</b></span> "+esc(c.en)+
     '<div class="vd-meta">waiting pool · '+esc(srcLabel[c.src]||c.src)+
     (c.ex?' · <span lang="ko">'+esc(c.ex)+"</span>":"")+"</div></div>"+
-    '<button class="btn '+(candQuery?"primary":"sm")+'" type="button" data-vd-add-cand="'+esc(c.ko)+'">Add</button></div>'
+    (candQuery?"":'<button class="btn sm" type="button" data-vd-add-cand="'+esc(c.ko)+'">Add</button>')+'</div>'
   }).join(""):"<p>Nothing waiting. New words will appear here as you study.</p>")+
   "</div>";
 }
@@ -23920,8 +23950,13 @@ function render(){
  else html=renderHome();
  b.innerHTML=html;
  wire();
-  if(candFocusAdd&&view==="candidates"&&Date.now()<candKeep){
-   var _da=$("vdDirectAdd");if(_da)_da.focus({preventScroll:true})}
+  if(candFocusAdd&&view==="candidates"){
+   var _da=$("vdDirectAdd");
+   if(_da&&document.activeElement!==_da)_da.focus({preventScroll:true})}
+  if(browseFocusRow&&view==="browse"){
+   browseFocusRow=false;
+   var _row=b.querySelector('[data-vd-row="'+browseFocusId+'"]');
+   if(_row)_row.focus({preventScroll:true});}
   paintProgressStats();
 }
 function download(name,text,type){
@@ -24153,14 +24188,17 @@ function wire(){
  });
  b.querySelectorAll("[data-vd-add-cand]").forEach(function(el){
   el.onclick=function(){
+   if(vdAdding)return;vdAdding=true;candFocusAdd=false;
+   b.querySelectorAll("[data-vd-add-cand]").forEach(function(x){x.disabled=true});
    var cand=candidates().find(function(c){
     return normKo(c.ko)===normKo(el.dataset.vdAddCand)});
-   if(!cand){render();return}
+   if(!cand){vdAdding=false;render();return}
    var wasFiltered=!!candQuery;
    var r=addCandidate(cand,false);
+   vdAdding=false;
    if(wasFiltered&&r.ok&&r.card){
     enterBrowse();browseQuery=r.card.ko;browseFocusId=r.card.id;
-    browseKeep=Date.now()+2000;render();
+    browseKeep=Date.now()+2000;browseFocusRow=true;render();
    }else render();
   };
  });
@@ -24210,11 +24248,11 @@ function paintProgressStats(){
  var st=stats();
  if(!st.total){
   el.innerHTML="<h2>단어 · app vocab drill</h2><p class=\"hint\">No words yet. "+
-   "Practice → 단어 starts with words from your mistakes, 과제 and saved phrases.</p>";
+   "과제 → 단어 (under 과제) starts with words from your mistakes, 과제 and saved phrases.</p>";
   return;
  }
  el.innerHTML="<h2>단어 · app vocab drill</h2>"+
-  '<p class="vd-stats"><span><b>'+st.total+"</b> words</span>"+
+  '<p class="vd-stats"><span><b>'+st.total+"</b> word"+(st.total===1?"":"s")+"</span>"+
   "<span><b>"+st.young+"</b> young</span>"+
   "<span><b>"+st.mature+"</b> mature</span>"+
   (st.retention30!==null?"<span><b>"+st.retention30+
@@ -24235,9 +24273,9 @@ function paintProgressStats(){
   '<p class="hint">Scheduling optimiser: '+
   (function(){var o=optimiserStatus();
    return o.optimised?("tuned from "+o.fsrs.reviews+
-     " reviews — revert in Practice → 단어")
-    :o.unlocked?"unlocked — check in Practice → 단어"
-    :("locked until "+OPT_MIN_REVIEWS+" reviews ("+o.reviews+" so far)")})()+
+     " review"+(o.fsrs.reviews===1?"":"s")+" — revert in 과제 → 단어 (under 과제)")
+    :o.unlocked?"unlocked — check in 과제 → 단어 (under 과제)"
+    :("locked until "+OPT_MIN_REVIEWS+" reviews ("+o.reviews+" review"+(o.reviews===1?"":"s")+" so far)")})()+
   "</p>"+
   '<p class="hint">By type (first returns only): '+MODS.map(function(m){
    var ms=st.modStats[m];
@@ -24368,5 +24406,35 @@ if(document.readyState==="loading")
 else init();
 })();
 </script>
+
+<style id="live-minor3-css">
+/* sidebar: nav never shrinks under B1–B2/More; XP caption wraps */
+#sidenav{flex:none}
+#side .side-xp .cap{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35}
+#side .navitem .lbl,#side .side-link .lbl{min-width:0}
+/* desktop tabs: DOM order is visual order; More sits after shown tabs */
+#dpMoreWrap{order:0}
+/* Course lesson rows: number fixed, text gets the width and wraps */
+.lesson-row .lesson-num{flex:0 0 32px;width:32px}
+.lesson-row .lr-main{flex:1 1 auto;min-width:0}
+.lesson-row .lr-main b,.lesson-row .lr-main small{display:block;white-space:normal;overflow:visible;text-overflow:clip}
+.lesson-row .chev{flex:none;margin-left:8px}
+/* Course map links read as links, not plain text */
+.course-map a{color:var(--blue);text-decoration:underline;text-underline-offset:3px;font-weight:600}
+.course-map a:hover{color:var(--text)}
+.course-map li{margin:4px 0}
+/* collapsed details: no content peek, no summary strip gap */
+details:not([open])>*:not(summary){display:none!important}
+.pg-details:not([open]){padding-bottom:4px}
+.pg-details:not([open])>summary{margin-bottom:-4px;border-bottom:0}
+.course-map details:not([open])>summary{margin-bottom:0}
+@media (min-width:1024px),(min-width:768px) and (min-height:501px){
+ #practiceCard .tabs{gap:4px}
+ #practiceCard .tabs .tab.dp-show{padding:8px 9px;font-size:.88rem}
+ #dpMoreBtn{padding:8px 9px;font-size:.88rem}
+}
+/* added vocab row focus target */
+.vd-browse-row:focus-visible{outline:2px solid var(--focus,var(--blue));outline-offset:2px}
+</style>
 </body>
 </html>
