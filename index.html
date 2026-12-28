@@ -22390,7 +22390,13 @@ function cleanGloss(x){return String(x||"").trim()
  .replace(/^correct form\s*[—-]\s*/i,"")
  .replace(/\s*[—;]\s*correct form\s+[^)]+/i,"")
  .replace(/\(\s*correct form\s+[^)]+\)/i,"")
- .replace(/\s+/g," ").replace(/\.+$/,"").trim()}
+ .replace(/\(([^)]*);\s*/g,"($1, ")
+ .replace(/\s*;\s*/g," / ")
+ .replace(/\s*\/\s*/g," / ")
+ .replace(/\s+,/g,",")
+ .replace(/,(?![0-9])\s*/g,", ")
+ .replace(/\(\s+/g,"(").replace(/\s+\)/g,")")
+ .replace(/\s+/g," ").replace(/[.!?;:,]+$/,"").trim()}
 function isLeech(c){return c&&c.lapses>=LEECH_LAPSES&&c.state!=="suspended"&&(c.level!=="B1"||b1Open())}
 function matchQuery(q,fields){q=String(q||"").trim().toLowerCase().replace(/[.,!?;:'"()\[\]]/g," ");var toks=q.split(/\s+/).filter(Boolean);if(!toks.length)return true;var hay=fields.filter(Boolean).join(" ").toLowerCase();var nko=normKo(hay);return toks.every(function(t){return hay.indexOf(t)>=0||nko.indexOf(normKo(t))>=0})}
 function matchReason(q,fields){
@@ -22483,7 +22489,7 @@ var _glossIndex=null,_exampleIndex=null,_aliasIndex=null;
 /* Polysemous words whose sources disagree on sense: one canonical gloss
    covering the related senses, an example in the first sense, and every
    source variant kept as a search alias (약속: plan/appointment/promise). */
-var SENSE_FIX={"약속":{en:"appointment / plans; promise",
+var SENSE_FIX={"약속":{en:"appointment / plans / promise",
   ex:"오늘 친구랑 약속이 있어요.",exEn:"I have plans with a friend today.",
   particle:"약속이 (이)",aliases:["plan","plans","appointment","promise","promises"]},
  "회의":{en:"meeting",ex:"회의가 세 시에 있어요.",exEn:"The meeting is at three.",
@@ -22493,6 +22499,12 @@ var SENSE_FIX={"약속":{en:"appointment / plans; promise",
  "환경":{en:"environment",ex:"환경이 깨끗해요.",exEn:"The environment is clean.",
   particle:"환경이 (이)",aliases:["environment","surroundings"]}};
 function senseFix(ko){return SENSE_FIX[String(ko||"").trim()]||null}
+var GLOSS_FIX={"어수선하다":"messy / chaotic / not organised",
+ "제한":"limit / restriction","분위기":"atmosphere / mood of a place",
+ "적절하다":"appropriate / suitable","판단하다":"to judge / decide",
+ "조만간":"soon / before long","유행":"trend",
+ "얼마":"how much (price / quantity)"};
+function glossFix(ko){return GLOSS_FIX[String(ko||"").trim()]||null}
 function searchAliases(ko){
  glossIndex();
  var a=(_aliasIndex&&_aliasIndex[normKo(ko)])||[];
@@ -22537,9 +22549,10 @@ function glossIndex(){
   add(w.ko,w.en,"","");
   (w.alias||[]).forEach(function(a){
    if(/[가-힣]/.test(a))add(a,w.en,"","")})})}catch(e){}
- Object.keys(FORM_GLOSS).forEach(function(k){idx[normKo(k)]=FORM_GLOSS[k]});
+ Object.keys(FORM_GLOSS).forEach(function(k){idx[normKo(k)]=cleanGloss(FORM_GLOSS[k])});
+ Object.keys(GLOSS_FIX).forEach(function(k){idx[normKo(k)]=GLOSS_FIX[k]});
  Object.keys(SENSE_FIX).forEach(function(k){
-  idx[normKo(k)]=SENSE_FIX[k].en;
+  idx[normKo(k)]=cleanGloss(SENSE_FIX[k].en);
   if(!exIdx[normKo(k)])exIdx[normKo(k)]={ex:SENSE_FIX[k].ex,exEn:SENSE_FIX[k].exEn};
  });
  _glossIndex=idx;_exampleIndex=exIdx;_aliasIndex=aliasIdx;
@@ -22571,7 +22584,8 @@ function lemmaCandidates(ko){
 function lookupGloss(ko){
  ko=String(ko||"").trim();
  if(!ko)return "";
- if(FORM_GLOSS[ko])return FORM_GLOSS[ko];
+ if(FORM_GLOSS[ko])return cleanGloss(FORM_GLOSS[ko]);
+ if(GLOSS_FIX[ko])return GLOSS_FIX[ko];
  var idx=glossIndex();
  var cands=lemmaCandidates(ko);
  for(var i=0;i<cands.length;i++){
@@ -22602,9 +22616,11 @@ function cleanCandidate(cand){
  if(/_{2,}|□|○/.test(cand.ex))cand.ex=cand.ex.replace(/_{2,}|□|○/g,cand.ko);
  cand.exEn=cleanExampleMeaning(cand.exEn);
  if(!cand.ex&&cand.exEn)cand.exEn="";
+ if(glossFix(cand.ko)&&["manual","import"].indexOf(cand.src)<0)
+  cand.en=glossFix(cand.ko);
  var fix=senseFix(cand.ko);
  if(fix&&["manual","import"].indexOf(cand.src)<0){
-  cand.en=fix.en;
+  cand.en=cleanGloss(fix.en);
   if(!cand.ex||!cand.exEn){cand.ex=fix.ex;cand.exEn=fix.exEn}
  }
  if(!cand.ko||!cand.en)return null;
@@ -23421,7 +23437,7 @@ var ROOT_WORDS={
  "양산":"양 = sun · 산 = umbrella (양산, 우산)",
  "횡단보도":"횡단 = crossing · 보도 = walkway (횡단보도, 건너다)",
  "햇빛":"햇 = sun · 빛 = light (햇빛, 빛)",
- "시차":"시 = time · 차 = difference (시차, 시간)","평생":"평생 = whole life (평생, 인생)",
+ "시차":"시 = time · 차 = difference (시차, 시간)",
  "재료":"재 = material · 료 = stuff (재료, 자료)","장바구니":"장 = market · 바구니 = basket (장바구니, 시장)",
  "세수하다":"세 = wash · 수 = hand (세수하다)","낮잠":"낮 = daytime · 잠 = sleep (낮잠, 자다)",
  "장갑":"장 = palm · 갑 = cover (장갑)","고향":"고 = old/home · 향 = village (고향)",
@@ -23474,8 +23490,7 @@ var ROOT_WORDS={
  "맥주":"맥 = wheat · 주 = alcohol (맥주, 소주)","소주":"소 = burn · 주 = alcohol (소주, 맥주)",
  "배우다":"배우다 = to learn (한국어를 배우다)","가르치다":"가르치다 = to teach (한국어를 가르치다)",
  "좋아하다":"좋다 = to be good → 좋아하다 = to like","싫어하다":"싫다 = to dislike → 싫어하다",
- "미안하다":"미안하다 = to be sorry","궁금하다":"궁금하다 = to be curious",
- "피곤하다":"피곤하다 = to be tired","편하다":"편하다 = to be comfortable",
+ "미안하다":"미안하다 = to be sorry",
  "배우지 못했어요":"배우다 = to learn · -지 못하다 = cannot",
  "배우지 못하다":"배우다 = to learn · -지 못하다 = cannot",
  "배우지 못해요":"배우다 = to learn · -지 못하다 = cannot"};
@@ -23613,9 +23628,13 @@ function isGeneratedParticle(particle,ko){
     general pattern. General patterns (을/를 …) are not matched here. */
  return !!m;
 }
+var LEGACY_TAUTOLOGY={"편하다":"편하다 = to be comfortable",
+ "궁금하다":"궁금하다 = to be curious","피곤하다":"피곤하다 = to be tired",
+ "평생":"평생 = whole life (평생, 인생)"};
 function isGeneratedRoot(root,ko){
  root=String(root||"").trim();
  if(!root)return false;
+ if(LEGACY_TAUTOLOGY[String(ko||"").trim()]===root)return true;
  if(root===rootFor(ko))return true;
  if(root===legacyRootFor(ko))return true;
  var vals=Object.keys(ROOT_MAP).map(function(k){return ROOT_MAP[k]})
@@ -23697,13 +23716,26 @@ function repairCardFields(c){
   e.en=cleanExampleMeaning(e.en);
   if(/_{2,}|□|○/.test(e.ko))e.ko=e.ko.replace(/_{2,}|□|○/g,c.ko);
  });
+ if(can("en")&&glossFix(c.ko)&&["manual","import"].indexOf(c.src)<0)
+  c.en=glossFix(c.ko);
  var fix=senseFix(c.ko);
  if(fix){
-  if(can("en")&&["manual","import"].indexOf(c.src)<0)c.en=fix.en;
+  if(can("en")&&["manual","import"].indexOf(c.src)<0)c.en=cleanGloss(fix.en);
   if(can("ex")&&can("exEn")&&(!c.ex||!c.exEn)){c.ex=fix.ex;c.exEn=fix.exEn}
  }
- if(can("root")&&(isGeneratedRoot(c.root,c.ko)||!c.root))
+ var staleParticle=/^(\S+) \((을|를|이|가|은|는|에|에서|한테|에게|랑|이랑|와|과|으로|로|도|만|부터|까지)\)$/.exec(String(c.particle||"").trim());
+ var generalParticle=PARTICLE_FRAMES[String(c.ko||"").trim()]||"";
+ if(staleParticle&&generalParticle&&
+    normKo(c.ko).indexOf(normKo(staleParticle[1]))<0){
+  c.particle=generalParticle;
+  c.editedFields=(c.editedFields||[]).filter(function(f){return f!=="particle"});
+ }
+ if((can("root")||LEGACY_TAUTOLOGY[String(c.ko||"").trim()]===String(c.root||"").trim())&&
+    (isGeneratedRoot(c.root,c.ko)||!c.root)){
   c.root=rootFor(c.ko);
+  if(LEGACY_TAUTOLOGY[String(c.ko||"").trim()])
+   c.editedFields=(c.editedFields||[]).filter(function(f){return f!=="root"});
+ }
  if(can("particle")&&(isGeneratedParticle(c.particle,c.ko)||!c.particle))
   c.particle=particleFor(c.ko,c.en);
  if(/\s/.test(c.ko)&&/[.!?]$/.test(c.ko)&&(c.tags||[]).indexOf("needs-simplify")<0)
