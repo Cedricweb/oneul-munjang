@@ -1,0 +1,932 @@
+
+/* ===== Mobile Practice compact nav (2026-12-27) =====
+   S24 screenshot fix: flex-wrap tabs stretched unevenly and pushed the
+   exercise below the fold; rem-sized chrome also inflated with the
+   text-size setting. Phones + landscape phones get an even chip grid
+   with px-sized navigation text. Desktop unchanged. */
+@media (max-width:767px), (max-height:500px) and (max-width:1023px){
+ /* top toolbar: search fills the row instead of a lone button */
+ #topbar{padding:6px 12px;padding-top:calc(6px + env(safe-area-inset-top));
+  padding-left:max(12px,env(safe-area-inset-left));
+  padding-right:max(12px,env(safe-area-inset-right));gap:8px;min-height:56px}
+ #topbar .searchpill{flex:1 1 auto;width:auto;max-width:none;margin:0;height:44px;
+  min-height:44px;justify-content:flex-start;padding:0 12px;gap:8px;border-radius:6px}
+ #topbar .searchpill .sp-txt{display:block;font-size:13px}
+ #topbar .searchpill kbd{display:none}
+ #topbar .pillstat{font-size:13px;padding:6px 8px;min-height:44px;border-radius:6px}
+ #topbar .iconbtn{width:44px;height:44px;flex:none}
+ /* practice modes: even chip grid, all modes visible, 44px targets */
+ #practiceCard .tabs{padding:8px 12px 4px;gap:6px}
+ #practiceCard .tab-group{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:5px;padding:7px;border-radius:6px;align-items:stretch}
+ #practiceCard .tab-group-label{grid-column:1/-1;flex:none;font-size:11px;
+  font-weight:600;line-height:1.3;padding:0 2px}
+ #practiceCard .tabs .tab{display:flex;align-items:center;justify-content:center;
+  gap:5px;min-height:44px;padding:6px 4px;font-size:13px;line-height:1.15;
+  white-space:normal;text-align:center;border-radius:6px;
+  background:var(--surface-2);border:1px solid var(--border)}
+ #practiceCard .tabs .tab[aria-selected="true"]{background:var(--surface-3);
+  font-weight:600;box-shadow:inset 0 -2px 0 var(--blue)}
+ #practiceCard .tabs .tab[hidden]{display:none!important}
+ #practiceCard .tab .badge{margin:0;font-size:10px;font-weight:700;line-height:16px;
+  padding:0 5px;min-width:16px;text-align:center;flex:none}
+ #practiceCard .tab .badge[hidden]{display:none!important}
+ #practiceCard .tab .sched-lock{margin:0;font-size:11px;flex:none;display:inline-flex}
+ #practiceCard .tab .sched-lock svg{width:12px;height:12px}
+ #practiceCard [role="tabpanel"]{padding:8px 12px 20px}
+ /* bottom nav: badge is a small corner pill, icon stays visible */
+ #bottomnav{padding:4px 8px calc(4px + env(safe-area-inset-bottom));
+  padding-left:max(8px,env(safe-area-inset-left));
+  padding-right:max(8px,env(safe-area-inset-right));gap:2px}
+ #bottomnav button{min-height:52px;padding:4px 2px;gap:1px;font-size:11px;
+  line-height:1.2;border-radius:6px}
+ #bottomnav button svg{width:20px;height:20px;flex:none}
+ #bottomnav .navbadge{position:absolute;top:1px;right:calc(50% - 36px);margin:0;
+  font-size:9px;font-weight:700;line-height:13px;padding:0 4px;min-width:14px;
+  text-align:center;z-index:2;pointer-events:none;
+  background:var(--red-fill);color:#fff;border:1px solid var(--surface)}
+ #bottomnav .navbadge[hidden]{display:none!important}
+}
+@media (max-width:340px){
+ #practiceCard .tabs .tab{font-size:12px;padding:6px 2px}
+}
+/* landscape phones (S24 780x360): 5 across, no group labels, short chrome */
+@media (max-height:500px) and (min-width:560px) and (max-width:1023px){
+ #topbar{min-height:48px;padding-top:calc(4px + env(safe-area-inset-top));
+  padding-bottom:4px}
+ #practiceCard .tabs{padding:6px 12px 2px;gap:4px}
+ #practiceCard .tab-group{grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:4px;padding:6px}
+ #practiceCard .tab-group-label{display:none}
+ #practiceCard [role="tabpanel"]{padding:6px 12px 14px}
+ #bottomnav button{flex-direction:row;min-height:44px;gap:6px}
+ #bottomnav .navbadge{top:0;right:calc(50% - 30px)}
+}
+
+
+/* ===== Mobile Practice chips + More sheet (2026-12-27) ===== */
+#mpChipBar,#mpMoreSheet{display:none}
+@media (max-width:767px), (max-height:500px) and (max-width:1023px){
+ #practiceCard.mp-chips-on .tabs{display:none!important}
+ #practiceCard.mp-chips-on #mpChipBar{display:flex;align-items:center;gap:6px;
+  padding:8px 12px 4px;flex:none}
+ #mpChips{display:flex;gap:6px;overflow-x:auto;flex:1;min-width:0;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px}
+ #mpChips::-webkit-scrollbar{display:none}
+ .mp-chip{flex:none;display:inline-flex;align-items:center;gap:5px;min-height:44px;
+  padding:6px 14px;font-size:13px;line-height:1.15;white-space:nowrap;
+  border-radius:999px;background:var(--surface-2);border:1px solid var(--border);
+  color:var(--muted);cursor:pointer}
+ .mp-chip[aria-selected="true"]{background:var(--surface-3);color:var(--text);
+  font-weight:600;border-color:var(--blue)}
+ .mp-chip.sched-locked{opacity:.55}
+ .mp-chip .badge{margin:0;font-size:10px;font-weight:700;line-height:16px;
+  padding:0 5px;min-width:16px;text-align:center;flex:none;
+  background:var(--red-fill);color:#fff;border-radius:999px}
+ .mp-chip .sched-lock{margin:0;font-size:11px;flex:none;display:inline-flex}
+ .mp-chip .sched-lock svg{width:12px;height:12px}
+ #mpMoreBtn{flex:none;display:inline-flex;align-items:center;gap:4px;min-height:44px;
+  padding:6px 12px;font-size:13px;font-weight:600;border-radius:999px;
+  background:var(--surface);border:1px solid var(--border-strong,var(--border));
+  color:var(--text);cursor:pointer}
+ #mpMoreSheet{display:block;position:fixed;inset:0;z-index:160}
+ #mpMoreSheet[hidden]{display:none!important}
+ #mpMoreSheet .mp-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.5)}
+ #mpMoreSheet .mp-card{position:absolute;left:12px;right:12px;
+  bottom:calc(84px + env(safe-area-inset-bottom));background:var(--surface);
+  border:1px solid var(--border);border-radius:12px;padding:14px;
+  max-height:calc(100dvh - 108px);overflow-y:auto}
+ #mpMoreSheet .mp-head{display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:8px}
+ #mpMoreSheet .mp-head b{font-size:15px}
+ #mpMoreSheet .mp-close{min-width:44px;min-height:44px;font-size:18px;
+  background:none;border:0;color:var(--muted);cursor:pointer}
+ #mpMoreSheet .mp-group-label{font-size:11px;font-weight:600;color:var(--muted);
+  margin:10px 2px 6px}
+ #mpMoreSheet .mp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #mpMoreSheet .mp-chip{justify-content:center;padding:6px 4px;white-space:normal;
+  text-align:center;border-radius:6px}
+}
+
+
+/* ===== UI improvements (2026-12-27) ===== */
+/* ---------- DESKTOP >=1024: Home declutter / Learn compact / labels ---------- */
+@media (min-width:1024px){
+ /* Home: tighter, nothing removed/hidden */
+ #screen-home .pad{padding:16px 24px 20px}
+ #greeting{font-size:1.35rem;margin-bottom:2px}
+ #greetingSub{margin-bottom:12px}
+ #dashGrid{gap:12px}
+ #dashGrid>.card{padding:14px 16px}
+ #dashGrid>.card h2{font-size:1.15rem;margin:2px 0 4px}
+ #dashGrid>.card p{margin:4px 0}
+ #schedToday .sched-week{display:grid;grid-template-columns:1fr;gap:4px;margin:8px 0}
+ #schedToday .sched-row{padding:5px 10px;min-height:40px}
+ #schedToday .sched-row>*{min-width:0}
+ @media (min-width:1400px){#schedToday .sched-week{grid-template-columns:1fr 1fr}}
+ #b1pHomeStudy .b1p-study-row{margin-top:6px}
+ #b1pHomeStudy .b1p-study-meta{margin:4px 0}
+ #abgBenchHome h2{font-size:1.1rem!important}
+ /* Learn = Course + Build, compact */
+ #courseRoot .course-wrap{max-width:920px}
+ #courseRoot .course-grid{gap:12px;margin:12px 0}
+ #courseRoot .course-grid .card{padding:14px 16px}
+ #courseRoot .course-grid .card h2{font-size:1.15rem}
+ #courseRoot .course-lessons{gap:0;margin:10px 0}
+ #courseRoot .lesson-row{padding:10px 12px;min-height:52px}
+ #courseRoot .lesson-row small{display:-webkit-box;-webkit-line-clamp:2;
+  -webkit-box-orient:vertical;overflow:hidden}
+ #courseRoot .course-map{margin-top:14px!important}
+ #courseRoot .course-map summary{padding:6px 0;min-height:44px}
+ #screen-build #stepBody{padding-top:8px}
+ /* Sidebar labels: clear groups, no wrapped badges, aligned B1-B2 row */
+ #side .side-h{margin-top:8px;padding:10px 12px 4px;font-size:12px;
+  font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+ #sidenav .navitem{min-height:40px;padding-left:10px;padding-right:10px;gap:8px;
+  font-size:13px}
+ #sidenav .navitem .lbl,#side .side-link .lbl{white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;min-width:0}
+ #sidenav .badge{font-size:10px;padding:0 5px}
+ #sidenav .badge,#navMissBadge,#navSavedCount{white-space:nowrap;flex:none}
+ #b1pNav{gap:10px}
+ #b1pNav .side-ic{display:inline-flex;flex:none;align-items:center;justify-content:center}
+ /* Progress charts (desktop only; hidden below) */
+ #uiCharts{display:block}
+}
+@media (max-width:1023px){#uiCharts{display:none!important}}
+/* chart internals (both themes via tokens) */
+#uiCharts .ui-chart-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:1150px){#uiCharts .ui-chart-row{grid-template-columns:1fr}}
+#uiCharts h4{margin:0 0 2px;font-size:.95rem}
+#uiCharts .ui-chart-sub{margin:0 0 8px;color:var(--muted);font-size:.85rem}
+#uiCharts .ui-bars{display:flex;align-items:flex-end;gap:3px;height:96px;
+ border-bottom:1px solid var(--border);padding-top:14px}
+#uiCharts .ui-bar{flex:1;min-width:0;background:var(--blue);border-radius:3px 3px 0 0;
+ position:relative;min-height:2px}
+#uiCharts .ui-bar.today{background:var(--green,#238636)}
+#uiCharts .ui-bar span{position:absolute;top:-15px;left:50%;transform:translateX(-50%);
+ font-size:10px;color:var(--muted);white-space:nowrap}
+#uiCharts .ui-xlabels{display:flex;gap:3px;margin-top:4px}
+#uiCharts .ui-xlabels i{flex:1;min-width:0;text-align:center;font-style:normal;
+ font-size:10px;color:var(--muted)}
+#uiCharts .ui-empty{color:var(--muted);margin:6px 0}
+/* ---------- MOBILE: chips / bottom nav / compact cards / sticky actions ---------- */
+@media (max-width:767px), (max-height:500px) and (max-width:1023px){
+ /* chips polish: fade edge hints scroll, selected unmistakable */
+ #mpChipBar{padding:6px 10px 2px;gap:6px}
+ #mpChips{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);
+  mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+ .mp-chip{padding:6px 12px;font-weight:600}
+ .mp-chip[aria-selected="true"]{background:var(--text);color:var(--bg);
+  border-color:var(--text)}
+ .mp-chip .badge{white-space:nowrap;flex:none}
+ #mpMoreBtn{border-color:var(--border-strong,var(--border));font-weight:700}
+ /* bottom nav: clear labels, active pill, badge never covers icon */
+ #bottomnav button{position:relative;font-size:11px;font-weight:600;white-space:nowrap}
+ #bottomnav button[aria-current="page"],#bottomnav button.on,#bottomnav button.active{
+  background:var(--surface-2);color:var(--text);
+  box-shadow:inset 0 2px 0 var(--blue)}
+ /* compact cards everywhere on phones */
+ .pad{padding:12px 12px 18px}
+ h1.scr{font-size:1.25rem}
+ .sub{margin-bottom:12px}
+ .card{padding:12px 14px}
+ .dash{gap:10px}
+ #dashGrid>.card h2{font-size:1.1rem}
+ .qcard,.rvcard{padding:14px;margin:4px auto}
+ .pg-ring-card{padding:12px 14px}
+ #practiceCard [role="tabpanel"]{padding:8px 12px 16px}
+ /* sticky exercise actions: Check/Next stay reachable above bottom nav */
+ #practiceCard [role="tabpanel"] .qcard>.actions,
+ #practiceCard [role="tabpanel"] .rvcard>.actions{
+  position:sticky;bottom:0;z-index:5;margin-top:12px;padding:8px;
+  background:var(--surface);border:1px solid var(--border);border-radius:10px;
+  box-shadow:0 4px 16px rgba(0,0,0,.25)}
+ #practiceCard [role="tabpanel"] .qcard>.actions .btn,
+ #practiceCard [role="tabpanel"] .rvcard>.actions .btn{min-height:48px}
+ #practiceCard [role="tabpanel"]{padding-bottom:84px}
+ .mp-chip.sched-locked{opacity:.82}
+}
+@media (prefers-reduced-motion:reduce){
+ #uiCharts .ui-bar{transition:none!important}
+}
+/* stress-lane fixes */
+#navSavedCount:empty{display:none!important}
+@media (min-width:1024px){
+ #app.rail #sidenav .navitem{position:relative;justify-content:center;
+  padding-left:4px;padding-right:4px}
+ #app.rail #sidenav .badge{position:absolute;top:2px;right:2px;margin:0;
+  font-size:9px;line-height:13px;padding:0 4px;min-width:14px}
+}
+@media (max-width:767px), (max-height:500px) and (max-width:1023px){
+ #practiceCard select{max-width:100%}
+ .mp-chip.sched-locked::after{content:"locked";font-size:10px;font-weight:700;
+  text-transform:uppercase;letter-spacing:.04em}
+ #uiStickyBar{display:none;flex:none;gap:8px;padding:8px 12px;
+  background:var(--surface);border-top:1px solid var(--border);
+  padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+ #uiStickyBar.on{display:flex}
+ #uiStickyBar button{flex:1;min-height:48px;border-radius:999px;
+  border:1px solid var(--border);background:var(--surface-2);color:var(--text);
+  font-weight:700;cursor:pointer;padding:6px 10px}
+ #uiStickyBar button.primary{background:#238636;border-color:#238636;color:#fff}
+}
+@media (max-width:340px){
+ #bottomnav .navbadge{right:2px}
+}
+@media (max-height:500px) and (max-width:1023px){
+ #practiceCard [role="tabpanel"] .hint{display:-webkit-box;-webkit-line-clamp:2;
+  -webkit-box-orient:vertical;overflow:hidden;font-size:13px;margin:4px 0}
+ #practiceCard .pbar{margin:4px 0;gap:6px}
+}
+
+/* Jan 11 anniversary badge (permanent) + Goryeo celadon theme (11 Jan yearly) */
+.anniv-badge{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;
+ padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.anniv-badge .anniv-medal{flex:none;width:34px;height:34px;border-radius:50%;
+ background:conic-gradient(from 200deg,#cd2e3a 0 50%,#2f6fde 50% 100%);
+ display:inline-flex;align-items:center;justify-content:center;color:#fff;
+ font-weight:800;font-size:12px;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--border)}
+.anniv-badge b{font-size:.98rem}
+.anniv-badge>span:last-child{min-width:0}
+.anniv-badge small{color:var(--muted);line-height:1.45}
+/* 고려청자 celadon — active only on 11 Jan each year (or ?celadon preview).
+   Palette tokens only; --role-* sentence colors are NOT touched. */
+body.celadon{--bg:#0f1714;--surface:#18231f;--surface-2:#1e2b26;--surface-3:#26362f;
+ --border:#2c3d36;--border-strong:#3a4f45;--text:#f5f3ef;--muted:#a9bbb2;--faint:#a9bbb2;
+ --primary:#9cc5b0;--accent:#9cc5b0;--blue:#9cc5b0;--blue-fill:#9cc5b0;
+ --focus:#9cc5b0;--on-fill:#0f1714;--celadon-line:#9cc5b0;--celadon-on:#0f1714}
+html[data-theme="light"] body.celadon{--bg:#eef4ef;--surface:#ffffff;--surface-2:#e6efe8;
+ --surface-3:#dbe8de;--border:#cddcd2;--border-strong:#b3cbb9;--text:#17231e;
+ --muted:#50635a;--faint:#50635a;--primary:#2f6b58;--accent:#2f6b58;--blue:#2f6b58;
+ --blue-fill:#2f6b58;--focus:#2f6b58;--on-fill:#ffffff;--celadon-line:#2f6b58;
+ --celadon-on:#ffffff}
+body.celadon h1,body.celadon h2,body.celadon h3,body.celadon h4,body.celadon h5,
+body.celadon h6,body.celadon .scr{font-family:AppleMyungjo,Batang,var(--font-ui)}
+/* plain celadon lines where the red-and-blue gradient lines were */
+body.celadon #topbar::after,body.celadon #sentenceBar::before,
+body.celadon .continue-card::before,body.celadon .hero-card::before,
+body.celadon .game-scene::before{display:block!important;opacity:1;
+ background:var(--celadon-line)!important}
+body.celadon .lockin-banner{background:var(--surface)}
+body.celadon .btn.primary,body.celadon .btn.speak,body.celadon button.primary,
+body.celadon #uiStickyBar button.primary,body.celadon .anniv-card button.primary{
+ background:var(--primary)!important;border-color:var(--primary)!important;
+ color:var(--celadon-on)!important}
+body.celadon .btn.primary:hover,body.celadon .btn.speak:hover{
+ color:var(--celadon-on)!important}
+.anniv-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 18px;
+ text-align:left}
+.anniv-stats div{background:var(--surface-2);border:1px solid var(--border);
+ border-radius:8px;padding:8px 12px}
+.anniv-stats dt{color:var(--muted);font-size:.78rem;margin:0}
+.anniv-stats dd{margin:2px 0 0;font-weight:750;font-size:1.05rem;
+ font-variant-numeric:tabular-nums}
+body.celadon .anniv-medal{background:var(--celadon-line);color:var(--celadon-on)}
+/* inlaid cranes in the header, one per year of learning */
+.celadon-cranes{display:inline-flex;align-items:center;gap:2px;flex:0 1 auto;
+ min-width:0;max-width:38vw;color:#ffffff}
+html[data-theme="light"] .celadon-cranes{color:#1f5240}
+.celadon-cranes svg{display:block;width:30px;height:auto;min-width:0;flex:1 1 0}
+.celadon-cranes svg:last-child{width:23px}
+@media (max-width:767px){.celadon-cranes svg{width:24px}
+ .celadon-cranes svg:last-child{width:18px}}
+#annivOverlay{position:fixed;inset:0;z-index:200;display:flex;align-items:center;
+ justify-content:center;padding:18px;background:rgba(0,0,0,.55)}
+#annivOverlay[hidden]{display:none!important}
+.anniv-card{position:relative;max-width:440px;width:100%;background:var(--surface);
+ color:var(--text);border:1px solid var(--border);border-radius:14px;padding:26px 24px;
+ text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.4)}
+.anniv-card .anniv-medal{width:64px;height:64px;font-size:20px;margin:0 auto 12px;
+ border-radius:50%;background:conic-gradient(from 200deg,#cd2e3a 0 50%,#2f6fde 50% 100%);
+ display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800}
+.anniv-card h2{margin:0 0 8px;font-size:1.4rem}
+.anniv-card p{color:var(--muted);margin:0 0 18px;line-height:1.55}
+.anniv-card .anniv-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.anniv-card button{min-height:48px;padding:8px 18px;border-radius:999px;
+ border:1px solid var(--border);background:var(--surface-2);color:var(--text);
+ font-weight:700;cursor:pointer}
+.anniv-card button.primary{background:#238636;border-color:#238636;color:#fff}
+.anniv-confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:201}
+.anniv-confetti i{position:absolute;top:-14px;width:8px;height:14px;border-radius:2px;
+ animation:anniv-fall linear forwards}
+@keyframes anniv-fall{to{transform:translateY(110vh) rotate(720deg)}}
+@media (prefers-reduced-motion:reduce){.anniv-confetti{display:none}}
+
+
+
+/* ===== Home declutter (2026-12-27) =====
+   Visible by default: Continue (one primary), today's schedule only,
+   Study time (summary; controls behind Adjust), Streak & XP,
+   Monthly benchmark, A2 -> B1 progress. Game is off Home
+   (Practice tab). */
+#dashGrid>.hd-hidden{display:none!important}
+.hd-toggle:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.hd-toggle{display:inline-flex;align-items:center;gap:7px;min-height:44px;
+ border:0;background:transparent;color:var(--blue);
+ font:inherit;font-weight:600;cursor:pointer;padding:6px 2px}
+.hd-toggle .hd-chev{flex:none;width:7px;height:7px;
+ border-right:2px solid currentColor;border-bottom:2px solid currentColor;
+ transform:rotate(45deg) translateY(-1px);transition:transform .15s ease}
+.hd-toggle[aria-expanded="true"] .hd-chev{transform:rotate(225deg) translateY(-1px)}
+#schedToday .sched-week.hd-collapsed{display:none!important}
+#schedToday .hd-sched-note.hd-collapsed{display:none!important}
+#b1pHomeStudy .b1p-study-row.hd-collapsed{display:none!important}
+#dashGrid>.continue-card .btn.speak{font-size:1.05rem;padding:12px 26px}
+#dashGrid>.continue-card .resume-btns .btn{min-height:44px}
+@media (max-width:767px){
+ .hd-toggle{min-height:48px}
+ #dashGrid>.continue-card .actions .btn{flex:1 1 auto;min-height:48px}
+}
+@media (prefers-reduced-motion:reduce){
+ .hd-toggle,.hd-toggle .hd-chev{transition:none!important}
+}
+
+
+/* ===== Desktop Practice: fewer visible modes (2026-12-27) =====
+   Primary bar: Recommended, Translate, Listen, Read, Speak, Predict,
+   Mistakes + More. Duplicate entries removed: Review lives only on the
+   Saved screen, Type only inside Translate (both desktop-only buttons;
+   mobile chips unchanged). Everything else stays one click away in a
+   grouped More menu. Selected mode and (on strict-schedule weekdays)
+   today's required modes are promoted into the bar so context and
+   schedule launches stay visible. Mobile chips unchanged: this block
+   only applies at desktop/tablet widths that are not landscape phones. */
+#dpMoreWrap,#dpReviewBtn,#dpTypeBtn{display:none}
+@media (min-width:1024px), (min-width:768px) and (min-height:501px){
+ #practiceCard .tabs{flex-direction:row;flex-wrap:wrap;align-items:center;
+  gap:6px;padding:12px 28px 6px;overflow:visible}
+ #practiceCard .tab-group{display:contents}
+ #practiceCard .tab-group-label{display:none}
+ #practiceCard .tabs .tab{display:none}
+ #practiceCard .tabs .tab.dp-show{display:inline-flex;align-items:center;
+  gap:5px;flex:none;padding:8px 13px;font-size:.92rem;min-height:44px}
+ #practiceCard .tabs .tab.dp-show[hidden]{display:none!important}
+ #dpMoreWrap{display:inline-flex;position:relative;flex:none;order:99}
+ #dpMoreBtn{display:inline-flex;align-items:center;gap:5px;min-height:44px;
+  padding:8px 13px;font-size:.92rem;font-weight:600;border-radius:6px;
+  background:var(--surface);border:1px solid var(--border);
+  color:var(--muted);cursor:pointer}
+ #dpMoreBtn:hover{color:var(--text)}
+ #dpMoreBtn[aria-expanded="true"]{background:var(--surface-3);color:var(--text);
+  border-color:var(--blue)}
+ #dpMoreBtn .badge{margin:0;background:var(--red-fill);color:#fff;
+  border-radius:999px;font-size:.68rem;padding:1px 7px;font-weight:700}
+ #dpMoreMenu{position:absolute;right:0;top:calc(100% + 6px);z-index:90;max-height:min(70dvh,520px);overflow-y:auto;
+  width:min(540px,calc(100vw - 48px));background:var(--surface);
+  border:1px solid var(--border);border-radius:12px;padding:12px 14px;
+  box-shadow:0 12px 32px rgba(0,0,0,.35)}
+ #dpMoreMenu[hidden]{display:none!important}
+ #dpMoreMenu .dp-group-label{font-size:11px;font-weight:600;
+  color:var(--muted);margin:8px 2px 6px}
+ #dpMoreMenu .dp-group-label:first-child{margin-top:0}
+ #dpMoreMenu .dp-grid{display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #dpMoreMenu .dp-item{display:inline-flex;align-items:center;justify-content:center;
+  gap:5px;min-height:44px;padding:6px 8px;font-size:.9rem;text-align:center;
+  border-radius:6px;background:var(--surface-2);border:1px solid var(--border);
+  color:var(--muted);cursor:pointer}
+ #dpMoreMenu .dp-item:hover{color:var(--text)}
+ #dpMoreMenu .dp-item[aria-current="true"]{background:var(--surface-3);
+  color:var(--text);font-weight:600;border-color:var(--blue)}
+ #dpMoreMenu .dp-item.sched-locked{opacity:.55}
+ #dpMoreMenu .dp-item .badge{margin:0;background:var(--red-fill);color:#fff;
+  border-radius:999px;font-size:.68rem;padding:1px 7px;font-weight:700}
+ #dpMoreMenu .dp-item .sched-lock{margin:0;font-size:11px;flex:none;
+  display:inline-flex}
+ #dpMoreMenu .dp-item .sched-lock svg{width:12px;height:12px}
+ #dpReviewBtn,#dpTypeBtn{display:inline-flex;align-items:center;gap:5px;
+  min-height:44px;padding:8px 13px;font-size:.92rem;font-weight:600}
+ #dpReviewBtn .badge{margin:0;background:var(--red-fill);color:#fff;
+  border-radius:999px;font-size:.68rem;padding:1px 7px;font-weight:700}
+ /* deduped modes: no second entry in the Recommended hub grid */
+ #practiceHub .modecard[data-mode="review"],
+ #practiceHub .modecard[data-mode="type"]{display:none!important}
+}
+@media (min-width:768px) and (max-width:1023px) and (min-height:501px){
+ #practiceCard .tabs{padding:10px 16px 4px}
+ #dpMoreMenu{width:min(480px,calc(100vw - 32px))}
+}
+
+
+/* ===== Cloud sync (2026-12-27) ===== */
+#cloudSyncCard .cs-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+ font-size:1rem;letter-spacing:.04em;word-break:break-all;background:var(--surface-2);
+ border:1px solid var(--border);border-radius:6px;padding:10px 12px;margin:8px 0}
+#cloudSyncCard .cs-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+#cloudSyncCard .cs-row .btn{min-height:44px}
+#cloudSyncCard input.cs-input{flex:1 1 220px;min-height:44px;font-size:16px;padding:8px 10px;
+ border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text)}
+#cloudSyncCard .cs-status{margin-top:10px;font-weight:600}
+#cloudSyncCard .cs-status.ok{color:var(--green,#1f883d)}
+#cloudSyncCard .cs-status.bad{color:var(--red,#d1242f)}
+#cloudSyncCard .cs-detail{margin-top:4px;font-size:.8rem;color:var(--muted);
+ font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+ word-break:break-word}
+#cloudSyncCard .btn:focus-visible,#cloudSyncCard input:focus-visible{
+ outline:2px solid var(--blue);outline-offset:2px}
+@media (max-width:767px){#cloudSyncCard .cs-row .btn{flex:1 1 auto;min-height:48px}}
+
+
+/* Daily Dictation: type what you hear, ~3 min, no debt/guilt. */
+#dictHomeCard .dict-home-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#dictHomeCard .dict-home-row p{flex:1 1 180px;margin:4px 0}
+#dictBox .dict-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+#dictBox .dict-progress{flex:1 1 120px}
+#dictBox .dict-words{color:var(--muted);font-size:.9rem}
+#dictBox .dict-fb{margin-top:12px}
+#dictBox .dict-why{color:var(--muted)}
+#dictBox .btn{min-height:44px}
+@media (max-width:767px){#dictBox .actions .btn{flex:1 1 auto}}
+
+
+/* Plus studio: today queue, produce, shadow, capture, drama, writing,
+   grammar, reading coverage, weekly review. GitHub-style vars only. */
+#opHomeCard .op-home-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#opHomeCard .op-home-row p{flex:1 1 190px;margin:4px 0}
+.op-pills{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.op-pill{border:1px solid var(--border);border-radius:999px;padding:3px 10px;font-size:.85rem;color:var(--muted)}
+.op-pill.on{background:var(--green,#238636);color:#fff;border-color:transparent}
+.op-pill.bonus{border-style:dashed}
+#opOverlay{position:fixed;inset:0;z-index:1200;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto}
+#opOverlay[hidden]{display:none}
+.op-sheet{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:12px;width:min(920px,100%);max-height:calc(100dvh - 28px);display:flex;flex-direction:column;overflow:hidden}
+.op-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border)}
+.op-head h2{margin:0;font-size:1.15rem;flex:1}
+.op-tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;border-bottom:1px solid var(--border);scrollbar-width:thin}
+.op-tab{flex:0 0 auto;min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--border);background:var(--surface-2,var(--surface));color:var(--text);cursor:pointer}
+.op-tab[aria-selected="true"]{background:var(--blue,#0969da);color:#fff;border-color:transparent}
+@media(min-width:768px){.op-tabs{flex-wrap:wrap;overflow-x:visible}.op-tab{flex:1 1 auto}}
+.op-body{overflow:auto;padding:16px}
+.op-body .btn,.op-body button.op-act{min-height:44px}
+.op-card{border:1px solid var(--border);border-radius:10px;padding:14px;margin:0 0 12px;background:var(--surface)}
+.op-muted{color:var(--muted)} .op-ko{font-size:1.6rem;line-height:1.5;word-break:keep-all}
+.op-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.op-row .btn{flex:0 1 auto}
+.op-input,.op-area{width:100%;box-sizing:border-box;padding:11px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2,var(--surface));color:var(--text);font-size:16px;margin:4px 0 10px}
+.op-area{min-height:84px;resize:vertical}
+.op-step{display:flex;gap:10px;align-items:center;border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:0 0 8px;flex-wrap:wrap}
+.op-step .op-grow{flex:1 1 180px}.op-step.done{opacity:.65}.op-step.skipped{opacity:.5}
+.op-bar{height:10px;border:1px solid var(--border);border-radius:999px;overflow:hidden;background:var(--surface-2,var(--surface))}
+.op-fill{height:100%;background:var(--green,#238636);width:0%;transition:width .3s linear}
+.op-del{background:rgba(248,81,73,.16);text-decoration:line-through;border-radius:4px;padding:0 3px}
+.op-ins{background:rgba(63,185,80,.22);border-radius:4px;padding:0 3px}
+.op-chip{display:inline-block;border:1px solid var(--border);border-radius:999px;padding:4px 10px;margin:2px}
+.op-stat{display:inline-block;margin:0 14px 8px 0}.op-stat b{font-size:1.3rem;display:block}
+@media (max-width:767px){.op-body{padding:12px}.op-row .btn{flex:1 1 auto}.op-ko{font-size:1.4rem}#opOverlay{padding:6px}.op-sheet{max-height:calc(100dvh - 12px)}}
+
+
+/* ===== Home even grid (2026-12-27) =====
+   Aligned columns, equal card widths, equal-height row mates.
+   Order/features/declutter unchanged: Continue, schedule, dictation,
+   Today queue, Study time, A2->B1, Streak & XP, benchmark.
+   Desktop/tablet/landscape-phone: 2 equal columns (8 cards = 4 rows).
+   Portrait phone: 1 column, same padding/gap everywhere. */
+#screen-home #dashGrid.dash{
+ display:grid!important;gap:12px!important;align-items:stretch!important}
+#screen-home #dashGrid>*{
+ min-width:0;max-width:100%;height:auto;margin:0;
+ display:flex;flex-direction:column}
+#screen-home #dashGrid>.card{padding:16px}
+#screen-home #dashGrid>*{grid-column:auto!important}
+/* footers sit on the card baseline so row mates line up */
+#screen-home #dashGrid>.card>.actions,
+#screen-home #dashGrid>.card>.hd-toggle{margin-top:auto;padding-top:12px;align-self:flex-start}
+#screen-home #dashGrid #dictHomeCard .dict-home-row,
+#screen-home #dashGrid #opHomeCard .op-home-row{margin-top:auto;padding-top:8px}
+#screen-home #dashGrid #opHomeCard .op-pills{margin-top:10px}
+@media (min-width:768px){
+ #screen-home #dashGrid.dash{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media (max-width:767px){
+ #screen-home #dashGrid.dash{
+  grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+ #screen-home #dashGrid>.card{padding:16px}
+}
+@media (min-width:640px) and (max-height:500px){
+ #screen-home #dashGrid.dash{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+
+
+/* ===== Home C: icons + status, even grid (2026-12-27) =====
+   Decorates existing Home cards in place. Order/features unchanged.
+   Icon tile + eyebrow on the left, live status pill on the right. */
+#screen-home #dashGrid .hc-head{display:flex;align-items:center;gap:12px;min-width:0}
+#screen-home #dashGrid .hc-icon{width:38px;height:38px;flex:0 0 38px;border-radius:10px;
+ display:grid;place-items:center;background:var(--surface-2,#212830);
+ border:1px solid var(--border,#2b333d);color:var(--muted,#9198a1)}
+#screen-home #dashGrid .hc-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;
+ stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#screen-home #dashGrid .hc-label{flex:1;min-width:0}
+#screen-home #dashGrid .hc-label .eyebrow{margin:0;display:block;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#screen-home #dashGrid .hc-status{flex:0 0 auto;border:1px solid var(--border,#3d444d);
+ border-radius:99px;padding:2px 9px;font-size:12px;line-height:1.5;white-space:nowrap;
+ color:var(--muted,#c9d1d9);background:transparent}
+#screen-home #dashGrid .hc-status.done{border-color:#238636;color:#3fb950;
+ background:rgba(35,134,54,.14)}
+#screen-home #dashGrid .hc-status.warn{border-color:#9e6a03;color:#d29922;
+ background:rgba(158,106,3,.14)}
+html[data-theme="light"] #screen-home #dashGrid .hc-status.done{color:#116329}
+html[data-theme="light"] #screen-home #dashGrid .hc-status.warn{color:#7d4e00}
+#screen-home #dashGrid .hc-head+h2,#screen-home #dashGrid .hc-head+h3{margin-top:10px}
+@media (max-width:380px){
+ #screen-home #dashGrid .hc-icon{width:34px;height:34px;flex-basis:34px}
+ #screen-home #dashGrid .hc-status{font-size:11px;padding:2px 7px}
+}
+
+
+/* ===== Mobile D: bottom action (2026-12-27); desktop stays C =====
+   Portrait phone: compact cards, Study+A2 mini pair, sticky dock
+   primary action above bottom nav. Continue card's action moves to
+   the dock (proxy click); all other cards/features stay. */
+#hcDock{display:none}
+@media (max-width:767px) and (orientation:portrait){
+ #screen-home #dashGrid.dash{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+ #screen-home #dashGrid>.card{grid-column:1/-1!important;padding:14px}
+ #screen-home #dashGrid>#b1pHomeStudy,#screen-home #dashGrid>#homeProgress{grid-column:auto!important}
+ #screen-home #dashGrid>.continue-card{display:none!important}
+ #screen-home #dashGrid .hc-icon{width:32px;height:32px;flex-basis:32px;border-radius:9px}
+ #screen-home #dashGrid .hc-icon svg{width:18px;height:18px}
+ #screen-home #dashGrid .hc-head{gap:9px}
+ #screen-home #dashGrid h2{font-size:1.05rem}
+ #screen-home #dashGrid>#b1pHomeStudy .hc-label .eyebrow,
+ #screen-home #dashGrid>#homeProgress .hc-label .eyebrow{font-size:.68rem}
+ #screen-home #dashGrid>#b1pHomeStudy .b1p-study-meta,
+ #screen-home #dashGrid>#homeProgress .hint{display:none}
+ #screen-home .pad{padding-bottom:150px}
+ #hcDock{position:fixed;left:0;right:0;z-index:40;
+  bottom:calc(66px + env(safe-area-inset-bottom));
+  padding:18px 14px 10px;pointer-events:none;
+  background:linear-gradient(transparent,var(--bg,#0d1117) 42%)}
+ #hcDock.on{display:block}
+ #hcDock button{pointer-events:auto;width:100%;min-height:54px;
+  font-size:16px;font-weight:700;border-radius:10px;
+  box-shadow:0 8px 24px rgba(0,0,0,.45)}
+ #hcDock .hc-dock-sub{text-align:center;color:var(--muted,#9198a1);
+  font-size:12px;margin-top:7px;pointer-events:none}
+}
+
+
+/* Integrator fixes: Home layout, overlays, touch targets, Studio a11y */
+body.op-open{overflow:hidden}
+#screen-home .pad{max-width:var(--content-cap,1560px);margin-left:auto;margin-right:auto;width:100%}
+:root{--bn-h:66px}
+.contrib{overflow-x:auto;overflow-y:hidden;padding:6px 2px 8px;scrollbar-width:none}
+.contrib::-webkit-scrollbar{display:none;width:0;height:0}
+.sched-dialog{max-height:calc(100dvh - 32px);overflow-y:auto;font-size:calc(14px*var(--fs,1))}
+@media(min-width:1600px){#screen-home .pad{max-width:var(--content-cap,1560px)}}
+#hcDock{bottom:calc(var(--bn-h,66px) + env(safe-area-inset-bottom))}
+.contrib .cg{box-sizing:border-box}
+#speedBtn{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+#searchOverlay{box-sizing:border-box;overflow:hidden}
+#searchOverlay .searchbox{box-sizing:border-box;max-width:min(660px,calc(100vw - 32px));
+ max-height:calc(100dvh - 32px);overflow-y:auto;overflow-x:hidden;overflow-wrap:anywhere}
+#searchOverlay .searchbox *{min-width:0;overflow-wrap:anywhere}
+@media(max-width:767px){
+ #searchOverlay{padding:12px}
+ #searchOverlay .searchbox{max-width:calc(100vw - 24px);height:auto;max-height:calc(100dvh - 24px)}
+}
+@media(min-width:768px){
+ /* Hub sheet is a mobile bottom sheet; on tablet/desktop centre it
+    instead of orphaning it above a bottom nav that is not there. */
+ #hubSheet .hubsheet-card{bottom:auto;top:50%;transform:translateY(-50%)}
+}
+@media(max-width:767px) and (orientation:portrait){
+ /* Mini pair: do not truncate labels to nothing */
+ #screen-home #dashGrid>#b1pHomeStudy .hc-label .eyebrow,
+ #screen-home #dashGrid>#homeProgress .hc-label .eyebrow{
+  white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25}
+ #screen-home #dashGrid>#b1pHomeStudy .hc-status,
+ #screen-home #dashGrid>#homeProgress .hc-status{font-size:10px;padding:1px 6px}
+ #screen-home #dashGrid>#b1pHomeStudy h2,
+ #screen-home #dashGrid>#homeProgress h2{overflow-wrap:anywhere}
+ /* Adjust open: study card takes the full row, controls clear the dock */
+ #screen-home #dashGrid>#b1pHomeStudy:has(#hdStudyBtn[aria-expanded="true"]){
+  grid-column:1/-1!important}
+ #screen-home #dashGrid>#b1pHomeStudy:has(#hdStudyBtn[aria-expanded="true"]) .b1p-study-meta{display:block}
+ #screen-home .pad{padding-bottom:170px}
+ /* Hub sheet above the dock, not under/behind it */
+ body:has(#hcDock.on) #hubSheet .hubsheet-card{
+  bottom:calc(var(--bn-h,66px) + 102px + env(safe-area-inset-bottom));
+  max-height:calc(100dvh - var(--bn-h,66px) - 124px);overflow-y:auto}
+ #screen-home #dashGrid>#b1pHomeStudy,#screen-home #dashGrid>#homeProgress{padding:12px 10px}
+ #screen-home #dashGrid>#b1pHomeStudy h2,#screen-home #dashGrid>#homeProgress h2{font-size:.98rem}
+}
+@media(min-width:768px) and (max-width:1023px){
+ /* Tablet rail: titles stay available (title attr set in JS) and
+    labels do not clip the icon column */
+ #app #side .navitem,#app #side .side-link{min-height:44px}
+}
+.sched-lock{margin-left:6px;font-size:.8em}
+#pane-predict .translation,#ss .translation{filter:blur(5px);transition:filter .15s;cursor:pointer}
+#pane-predict .translation:hover,#pane-predict .translation:focus-within,#ss .translation:hover,#ss .translation:focus-within{filter:none}
+button:disabled,.btn:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(.4)}
+#side .navitem,#side .side-link{min-width:0;overflow:hidden}
+#side .navitem span,#side .side-link span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#side .badge,#side .count{flex:0 0 auto}
+.contrib{scrollbar-width:none}.contrib::-webkit-scrollbar{display:none}
+dialog{position:relative}.dlg-x{position:absolute;top:8px;right:8px;width:44px;height:44px;border:0;border-radius:50%;background:var(--surface-3,#eee);color:inherit;font-size:1.3rem;cursor:pointer;z-index:5}
+
+
+/* Integrator 2: strict gate paint, Home stability, a11y/layout leftovers */
+#side{max-height:100dvh;overflow-y:auto;overflow-x:hidden}
+#sidenav{min-height:0}
+button:disabled,.btn:disabled,[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
+.sched-locked{opacity:.55}
+.mp-chip.sched-locked::after{content:none!important}
+#mpChips{mask-image:linear-gradient(90deg,#000 92%,transparent);-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent)}
+.contrib-wrap{position:relative;max-width:100%}
+.contrib{max-width:100%;mask-image:linear-gradient(90deg,#000 96%,transparent);-webkit-mask-image:linear-gradient(90deg,#000 96%,transparent)}
+.contrib-months{overflow:hidden;height:16px;position:relative;color:var(--muted);font-size:11px}
+.contrib-months span{position:absolute;top:0;white-space:nowrap}
+.contrib .cg[data-tip]{cursor:pointer}
+.contrib .cg[data-tip]::after{inset:-3px}
+#screen-home #dashGrid.dash{align-items:start!important}
+.banner{max-height:118px;overflow-y:auto;flex-wrap:wrap}
+.banner p{flex:1 1 220px;min-width:0}
+@media(max-height:500px){.banner{max-height:72px;overflow-y:auto;padding:8px 12px}.banner p{-webkit-line-clamp:1}}
+.toast{z-index:400;bottom:26px}
+@media(max-width:767px){.toast{bottom:calc(var(--bn-h,66px) + 108px + env(safe-area-inset-bottom));max-width:calc(100vw - 24px)}}
+body:has(#hcDock.on) .toast{bottom:calc(var(--bn-h,66px) + 118px + env(safe-area-inset-bottom))!important}
+.lock-ic{display:inline-flex;margin-left:6px;vertical-align:-2px}
+.lock-ic svg{width:12px;height:12px}
+#dpMoreBtn.sel,#mpMoreBtn.sel{background:var(--surface-3);color:var(--text);border-color:var(--blue);font-weight:700}
+#bottomnav button{position:relative}
+.bn-lock{position:absolute;top:4px;right:calc(50% - 22px);font-size:10px;line-height:1}
+.hubsheet-card{max-height:calc(100dvh - 32px);overflow-y:auto}
+#b1pOverlay .b1p-box,#opOverlay .op-sheet{max-height:calc(100dvh - 32px);overflow-y:auto}
+.dlg-x2{width:44px;height:44px;border:0;border-radius:50%;background:var(--surface-3);color:inherit;font-size:1.3rem;cursor:pointer;flex:none}
+#tour .tour-x{position:absolute;top:6px;right:6px}
+.tour-pop{position:fixed}
+.asg-chan{font-weight:600}
+@media(max-width:767px){.pg-ring-card{max-width:100%;overflow-x:auto}}
+.blur-en-wrap{filter:blur(5px);transition:filter .15s;cursor:pointer}
+.blur-en-wrap:hover,.blur-en-wrap:focus-within{filter:none}
+
+
+/* Sidebar polish: one visual system for nav rows, locks, rail, level card. */
+#side{scrollbar-width:thin;scrollbar-gutter:stable;scrollbar-color:var(--border-strong,var(--border)) transparent;overflow-x:hidden}
+#side::-webkit-scrollbar{width:8px}
+#side::-webkit-scrollbar-thumb{background:var(--border-strong,var(--border));border-radius:4px}
+#side::-webkit-scrollbar-track{background:transparent}
+#side .logo{min-width:0;padding:4px 10px 12px;margin-bottom:6px}
+#side .logo>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#side .logo small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.7rem}
+#side .navitem,#side .side-link{position:relative;width:100%;gap:10px;padding:0 10px;font-size:13.5px;line-height:1.25;color:var(--muted)}
+#side .navitem .lbl,#side .side-link .lbl{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+#side .navitem>svg,#side .side-link .side-ic{flex:none;width:20px;height:20px}
+#side .side-link .side-ic svg{width:20px;height:20px}
+#side .side-h{border-top:0;text-transform:none;letter-spacing:0;font-size:12px;font-weight:600;color:var(--muted);padding:12px 10px 4px;margin-top:2px}
+#sidenav .side-h:first-of-type{padding-top:10px}
+#side .side-link small{flex:none;color:var(--muted);font-size:11px;line-height:1;border:1px solid var(--border);border-radius:999px;padding:3px 7px;background:var(--surface-3)}
+#side .side-link small:empty{display:none}
+#side .navbadge,#side .navcount{flex:none;margin-left:auto}
+#side .navcount{border:1px solid var(--border);border-radius:999px;padding:1px 7px;background:var(--surface-3);color:var(--muted);font-size:11px;font-weight:600}
+/* locked: readable label, dimmed icon only, lock + unlock day pinned right */
+#side .sched-locked,#bottomnav .sched-locked{opacity:1;color:var(--muted)}
+#side .sched-locked>svg,#side .sched-locked .side-ic{opacity:.55}
+#side .sched-lock{flex:none;margin-left:auto;display:inline-flex;align-items:center;color:var(--muted)}
+#side .navbadge+.sched-lock,#side .navcount+.sched-lock{margin-left:6px}
+#side .sched-lock svg{width:13px;height:13px}
+#side .lock-day{flex:none;margin-left:6px;font-size:11px;font-weight:600;line-height:1;color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:3px 7px;background:var(--surface-3)}
+/* active: same treatment for navitems and side-links, clearly visible */
+#side .navitem.on,#side .side-link.on{background:var(--surface-3);color:var(--text);font-weight:600;box-shadow:inset 3px 0 0 var(--blue)}
+#side .navitem.on svg,#side .side-link.on svg{color:var(--blue);opacity:1}
+#side .navitem.on::before{content:none}
+#side .navitem:focus-visible,#side .side-link:focus-visible{outline:2px solid var(--focus,var(--blue));outline-offset:-2px}
+/* level card: pinned to sidebar bottom, never clipped */
+#side .spacer{flex:1 1 auto;min-height:8px}
+#side .side-xp{flex:none;position:sticky;bottom:0;z-index:2;margin-top:10px;padding:10px 12px;background:var(--surface)}
+#side .side-xp .cap{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.72rem;letter-spacing:-.01em}
+@media(min-width:1024px){
+ #side .navitem,#side .side-link{height:40px;min-height:40px}
+}
+@media(max-height:860px) and (min-width:768px){
+ #side .navitem,#side .side-link{height:38px;min-height:38px}
+ #side .side-h{padding-top:8px;padding-bottom:2px}
+ #side .logo{padding-bottom:8px}
+ #side .side-xp{padding:8px 10px}
+}
+@media(max-height:700px){
+ #side .side-xp{display:block}
+ #side .side-xp .cap{display:none}
+}
+/* collapsed rail / forced rail: centred icons, corner lock, tooltips via title */
+#app.rail .logo{justify-content:center;padding-left:0;padding-right:0}
+@media(max-width:1023px){#side .logo{justify-content:center;padding-left:0;padding-right:0}}
+#app.rail #side .lock-day{display:none}
+@media(max-width:1023px){#side .lock-day{display:none}}
+#app.rail #side .sched-lock{position:absolute;top:3px;right:3px;margin:0}
+@media(max-width:1023px){#side .sched-lock{position:absolute;top:3px;right:3px;margin:0}}
+#app.rail #side .navitem,#app.rail #side .side-link{justify-content:center;padding:0}
+@media(max-width:1023px){#side .navitem,#side .side-link{justify-content:center;padding:0}}
+
+
+/* Live polish 2: sidebar heading contrast, queue today pill,
+   heatmap caption/legend adjacency + larger cells when few weeks. */
+#side .side-h{color:color-mix(in srgb,var(--text) 78%,var(--bg));font-weight:700}
+.op-pill.today{outline:2px solid var(--blue);outline-offset:1px;font-weight:700;color:var(--text)}
+.contrib-cap{font-size:12px;color:var(--muted);margin:6px 0 2px;font-weight:600}
+.contrib{grid-auto-columns:var(--cg,11px);grid-template-rows:repeat(7,var(--cg,11px))}
+.contrib .cg{width:var(--cg,11px);height:var(--cg,11px)}
+.contrib-legend{justify-content:flex-start;margin-top:4px}
+#homeProgress #entryHomeBtn{margin-top:8px}
+
+
+/* live-major: settings alignment, thin scrollbars, one disabled rule, compact report */
+#screen-settings .pad{max-width:820px;margin:0 auto}
+#settingsBox .setgroup,#reductionBox{max-width:760px;margin-left:auto;margin-right:auto;width:100%}
+.scroll,#maincol,#side{scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.scroll::-webkit-scrollbar,#maincol::-webkit-scrollbar{width:8px;height:8px}
+.scroll::-webkit-scrollbar-thumb,#maincol::-webkit-scrollbar-thumb{background:var(--border);border-radius:8px}
+button:disabled,.btn:disabled,select:disabled,input:disabled{opacity:.5!important;cursor:not-allowed!important;filter:none!important;background:var(--surface-2)!important;color:var(--muted)!important;border-color:var(--border)!important;box-shadow:none!important}
+.fixit-btn{min-height:32px!important;padding:4px 10px!important;margin-top:6px}
+#dpMoreMenu .dp-item.sched-locked{opacity:.75}
+#dpMoreMenu .dp-item .unlock-pill{font-size:10px;border:1px solid var(--border);border-radius:999px;padding:1px 6px;color:var(--muted)}
+.setrow.engine-off{opacity:.55}
+#ttsKey{flex:1;min-width:160px}
+@media(max-width:1023px){.setrow-rail{display:flex!important}}
+
+
+.contrib{width:100%;justify-content:space-between}
+#side [data-screen].on{box-shadow:inset 3px 0 0 var(--blue)}
+#side .navitem:hover,#side .side-link:hover,#bottomnav button:hover{background:var(--surface-2)!important}
+#side .navitem.on,#bottomnav button.on{background:var(--surface-3)!important}
+#settingsBtn.on{background:var(--surface-3)!important;color:var(--blue);box-shadow:inset 0 -3px 0 var(--blue)}
+
+
+.contrib{width:auto!important;justify-content:start!important;max-width:100%}
+[data-theme="light"] .cg.l0{background:#d8dee4!important;border-color:#b6bfc9!important}
+.cg.l0{border-color:var(--border-strong,var(--border))}
+#reductionBox .btn[aria-pressed="true"]{background:var(--blue-fill,#0969da);border-color:transparent;color:#fff}
+.seg button[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--blue);font-weight:700}
+button:disabled.right,button:disabled.wrong,.opt.right:disabled,.opt.wrong:disabled,.q-opt.right:disabled,.q-opt.wrong:disabled,.asg-opt.right:disabled,.asg-opt.wrong:disabled,.rdg-opt.right:disabled,.rdg-opt.wrong:disabled{opacity:1!important;color:var(--text)!important}
+#pane-predict .translation:not(.blur-en-wrap),#ss .translation:not(.blur-en-wrap){filter:none!important}
+.blur-hint{display:block;font-size:12px;color:var(--muted);filter:none;margin-top:2px}
+.banner{max-height:none!important;overflow:visible!important}
+#bannerClose{font-size:18px;line-height:1;padding:4px 10px}
+
+
+#searchInput::-webkit-search-cancel-button,#savedSearch::-webkit-search-cancel-button{display:none}
+.blur-en-wrap:focus-within{filter:blur(5px)!important}
+.blur-en-wrap:focus{outline:2px solid var(--blue);outline-offset:2px}
+
+#dpMoreMenu{max-width:calc(100vw - 24px)}
+
+#side .side-link.on{background:var(--accent-soft,#1f6feb33)!important;color:var(--text)!important}
+#side .navitem:hover:not(.on),#side .side-link:hover:not(.on){background:rgba(127,127,127,.12)!important}
+.banner{max-height:118px!important;overflow:auto}
+#pq .opts,.qcard .opts{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+@media(max-width:560px){#pq .opts,.qcard .opts{grid-template-columns:1fr!important}}
+.toast{max-width:min(92vw,520px)}
+
+
+#practiceCard .tab[aria-selected="true"]:focus-visible,.navitem.on:focus-visible,.side-link.on:focus-visible,#bottomnav button.on:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;box-shadow:inset 2px 0 0 var(--blue),0 0 0 3px color-mix(in srgb,var(--focus) 35%,transparent)}
+.mp-chip:focus-visible,#bottomnav button:focus-visible{outline-offset:-2px}
+.b1p-tab[aria-selected="true"]{box-shadow:inset 0 -3px 0 var(--blue);font-weight:700}
+#b1pBody [data-target][aria-pressed="true"]{background:var(--surface-3);border-color:var(--blue);color:var(--text);font-weight:700}
+#dpMoreBtn.sel,#mpMoreBtn.sel{background:var(--surface-3);color:var(--text);border-color:var(--blue)}
+
+
+#bannerSlot .banner{box-shadow:none}
+
+
+#side .navitem,#side .side-link,#bottomnav button,.tab,.mp-chip{transition:none!important}
+#side .navitem:hover:not(.on),#side .side-link:hover:not(.on),#bottomnav button:hover:not(.on){background:rgba(127,127,127,.07)!important;box-shadow:none!important;font-weight:400}
+#side .navitem:focus-visible,#side .side-link:focus-visible,#practiceCard .tab:focus-visible,.mp-chip:focus-visible,#bottomnav button:focus-visible,.hubsheet-item:focus-visible,#dpMoreBtn:focus-visible,#mpMoreBtn:focus-visible{outline:3px solid var(--purple,#bc8cff)!important;outline-offset:2px!important;position:relative;z-index:2}
+#side .navitem.on:focus-visible,#side .side-link.on:focus-visible{box-shadow:inset 3px 0 0 var(--blue),0 0 0 2px var(--bg)!important}
+#practiceCard .tab[aria-selected="true"]:focus-visible{box-shadow:inset 2px 0 0 var(--blue),0 0 0 2px var(--bg)!important}
+#bottomnav button.on:focus-visible{box-shadow:inset 0 2px 0 var(--blue),0 0 0 2px var(--bg)!important}
+.mp-chip[aria-selected="true"]:focus-visible{box-shadow:0 0 0 2px var(--bg)!important}
+#mpChips{padding:6px 4px!important}
+@media(forced-colors:active){#side .navitem.on,#side .side-link.on,#practiceCard .tab[aria-selected="true"],.mp-chip[aria-selected="true"],#bottomnav button.on{outline:1px solid ButtonText;outline-offset:-3px}#side .navitem:focus-visible,#practiceCard .tab:focus-visible,.mp-chip:focus-visible,#bottomnav button:focus-visible{outline:3px solid Highlight!important;outline-offset:2px!important;box-shadow:none!important}}
+
+
+.asg-searchrow{display:flex;gap:8px;align-items:center;margin:12px 0;flex-wrap:wrap}
+.asg-searchrow input{flex:1 1 220px;min-height:44px;padding:8px 12px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);font:inherit}
+.mic-badge[data-state="idle"],.mic-badge[data-state="fallback"]{display:none!important}
+
+
+/* 단어 vocab drill v1 */
+#pane-vocab .vd-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+#pane-vocab .vd-head h2{margin:0 0 4px}
+#pane-vocab .vd-card{border:1px solid var(--border);border-radius:12px;padding:16px;margin:0 0 12px;background:var(--surface)}
+#pane-vocab .vd-card h3{margin:0 0 6px}
+#pane-vocab .vd-leech{border-color:var(--orange,#d29922)}
+#pane-vocab .vd-stats{display:block;line-height:1.9;margin:8px 0;font-size:1.05rem;font-weight:600}
+#pane-vocab .vd-stats>span{display:inline-block;max-width:100%;margin:0 0 2px 0}
+#pane-vocab .vd-stats b{font-size:1.05rem}
+#pane-vocab .vd-ret{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+#pane-vocab .vd-ret small{color:var(--muted)}
+#pane-vocab .vd-opt{border-top:1px solid var(--border);margin-top:14px;padding-top:12px}
+#pane-vocab .vd-opt h4{margin:0 0 6px}
+#pane-vocab .vd-opt p{margin:6px 0}
+#pane-vocab .vd-opt .vd-bar{margin:10px 0}
+#pane-vocab .vd-opt-preview{border:1px solid var(--border);border-radius:10px;padding:12px;margin-top:10px;background:var(--surface-2,var(--surface))}
+#pane-vocab .vd-opt-preview p{margin:4px 0}
+#pane-vocab .vd-row{display:flex;gap:10px 14px;align-items:center;justify-content:space-between;padding:11px 0;line-height:1.45;border-bottom:1px solid var(--border);flex-wrap:wrap}
+#pane-vocab .vd-row:last-child{border-bottom:none}
+#pane-vocab .vd-grow{flex:1 1 220px;min-width:0}
+#pane-vocab .vd-meta{color:var(--muted);font-size:.88rem;margin-top:3px;overflow-wrap:anywhere}
+#pane-vocab .vd-row-en{margin-left:0}
+#pane-vocab .vd-row-ko{white-space:normal;overflow-wrap:anywhere}
+#pane-vocab .vd-actions{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}
+#pane-vocab .vd-actions .btn,#pane-vocab .actions .btn{min-height:44px}
+#pane-vocab .vd-session{max-width:720px;margin:0 auto}
+#pane-vocab .vd-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;color:var(--muted);margin-bottom:8px}
+#pane-vocab .vd-mod{font-weight:600;color:var(--text)}
+#pane-vocab .vd-bar{height:8px;border:1px solid var(--border);border-radius:999px;overflow:hidden;margin-bottom:22px}
+#pane-vocab .vd-bar span{display:block;height:100%;background:var(--green,#238636)}
+#pane-vocab .vd-prompt-label{text-align:center;color:var(--muted);margin:0 0 8px}
+#pane-vocab .vd-ko{text-align:center;font-size:2.6rem;line-height:1.35;margin:10px 0;word-break:keep-all;font-family:var(--font-ko,inherit)}
+#pane-vocab .vd-polite{font-size:1.2rem;color:var(--muted)}
+#pane-vocab .vd-en{text-align:center;font-size:1.35rem;margin:8px 0}
+#pane-vocab .vd-cloze{text-align:center;font-size:1.5rem;line-height:1.6;margin:12px 0;font-family:var(--font-ko,inherit)}
+#pane-vocab .vd-ex{text-align:center;font-size:1.3rem;line-height:1.6;margin:14px 0 2px;font-family:var(--font-ko,inherit)}
+#pane-vocab .vd-ex2{font-size:1.1rem;color:var(--muted)}
+#pane-vocab .vd-ex-en{text-align:center;color:var(--muted);margin:0 0 8px}
+#pane-vocab .vd-fields{text-align:center;color:var(--muted);font-size:.92rem;margin:12px 0}
+#pane-vocab .vd-hint,#pane-vocab .vd-note{text-align:center;color:var(--muted);margin:12px 0}
+#pane-vocab .vd-center{justify-content:center;text-align:center}
+#pane-vocab .vd-reveal{margin-top:22px}
+#pane-vocab .vd-keys{text-align:center;color:var(--muted);font-size:.85rem;margin-top:14px}
+#pane-vocab .vd-grades{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:18px}
+#pane-vocab .vd-grade{min-height:58px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2,var(--surface));color:var(--text);cursor:pointer;font:inherit;padding:8px 4px}
+#pane-vocab .vd-grade b{display:block;font-size:1rem}
+#pane-vocab .vd-grade small{color:var(--muted)}
+#pane-vocab .vd-grade:hover:not(:disabled){border-color:var(--border-strong,var(--muted))}
+#pane-vocab .vd-grade:focus-visible{outline:2px solid var(--blue,#0969da);outline-offset:2px}
+#pane-vocab .vd-grade:disabled{opacity:.45;cursor:default}
+#pane-vocab .vd-grade.g1{border-top:3px solid var(--red,#f85149)}
+#pane-vocab .vd-grade.g2{border-top:3px solid var(--orange,#d29922)}
+#pane-vocab .vd-grade.g3{border-top:3px solid var(--green,#238636)}
+#pane-vocab .vd-grade.g4{border-top:3px solid var(--blue,#0969da)}
+#pane-vocab .vd-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+#pane-vocab .vd-tools input[type="search"]{flex:1 1 240px;min-height:44px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2,var(--surface));color:var(--text);font-size:16px;box-sizing:border-box}
+#pane-vocab .vd-label{display:block;margin:0 0 12px;font-weight:600}
+#pane-vocab .vd-label input{display:block;width:100%;box-sizing:border-box;margin-top:5px;min-height:44px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2,var(--surface));color:var(--text);font-size:16px;font-weight:400}
+#pane-vocab textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2,var(--surface));color:var(--text);font-size:14px;margin:6px 0 10px}
+#pane-vocab .vd-history{color:var(--muted);font-size:.9rem;margin-top:6px;line-height:1.6}
+#pane-vocab .vd-import-preview{border:1px solid var(--border);border-radius:10px;padding:12px;margin-top:10px}
+.vd-progress{margin:12px 0}
+.vd-progress h2{margin:0 0 8px}
+.vd-progress .hint{margin:6px 0}
+.vd-progress .hint:last-child{margin-bottom:0}
+.vd-progress .vd-stats{display:block;line-height:1.9;margin:8px 0;font-size:1.05rem;font-weight:600}
+.vd-progress .vd-stats>span{display:inline-block;max-width:100%;margin:0 0 2px 0}
+.vd-progress .vd-stats b{font-size:1.05rem}
+#pane-vocab .vd-grade small{display:block;line-height:1.35;overflow-wrap:anywhere}
+#pane-vocab .vd-keys{line-height:1.5;overflow-wrap:anywhere}
+#pane-vocab .vd-head .btn{scroll-margin-bottom:110px}
+@media (max-width:767px){
+ #practiceCard #pane-vocab{padding-bottom:110px}
+ #pane-vocab .vd-ret{flex-direction:column;align-items:stretch}
+ #pane-vocab .vd-ret .seg{display:flex;width:100%}
+ #pane-vocab .vd-ret .seg button{flex:1 1 0;padding:8px 6px;min-height:44px;
+  white-space:normal;line-height:1.2}
+ #pane-vocab .vd-tools .seg{display:flex;flex-wrap:wrap;width:100%}
+ #pane-vocab .vd-tools .seg button{flex:1 1 auto;min-height:44px}
+ #pane-vocab .vd-ko{font-size:2.1rem}
+ #pane-vocab .vd-grades{grid-template-columns:repeat(2,1fr)}
+ #pane-vocab .vd-card{padding:13px}
+ #pane-vocab .vd-row{align-items:flex-start}
+ #pane-vocab .vd-browse-row{flex-direction:column;align-items:stretch;gap:8px}
+ #pane-vocab .vd-browse-row .vd-grow{flex:none}
+ #pane-vocab .vd-browse-row .vd-actions{display:flex;width:100%}
+ #pane-vocab .vd-browse-row .vd-actions .btn{flex:1 1 30%;padding:7px 8px;min-width:0}
+}
+@media (prefers-reduced-motion:reduce){
+ #pane-vocab .vd-bar span{transition:none}
+}
+
+
+/* sidebar: nav never shrinks under B1–B2/More; XP caption wraps */
+#sidenav{flex:none}
+#side .side-xp .cap{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35}
+#side .navitem .lbl,#side .side-link .lbl{min-width:0}
+/* desktop tabs: DOM order is visual order; More sits after shown tabs */
+#dpMoreWrap{order:0}
+/* Course lesson rows: number fixed, text gets the width and wraps */
+.lesson-row .lesson-num{flex:0 0 32px;width:32px}
+.lesson-row .lr-main{flex:1 1 auto;min-width:0}
+.lesson-row .lr-main b,.lesson-row .lr-main small{display:block;white-space:normal;overflow:visible;text-overflow:clip}
+.lesson-row .chev{flex:none;margin-left:8px}
+/* Course map links read as links, not plain text */
+.course-map a{color:var(--blue);text-decoration:underline;text-underline-offset:3px;font-weight:600}
+.course-map a:hover{color:var(--text)}
+.course-map li{margin:4px 0}
+/* collapsed details: no content peek, no summary strip gap */
+details:not([open])>*:not(summary){display:none!important}
+.pg-details:not([open]){padding-bottom:4px}
+.pg-details:not([open])>summary{margin-bottom:-4px;border-bottom:0}
+.course-map details:not([open])>summary{margin-bottom:0}
+@media (min-width:1024px),(min-width:768px) and (min-height:501px){
+ #practiceCard .tabs{gap:4px}
+ #practiceCard .tabs .tab.dp-show{padding:8px 9px;font-size:.88rem}
+ #dpMoreBtn{padding:8px 9px;font-size:.88rem}
+}
+/* added vocab row focus target */
+.vd-browse-row:focus-visible{outline:2px solid var(--focus,var(--blue));outline-offset:2px}
