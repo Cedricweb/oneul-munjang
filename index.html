@@ -5802,8 +5802,8 @@ function hubOf(screen){
 }
 function goSub(k){
  closeHubSheet();
- if(k==="stats"){showScreen("practice");switchTab("progress",true);return}
- if(k==="vocab"){showScreen("practice");switchTab("vocab",true);return}
+ if(k==="stats"){showScreen("practice/progress");return}
+ if(k==="vocab"){showScreen("practice/vocab");return}
  showScreen(k);
 }
 function paintNavActive(){window.__ksbPaintNav=paintNavActive;
@@ -5959,7 +5959,7 @@ function showScreen(name,push){ window.__ksbNavGen=(window.__ksbNavGen||0)+1; st
  if(name!=="reading"&&window.__ksbReading)window.__ksbReading.onLeave();
  if(name==="settings")renderSettings();
  if(name==="practice"){renderHub();
-  if(_wantTab&&!switchTab(_wantTab,false)){try{history.replaceState(null,"","#practice/"+(window.__ksbTabName||"session"))}catch(e){}}
+  if(_wantTab){if(!switchTab(_wantTab,false)){try{history.replaceState(null,"","#practice/"+(window.__ksbTabName||"session"))}catch(e){}}}
   else if(["backup","progress"].includes(window.__ksbTabName||"")){
    const _first=_sch&&!_sch.free()?_sch.requiredToday().find(m=>_sch.allowed(m)&&document.querySelector('.tab[data-tab="'+m+'"]')):null;
    if(!switchTab(_first||(_sch&&!_sch.free()?"dictation":"session"),false))switchTab("dictation",false);
@@ -9505,7 +9505,7 @@ renderDashboard=function(){
    <p class="hint">Estimate only.</p>`;
   prog.dataset.progSig=progSig;
   if(streak)grid.insertBefore(prog,streak);else grid.appendChild(prog);
-  prog.onclick=()=>{try{showScreen("practice");switchTab("progress")}catch(e){}};
+  prog.onclick=()=>{try{showScreen("practice/progress")}catch(e){}};
   }
   /* Single Home owner finishes the render synchronously, same task:
      injectors, order, declutter, decorate, dock — before any paint. */
@@ -9525,8 +9525,10 @@ window.__ksbGame2={state,unlocked,startGame,renderIntro,makeTurns,makeNodeTurns,
 /* ---------- init ---------- */
 ensureMeta();applySet();wireStatic();
 stepIdx=firstIncompleteStep();try{const _u=JSON.parse(store.get("ksb_ui")||"null");if(_u&&Number.isInteger(_u.stepIdx))stepIdx=Math.max(0,Math.min(stepsFor().length-1,_u.stepIdx))}catch(e){}
-const startHash=(location.hash||"").replace("#","");
-showScreen(NAV.some(n=>n[0]===startHash)?startHash:"home",false);
+const startHash=(location.hash||"").replace("#","").toLowerCase();
+const _startAlias={stats:"practice/progress",progress:"practice/progress",backup:"practice/backup",mistakes:"practice/mistakes",dictation:"practice/dictation",game:"practice/game"};
+const _startRoute=_startAlias[startHash]||startHash;
+showScreen(NAV.some(n=>n[0]===_startRoute.split("/")[0])?_startRoute:"home",false);
 applySteps();applyBlur();renderSaved();paintStats();checkBackupBanner();
 
 window.toast=toast;window.__ksbSavePhrase=(ko,en,meta)=>{en=String(en||'').trim()||('Say it in Korean'+(meta?' · '+meta:''));if(!saved.some(x=>x.ko===ko)){saved.unshift({id:uid(),ko,en,meta:meta||'과제',box:1,due:0});persist();renderSaved();paintStats();toast('Phrase saved to Review')}else{const ex=saved.find(x=>x.ko===ko);if(ex&&!String(ex.en||'').trim()){ex.en=en;persist();renderSaved()}}return true};window.__ksbApp={showScreen,startRS,resumeRS,renderDashboard,makeComposer,weakFeats,levelOf,ensureMeta,awardXP,touchStreak,reconcileStreak,noteAnswerDay,paintStats,saveProg,makeComposer,hangulKeyboardHTML,wireKeyboard,typeOutHTML,QWERTY,micStopAll,micGrade,micCloseProtect,gradeVoice,normVoice,speakingDiff,speakingDiffHTML,recordSpeaking,get RS(){return RS},get SET(){return SET},get prog(){return prog},get saved(){return saved}};
@@ -19930,7 +19932,8 @@ function queueSteps(){
   label:"Produce "+Math.max(1,prodN)+" sentence"+(prodN===1?"":"s"),
   detail:prodN?"Speak or type before you reveal":"Save or capture a phrase first"});
  steps.push({id:"shadow",kind:"tab",tab:"shadow",label:"Shadow 60 seconds",
-  detail:"One line, out loud, on loop"});
+  detail:"One line, out loud, on loop",
+   done:state().shadow.some(function(x){return x.date===todayKey()&&x.reps>0})});
  var dc=meta().dictation,doneDict=!!(dc&&dc.days&&dc.days[todayKey()]);
  steps.push({id:"dictation",kind:"mode",mode:"dictation",label:"Daily dictation",
   detail:"5 short sentences",done:doneDict});
@@ -19945,6 +19948,22 @@ function queueSteps(){
  else steps.push({id:"review",kind:"mode",mode:"review",label:"Review saved phrases",
   detail:"Due cards first"});
  return steps;
+}
+function activitiesDoneToday(){
+ var tk=todayKey(),m=meta(),out=[];
+ function todayTs(ts){return ts&&todayKey(new Date(ts))===tk}
+ try{var conv=m.conversation&&m.conversation.scenarios||{};
+  if(Object.values(conv).some(function(x){return x&&todayTs(x.lastAt)}))out.push("대화")}catch(e){}
+ try{var rd=m.reading&&m.reading.items||{};
+  if(Object.values(rd).some(function(x){return x&&todayTs(x.lastAt)}))out.push("읽기")}catch(e){}
+ try{var asg=m.assignments&&m.assignments.items||{};
+  if(Object.values(asg).some(function(x){return x&&todayTs(x.lastAt)}))out.push("과제")}catch(e){}
+ try{var vd=m.vocabDrill,day=vd&&vd.days&&vd.days[tk];
+  if(day&&(day.done||day.pres>0)&&!vd.session)out.push("단어")}catch(e){}
+ return out;
+}
+function dailyStreakToday(){
+ try{var st=meta().streak;return st&&st.last===todayKey()?(st.cur||0):0}catch(e){return 0}
 }
 function queueState(){
  var st=state(),tk=todayKey();
@@ -19997,8 +20016,10 @@ function renderToday(){
   +'<div class="op-pills">'+ws.pills.map(function(p){
     return '<span class="op-pill'+(p.on?" on":"")+(p.date===todayKey()?" today":"")+'"'+(p.date===todayKey()?' aria-current="date" title="Today"':"")+'>'+p.label+"</span>"}).join("")
   +(ws.weekendBonus?'<span class="op-pill bonus">Weekend bonus</span>':"")
-  +'</div><p>Weekday streak: <b>'+ws.cur+"</b>"+(ws.pills.some(function(x){return x.pending})?" · today pending":"")+" · best "+ws.best
-  +' <span class="op-muted">(Mon–Fri required work done; weekends never break it)</span></p>'
+   +'</div><p>Weekday streak: <b>'+ws.cur+"</b>"+(ws.pills.some(function(x){return x.pending})?" · today pending — required work not done yet":"")+" · best "+ws.best
+  +' <span class="op-muted">(Mon–Fri required work done; weekends never break it'
+   +(dailyStreakToday()?" · daily streak "+dailyStreakToday()+" is separate: one finished activity":"")+')</span></p>'
+   +(activitiesDoneToday().length?'<p class="op-muted">Also done today: '+activitiesDoneToday().join(" · ")+' ✓ — counted in daily streak, not queue steps.</p>':"")
   +'<div class="op-bar" role="progressbar" aria-label="Queue progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+_pct+'"><div class="op-fill" style="width:'
   +_pct+'%"></div></div>'
   +'<p class="op-muted">'+_effTxt+" of "+steps.length+" steps"
@@ -20683,6 +20704,7 @@ function paintHome(){
   return s.done||q.steps[s.id]==="done"||q.steps[s.id]==="skipped"}).length;
  var inbox=state().captures.filter(function(c){return c.status==="inbox"}).length;
  var sig=[todayKey(),doneCount,steps.length,ws.cur,ws.best,inbox,
+   activitiesDoneToday().join(","),dailyStreakToday(),
   ws.pills.map(function(p){return (p.on?"1":"0")+(p.pending?"p":"")}).join(""),
   ws.weekendBonus?1:0,steps.map(function(s){return s.partial?s.partial.count+"/"+s.partial.need:""}).join(",")].join("|");
  var card=$("opHomeCard");
@@ -20696,8 +20718,11 @@ function paintHome(){
    +steps.length+" steps · "+doneCount+" done"
    +(steps.some(function(s){return s.partial&&s.partial.count>0&&!s.done})?" · "+steps.filter(function(s){return s.partial&&s.partial.count>0&&!s.done}).map(function(s){return s.label+" "+s.partial.count+"/"+s.partial.need}).join(", "):"")
   +(inbox?" · "+inbox+" capture"+(inbox>1?"s":"")+" waiting":"")
-  +'<br><span class="op-muted">Weekday streak '+ws.cur+" · best "+ws.best
-  +" (Mon–Fri required done)</span></p>"
+   +(activitiesDoneToday().length?'<br><span class="op-muted">Also done today: '+activitiesDoneToday().join(" · ")+' ✓</span>':"")
+   +'<br><span class="op-muted">Weekday streak '+ws.cur+" · best "+ws.best
+   +(ws.pills.some(function(x){return x.pending})?" · today pending (required work)":"")
+   +" (Mon–Fri required done"
+   +(dailyStreakToday()?" · daily streak "+dailyStreakToday()+" separate":"")+")</span></p>"
   +'<button class="btn" id="opHomeStart">Start queue</button>'
   +'<button class="btn" id="opHomeCapture">+ Capture</button></div>'
   +'<div class="op-pills">'+ws.pills.map(function(p){
@@ -21456,11 +21481,14 @@ function queuePaint(){
 }
 function init(){
  try{
-  var hash=(location.hash||"").replace("#","");
+  var hash=(location.hash||"").replace("#","").toLowerCase();
+  var _alias2={stats:"practice/progress",progress:"practice/progress",backup:"practice/backup",mistakes:"practice/mistakes",dictation:"practice/dictation",game:"practice/game"};
+  var _route2=_alias2[hash]||hash;
   var _savedTab=window.__ksbTab,_s0=sch();
-  if(window.restoreTab&&(!_s0||_s0.free()||["strengths","progress","dictation","vocab"].includes(_savedTab)||_s0.allowed(_savedTab)))
+  /* URL hash wins over last-tab restore (deep link must land where it says) */
+  if(!_route2&&window.restoreTab&&(!_s0||_s0.free()||["strengths","progress","dictation","vocab"].includes(_savedTab)||_s0.allowed(_savedTab)))
    window.restoreTab();
-  if(hash&&hash!=="home"&&window.__ksbApp)window.__ksbApp.showScreen(hash,false);
+  if(_route2&&_route2!=="home"&&window.__ksbApp)window.__ksbApp.showScreen(_route2,false);
   /* Home itself is rendered once by the integrator-3 owner. */
  }catch(e){}
  paint();paintDialogs();
@@ -23270,7 +23298,7 @@ function buildQueue(plan){
 }
 var view="home",revealed=false,hintUsed=false,grading=false,presentToken=0;
 var browseQuery="",browseFilter="all",editId=null,historyId=null,browseKeep=0;
-var browseFocusId="",candQuery="",candKeep=0;
+var browseFocusId="",candQuery="",candKeep=0,candFocusAdd=false;
 function enterBrowse(){browseQuery="";browseFilter="all";historyId=null;
  browseFocusId="";view="browse"}
 function enterCandidates(){candQuery="";view="candidates"}
@@ -23868,14 +23896,15 @@ function renderCandidates(){
    "In the waiting pool — not in your words yet. Add it now, or leave it and new sessions will reach it in order.":
    'Words from the app, waiting to join your words. Mistakes first, then captures and saved phrases, 과제 pre-vocab, stories, diary and course words. '+
    'New sessions also draw from this list automatically, five a weekday.')+'</p></div>'+
-  '<button class="btn" type="button" data-vd="home">Back</button></div>'+
-  '<div class="vd-card">'+
-  (cands.length?cands.map(function(c){
+   (candQuery&&cands.length?'<button class="btn primary" type="button" id="vdDirectAdd" data-vd-add-cand="'+esc(cands[0].ko)+'">Add '+esc(cands[0].ko)+'</button>':"")+
+   '<button class="btn" type="button" data-vd="home">Back</button></div>'+
+   '<div class="vd-card">'+
+   (cands.length?cands.map(function(c){
    return '<div class="vd-row"><div class="vd-grow"><span lang="ko"><b>'+
     esc(c.ko)+"</b></span> "+esc(c.en)+
     '<div class="vd-meta">waiting pool · '+esc(srcLabel[c.src]||c.src)+
     (c.ex?' · <span lang="ko">'+esc(c.ex)+"</span>":"")+"</div></div>"+
-    '<button class="btn sm" type="button" data-vd-add-cand="'+esc(c.ko)+'">Add</button></div>'
+    '<button class="btn '+(candQuery?"primary":"sm")+'" type="button" data-vd-add-cand="'+esc(c.ko)+'">Add</button></div>'
   }).join(""):"<p>Nothing waiting. New words will appear here as you study.</p>")+
   "</div>";
 }
@@ -23891,7 +23920,9 @@ function render(){
  else html=renderHome();
  b.innerHTML=html;
  wire();
- paintProgressStats();
+  if(candFocusAdd&&view==="candidates"&&Date.now()<candKeep){
+   var _da=$("vdDirectAdd");if(_da)_da.focus({preventScroll:true})}
+  paintProgressStats();
 }
 function download(name,text,type){
  try{
@@ -24324,7 +24355,7 @@ window.__ksbVocab={state:state,render:render,start:startSession,
  },
  search:function(hit){
   if(hit&&typeof hit==="object"&&hit.pool==="waiting"){
-   view="candidates";candQuery=hit.ko;candKeep=Date.now()+2000;render();return;
+   view="candidates";candQuery=hit.ko;candKeep=Date.now()+2000;candFocusAdd=true;render();return;
   }
   enterBrowse();
   browseQuery=String((hit&&hit.ko)||hit||"");
