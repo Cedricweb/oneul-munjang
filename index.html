@@ -22362,6 +22362,11 @@ function b1Open(){try{return !!(window.__ksbB1&&window.__ksbB1.unlocked())}catch
 function uid(p){return p+"-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,9)}
 function clampNum(x,lo,hi,dflt){x=+x;return isFinite(x)?Math.min(hi,Math.max(lo,x)):dflt}
 function cleanStr(x,n){return typeof x==="string"?x.slice(0,n||300):""}
+function validDay(k){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(k||"");if(!m)return false;var d=new Date(+m[1],+m[2]-1,+m[3]);return d.getFullYear()==+m[1]&&d.getMonth()==+m[2]-1&&d.getDate()==+m[3]}
+function cleanGloss(x){return String(x||"").trim().replace(/^correct form\s*[—-]\s*/i,"").replace(/\.+$/,"").trim()}
+function isLeech(c){return c&&c.lapses>=LEECH_LAPSES&&c.state!=="suspended"&&(c.level!=="B1"||b1Open())}
+function matchQuery(q,fields){q=String(q||"").trim().toLowerCase().replace(/[.,!?;:'"()\[\]]/g," ");var toks=q.split(/\s+/).filter(Boolean);if(!toks.length)return true;var hay=fields.filter(Boolean).join(" ").toLowerCase();var nko=normKo(hay);return toks.every(function(t){return hay.indexOf(t)>=0||nko.indexOf(normKo(t))>=0})}
+function ensurePeriod(x){x=String(x||"").trim();return x?x.replace(/\.+$/,"")+".":""}
 
 /* ---------- Amsterdam dates (study days) ---------- */
 function nowDate(){try{return window.__ksbNow?window.__ksbNow():new Date()}catch(e){return new Date()}}
@@ -22381,7 +22386,7 @@ function nextWeekdayKey(k){var x=k;while(!isWeekdayKey(x))x=addDaysKey(x,1);retu
 /* ---------- state / sanitize / merge ---------- */
 function blankState(){return{v:1,retention:0.88,retentionAt:0,cards:[],logs:[],
  tomb:[],days:{},session:null,lastDay:"",newPause:0,updatedAt:0,quarantined:0,
- fsrs:null,fsrsAt:0,fsrsLastOptAt:0,logTomb:[]}}
+ fsrs:null,fsrsAt:0,fsrsLastOptAt:0,logTomb:[],journal:[]}}
 function state(){
  var m=meta();
  if(!m.vocabDrill||typeof m.vocabDrill!=="object"||Array.isArray(m.vocabDrill))
@@ -22403,11 +22408,11 @@ function touch(){state().updatedAt=Date.now()}
 var CARD_STATES=["new","learning","review","relearning","suspended"];
 function sanitizeCard(x){
  if(!x||typeof x!=="object"||Array.isArray(x))return null;
- var ko=cleanStr(x.ko,120).trim(),en=cleanStr(x.en,240).trim();
+ var ko=cleanStr(x.ko,120).trim(),en=cleanGloss(cleanStr(x.en,240));
  if(!ko||!en)return null;
  var st=CARD_STATES.indexOf(x.state)>=0?x.state:"new";
- var due=/^\d{4}-\d{2}-\d{2}$/.test(x.due||"")?x.due:"";
- var last=/^\d{4}-\d{2}-\d{2}$/.test(x.last||"")?x.last:"";
+ var due=validDay(x.due)?x.due:"";
+ var last=validDay(x.last)?x.last:"";
  var exs=[];
  if(Array.isArray(x.examples))x.examples.slice(0,6).forEach(function(e){
   if(e&&typeof e==="object"&&cleanStr(e.ko,240).trim())
@@ -22426,11 +22431,24 @@ function sanitizeCard(x){
   reps:Math.floor(clampNum(x.reps,0,100000,0)),
   lapses:Math.floor(clampNum(x.lapses,0,100000,0)),
   mod:Math.floor(clampNum(x.mod,0,2,0)),
-  buried:/^\d{4}-\d{2}-\d{2}$/.test(x.buried||"")?x.buried:"",
-  suspendedUntil:/^\d{4}-\d{2}-\d{2}$/.test(x.suspendedUntil||"")?x.suspendedUntil:"",
+  buried:validDay(x.buried)?x.buried:"",
+  suspendedUntil:validDay(x.suspendedUntil)?x.suspendedUntil:"",
+  rev:Math.floor(clampNum(x.rev,0,1000000,0)),
   examples:exs,
   createdAt:Math.max(0,Math.floor(+x.createdAt)||0),
   updatedAt:Math.max(0,Math.floor(+x.updatedAt)||0)};
+}
+function sanitizeJournal(raw){
+ if(!Array.isArray(raw))return[];
+ return raw.slice(-20).filter(function(u){return u&&typeof u==="object"&&cleanStr(u.cardId,80)}).map(function(u){
+  var pc=sanitizeCard(u.prevCard||{});
+  return{kind:["grade","bury","suspend"].indexOf(u.kind)>=0?u.kind:"grade",
+   cardId:cleanStr(u.cardId,80),prevCard:pc,
+   prevSess:(u.prevSess&&typeof u.prevSess==="object")?(function(x){var c=JSON.parse(JSON.stringify(x));delete c.journal;delete c.undo;return c})(u.prevSess):null,
+   prevRec:(u.prevRec&&typeof u.prevRec==="object")?{new:Math.floor(clampNum(u.prevRec.new,0,50,0)),rev:Math.floor(clampNum(u.prevRec.rev,0,200,0)),pres:Math.floor(clampNum(u.prevRec.pres,0,400,0)),done:u.prevRec.done?1:0,revNo:Math.floor(clampNum(u.prevRec.revNo,0,1000000,0))}:null,
+   prevPresent:(u.prevPresent&&typeof u.prevPresent==="object")?{i:Math.floor(clampNum(u.prevPresent.i,0,80,0)),cardId:cleanStr(u.prevPresent.cardId,80),mod:MODS.indexOf(u.prevPresent.mod)>=0?u.prevPresent.mod:"",hint:!!u.prevPresent.hint,revealed:!!u.prevPresent.revealed,showText:!!u.prevPresent.showText,audioFallback:!!u.prevPresent.audioFallback}:null,
+   logId:cleanStr(u.logId,80),date:validDay(u.date)?u.date:"",at:Math.max(0,Math.floor(+u.at)||0)};
+ }).filter(function(u){return u.prevCard});
 }
 function sanitizeState(raw){
  var s=blankState(),q=0;
@@ -22461,12 +22479,12 @@ function sanitizeState(raw){
   if(logSeen[l.id])return;logSeen[l.id]=1;
   var g=Math.floor(clampNum(l.grade,1,4,3));
   s.logs.push({id:cleanStr(l.id,80),cardId:cleanStr(l.cardId,80),
-   day:/^\d{4}-\d{2}-\d{2}$/.test(l.day||"")?l.day:"",
+   day:validDay(l.day)?l.day:"",
    at:Math.max(0,Math.floor(+l.at)||0),grade:g,
    mod:MODS.indexOf(l.mod)>=0?l.mod:"recognition",
    elapsed:clampNum(l.elapsed,0,36500,0),
    interval:clampNum(l.interval,0,MAX_INTERVAL,0),
-   due:/^\d{4}-\d{2}-\d{2}$/.test(l.due||"")?l.due:""})});
+   due:validDay(l.due)?l.due:"",hint:!!l.hint,showText:!!l.showText,audioFallback:!!l.audioFallback})});
  s.logs.sort(function(a,b){return a.at-b.at});
  var ltSeen={};
  (Array.isArray(raw.logTomb)?raw.logTomb:[]).slice(-2000).forEach(function(t){
@@ -22495,13 +22513,15 @@ function sanitizeState(raw){
     s.days[k]={new:Math.floor(clampNum(v.new,0,50,0)),
      rev:Math.floor(clampNum(v.rev,0,200,0)),
      pres:Math.floor(clampNum(v.pres,0,400,0)),
-     done:v.done?1:0}})}
+     done:v.done?1:0,revNo:Math.floor(clampNum(v.revNo,0,1000000,0))}})}
  if(raw.session&&typeof raw.session==="object"&&
   /^\d{4}-\d{2}-\d{2}$/.test(raw.session.date||"")&&
   Array.isArray(raw.session.queue)){
   var qids=raw.session.queue.filter(function(id){return typeof id==="string"})
    .map(function(id){return id.slice(0,80)}).slice(0,80);
-  s.session={date:raw.session.date,queue:qids,
+  var mods=Array.isArray(raw.session.mods)?raw.session.mods.slice(0,qids.length).map(function(m){return MODS.indexOf(m)>=0?m:"recognition"}):[];
+  var pr=(raw.session.present&&typeof raw.session.present==="object")?raw.session.present:{};
+  s.session={date:raw.session.date,queue:qids,mods:mods,
    i:Math.floor(clampNum(raw.session.i,0,qids.length,0)),
    pres:Math.floor(clampNum(raw.session.pres,0,400,0)),
    ver:Math.floor(clampNum(raw.session.ver,0,1000000,0)),
@@ -22509,9 +22529,14 @@ function sanitizeState(raw){
    updatedAt:Math.max(0,Math.floor(+raw.session.updatedAt)||0),
    repeats:(raw.session.repeats&&typeof raw.session.repeats==="object"&&
     !Array.isArray(raw.session.repeats))?raw.session.repeats:{},
+   present:{i:Math.floor(clampNum(pr.i,0,80,0)),cardId:cleanStr(pr.cardId,80),mod:MODS.indexOf(pr.mod)>=0?pr.mod:"",
+    hint:!!pr.hint,revealed:!!pr.revealed,showText:!!pr.showText,
+    audioFallback:!!pr.audioFallback},
+   journal:sanitizeJournal(raw.session.journal),
    undo:(raw.session.undo&&typeof raw.session.undo==="object")?raw.session.undo:null};
  }
- s.lastDay=/^\d{4}-\d{2}-\d{2}$/.test(raw.lastDay||"")?raw.lastDay:"";
+ s.journal=sanitizeJournal(raw.journal);
+ s.lastDay=validDay(raw.lastDay)?raw.lastDay:"";
  s.newPause=Math.floor(clampNum(raw.newPause,0,10,0));
  s.updatedAt=Math.max(0,Math.floor(+raw.updatedAt)||0);
  s.quarantined=q+Math.floor(clampNum(raw.quarantined,0,100000,0));
@@ -22571,7 +22596,9 @@ function mergeVocab(ma,mb){
   var curLog=lastLogAt[c.id]||0;
   /* graded state must never be replaced by a stale ungraded copy:
      higher reps wins first, then later update */
-  var winNew=(c.reps||0)!==(cur.card.reps||0)
+  var winNew=(c.rev||0)!==(cur.card.rev||0)
+   ?(c.rev||0)>(cur.card.rev||0)
+   :(c.reps||0)!==(cur.card.reps||0)
    ?(c.reps||0)>(cur.card.reps||0)
    :(c.updatedAt||0)!==(cur.card.updatedAt||0)
     ?(c.updatedAt||0)>(cur.card.updatedAt||0)
@@ -22583,8 +22610,9 @@ function mergeVocab(ma,mb){
     !merged.examples.some(function(x){return x.ko===e.ko}))
     merged.examples.push(e)});
   merged.tags=Array.from(new Set((merged.tags||[]).concat(loser.tags||[]))).slice(0,8);
-  merged.reps=Math.max(merged.reps||0,loser.reps||0);
-  merged.lapses=Math.max(merged.lapses||0,loser.lapses||0);
+  if((merged.rev||0)===(loser.rev||0)){
+   merged.reps=Math.max(merged.reps||0,loser.reps||0);
+   merged.lapses=Math.max(merged.lapses||0,loser.lapses||0);}
   cardById[c.id]={card:merged,side:side};
  }
  a.cards.forEach(function(c){consider(c,"a")});
@@ -22595,7 +22623,7 @@ function mergeVocab(ma,mb){
  Object.keys(cardById).forEach(function(id){
   var c=cardById[id].card,k=normKo(c.ko),cur=byKo[k];
   if(!cur){byKo[k]=c;return}
-  var keep=(c.reps>cur.reps||(c.reps===cur.reps&&c.updatedAt>cur.updatedAt))?c:cur;
+  var keep=((c.rev||0)>(cur.rev||0)||((c.rev||0)===(cur.rev||0)&&(c.reps>cur.reps||(c.reps===cur.reps&&c.updatedAt>cur.updatedAt))))?c:cur;
   var drop=keep===c?cur:c;
   (drop.examples||[]).forEach(function(e){
    if(keep.examples.length<6&&
@@ -22615,9 +22643,11 @@ function mergeVocab(ma,mb){
  var dayKeys=new Set(Object.keys(a.days).concat(Object.keys(b.days)));
  dayKeys.forEach(function(k){
   var x=a.days[k]||{},y=b.days[k]||{};
-  out.days[k]={new:Math.max(x.new||0,y.new||0),
+  if((x.revNo||0)!==(y.revNo||0)){var w=(x.revNo||0)>(y.revNo||0)?x:y;
+   out.days[k]={new:w.new||0,rev:w.rev||0,pres:w.pres||0,done:w.done?1:0,revNo:w.revNo||0};}
+  else out.days[k]={new:Math.max(x.new||0,y.new||0),
    rev:Math.max(x.rev||0,y.rev||0),pres:Math.max(x.pres||0,y.pres||0),
-   done:(x.done||y.done)?1:0}});
+   done:(x.done||y.done)?1:0,revNo:x.revNo||0}});
  /* session: furthest-progressed wins (a stale tab cannot rewind or
     resurrect a finished session with a different ungraded set) */
  var sa=a.session,sb=b.session;
@@ -22638,6 +22668,7 @@ function mergeVocab(ma,mb){
  else out.session=null;
  out.lastDay=[a.lastDay,b.lastDay].sort().pop()||"";
  out.newPause=Math.max(a.newPause||0,b.newPause||0);
+ out.journal=(b.updatedAt||0)>(a.updatedAt||0)?b.journal:a.journal;
  out.updatedAt=Math.max(a.updatedAt||0,b.updatedAt||0);
  out.quarantined=Math.max(a.quarantined||0,b.quarantined||0);
  return sanitizeState(out);
@@ -22854,7 +22885,7 @@ function replayPoints(logs,w,retention){
   seq.forEach(function(l){
    var g=Math.floor(clampNum(l.grade,1,4,3));
    var elapsed=clampNum(l.elapsed,0,36500,0);
-   if(S>0&&elapsed>=1&&elapsed<=365&&!scoredDay[l.day]){
+   if(S>0&&elapsed>=1&&elapsed<=365&&!scoredDay[l.day]&&!l.hint&&!l.showText){
     scoredDay[l.day]=1; /* two-device same-day double-score guard */
     var R=Math.min(0.999,Math.max(0.001,retrievability(S,elapsed)));
     var y=g>1?1:0;
@@ -22982,15 +23013,16 @@ function computeOptimisation(){
    message:"Checked your "+st.reviews+" review"+(st.reviews===1?"":"s")+" — the current "+
     "scheduling already fits you as well as a tuned version would. "+
     "Nothing changed."};
- return{ok:true,weights:fit.weights,reviews:st.reviews,
+ return{ok:true,weights:fit.weights,reviews:st.reviews,stateKey:optStateKey(),
   points:fit.points,lossBefore:current.all,lossAfter:fit.fitted.all,
   valBefore:current.val,valAfter:fit.fitted.val,
   workload:workloadPreview(W,fit.weights),computedAt:Date.now()};
 }
+function optStateKey(){var s=state();return s.logs.length+"|"+(s.logs.length?s.logs[s.logs.length-1].id:"")+"|"+s.retention+"|"+W.join(",")}
 function applyOptimisation(){
  if(!optPreview||!optPreview.ok)return false;
  var s=state(),st=optimiserStatus();
- if(!st.unlocked||Date.now()-optPreview.computedAt>3600e3)return false;
+ if(!st.unlocked||Date.now()-optPreview.computedAt>3600e3||optPreview.stateKey!==optStateKey()){optPreview=null;optMsg="History changed since the preview — check again.";render();return false}
  s.fsrs={w:optPreview.weights.slice(),at:Date.now(),
   reviews:optPreview.reviews,lossBefore:optPreview.lossBefore,
   lossAfter:optPreview.lossAfter,valBefore:optPreview.valBefore,
@@ -23094,7 +23126,7 @@ function politeFor(ko){
 }
 function makeCard(cand){
  var now=Date.now();
- return{id:uid("vd"),ko:cand.ko,en:cand.en,ex:cand.ex||"",exEn:cand.exEn||"",
+ return{id:uid("vd"),ko:String(cand.ko).slice(0,120),en:cleanGloss(cand.en).slice(0,240),ex:String(cand.ex||"").slice(0,240),exEn:String(cand.exEn||"").slice(0,240),rev:1,
   src:cand.src||"manual",tags:cand.tags||[],
   root:cand.root!==undefined?cand.root:rootFor(cand.ko),
   particle:cand.particle!==undefined?cand.particle:particleFor(cand.ko),
@@ -23114,13 +23146,14 @@ function addCandidate(cand,quiet){
  var s=state();
  if(!cand||!cand.ko||!cand.en)return{ok:false,reason:"empty"};
  if(cand.level==="B1"&&!b1Open())return{ok:false,reason:"b1-hidden"};
+ cand.en=cleanGloss(cand.en);
  var existing=findCardByKo(cand.ko);
  if(existing){
   var added=false;
   if(cand.ex&&existing.ex!==cand.ex&&existing.examples.length<6&&
    !existing.examples.some(function(e){return e.ko===cand.ex})){
    existing.examples.push({ko:cand.ex,en:cand.exEn||"",src:cand.src||""});
-   existing.updatedAt=Date.now();added=true;touch();save();
+   existing.updatedAt=Date.now();existing.rev=(existing.rev||0)+1;added=true;touch();save();
   }
   if(!quiet)toast(added?"Already in 단어 — added this example.":
    "Already in 단어.");
@@ -23130,7 +23163,8 @@ function addCandidate(cand,quiet){
  s.tomb=(s.tomb||[]).filter(function(t){
   return !(t.ko&&normKo(t.ko)===normKo(card.ko))});
  s.cards.push(card);touch();save();
- if(!quiet)toast("Added to 단어: "+card.ko);
+ invalidateSearchCache();
+ if(!quiet)toast("Added to 단어: "+ensurePeriod(card.ko)+" It joins the new-word queue (up to 5 new each weekday), so it may not appear today.");
  return{ok:true,card:card};
 }
 function exampleFor(ko,sentences){
@@ -23167,15 +23201,21 @@ function candidates(){
    return ((b.n||1)-(a.n||1))||String(a.k||"").localeCompare(String(b.k||""))})
   .forEach(function(m){
    if(!m||!m.ko)return;
-   var filled=String(m.ko).replace(/_{2,}|□|○/g,m.ans||"");
-   var particleOnly=/^(에|에서|을|를|이|가|은|는|도|만|로|으로|한테|에게|랑|이랑|와|과|부터|까지|의|보다|처럼)$/.test(m.ans||"");
-   if(m.ans&&m.ans.length<=14&&filled!==m.ko&&!particleOnly){
-    push({ko:m.ans,en:m.en?("correct form — "+m.en):"correct form",
+   var ans=String(m.ans||"").trim();
+   var filled=String(m.ko).replace(/_{2,}|□|○/g,ans);
+   var particleOnly=/^(에|에서|을|를|이|가|은|는|도|만|로|으로|한테|에게|랑|이랑|와|과|부터|까지|의|보다|처럼)$/.test(ans);
+   if(ans&&ans.length<=14&&filled!==m.ko){
+    var frame=filled,idx=filled.indexOf(ans);
+    if(particleOnly&&idx>0){
+     var before=filled.slice(0,idx).trim().split(/\s+/).pop()||"";
+     frame=(before+ans).replace(/[.!?]+$/,"");
+    }
+    push({ko:particleOnly?frame:ans,
+     en:particleOnly?("particle "+ans+" in this frame"):(m.targetEn||m.wordEn||"the word you missed in this sentence"),
      ex:filled,exEn:m.en||"",src:"mistakes",tags:["mistakes"]},1);
-   }else if(particleOnly&&filled.length<=30&&m.en){
-    push({ko:filled,en:m.en,ex:"",exEn:"",src:"mistakes",tags:["mistakes"]},1);
-   }else if(m.ko.length<=30&&m.en){
-    push({ko:filled,en:m.en,ex:"",exEn:"",src:"mistakes",tags:["mistakes"]},1);
+   }else if(ans&&ans.length<=20&&filled.indexOf(ans)>=0){
+    push({ko:ans,en:m.targetEn||m.wordEn||"the word you missed in this sentence",
+     ex:filled,exEn:m.en||"",src:"mistakes",tags:["mistakes"]},1);
    }
   })}catch(e){}
  /* 2. captures (learning/saved first, then inbox) + saved phrases */
@@ -23327,6 +23367,37 @@ function buildQueue(plan){
  return queue.slice(0,PRES_CAP);
 }
 var view="home",revealed=false,hintUsed=false,grading=false,presentToken=0;
+var showText=false,audioFallback=false,audioUnavailable=false,importText="",candSearch="",browseFocusControl="";
+function stopAudio(){try{if(window.KoreanAudio&&window.KoreanAudio.stop)window.KoreanAudio.stop()}catch(e){}}
+function clearSr(){try{var el=$("sr");if(el)el.textContent=""}catch(e){}}
+function invalidateSearchCache(){try{if(window.__ksbVocab&&window.__ksbVocab.searchWords)window.__ksbVocab.searchWords._c=null}catch(e){}}
+function presentOf(sess,card){
+ if(!sess||!card)return null;
+ if(!Array.isArray(sess.mods))sess.mods=[];
+ if(!sess.mods[sess.i])sess.mods[sess.i]=MODS[card.mod%3];
+ if(!sess.present||sess.present.cardId!==card.id||sess.present.i!==sess.i)
+  sess.present={i:sess.i,cardId:card.id,mod:sess.mods[sess.i],hint:false,revealed:false,showText:false,audioFallback:false};
+ sess.present.mod=sess.mods[sess.i];
+ return sess.present;
+}
+function syncPresent(){
+ var sess=state().session,card=currentCardRaw();
+ if(!sess||!card)return null;
+ var pr=presentOf(sess,card);
+ hintUsed=!!pr.hint;revealed=!!pr.revealed;showText=!!pr.showText;audioFallback=!!pr.audioFallback;
+ return pr;
+}
+function persistPresent(){
+ var sess=state().session,card=currentCardRaw();if(!sess||!card)return;
+ var pr=presentOf(sess,card);
+ pr.hint=hintUsed;pr.revealed=revealed;pr.showText=showText;pr.audioFallback=audioFallback;
+ sess.ver=(sess.ver||0)+1;sess.updatedAt=Date.now();touch();save();
+}
+function currentMod(card){
+ var sess=state().session;
+ if(sess&&card&&sess.queue[sess.i]===card.id){var pr=presentOf(sess,card);return pr.mod}
+ return MODS[card.mod%3];
+}
 var browseQuery="",browseFilter="all",editId=null,historyId=null,browseKeep=0;
 var browseFocusId="",candQuery="",candKeep=0,candFocusAdd=false,vdAdding=false,browseFocusRow=false;
 function enterBrowse(){browseQuery="";browseFilter="all";historyId=null;
@@ -23334,11 +23405,20 @@ function enterBrowse(){browseQuery="";browseFilter="all";historyId=null;
 function enterCandidates(){candQuery="";view="candidates"}
 var editReturn="browse";
 var importPreview=null,micHeard="",audioNote="";
-function currentCard(){
+function currentCardRaw(){
  var s=state(),sess=s.session;
  if(!sess||sess.i>=sess.queue.length)return null;
- var id=sess.queue[sess.i];
- return s.cards.find(function(c){return c.id===id})||null;
+ return s.cards.find(function(c){return c.id===sess.queue[sess.i]})||null;
+}
+function currentCard(){
+ var s=state(),sess=s.session,tk=todayKey();
+ if(!sess)return null;
+ while(sess.i<sess.queue.length){
+  var c=currentCardRaw();
+  if(c&&c.state!=="suspended"&&!(c.buried&&c.buried>=tk)&&(c.level!=="B1"||b1Open()))return c;
+  sess.i++;
+ }
+ return null;
 }
 function startSession(){
  var s=state(),tk=todayKey();
@@ -23348,25 +23428,27 @@ function startSession(){
   s.newPause=Math.max(s.newPause||0,3);
  }
  if(s.session&&s.session.date===tk&&s.session.i<s.session.queue.length){
-  view="session";revealed=false;hintUsed=false;micHeard="";audioNote="";
-  render();maybeAutoplay();return;
+  view="session";micHeard="";audioNote="";audioUnavailable=false;
+  if(Date.now()-(s.session.startedAt||0)>MIN_CAP*60000)s.session.startedAt=Date.now();
+  syncPresent();clearSr();render();maybeAutoplay();return;
  }
  var plan=sessionPlan();
  var queue=buildQueue(plan);
  if(!queue.length){view="home";render();return}
- s.session={date:tk,queue:queue,i:0,pres:0,ver:1,startedAt:Date.now(),
-  updatedAt:Date.now(),repeats:{},undo:null};
+ s.session={date:tk,queue:queue,mods:queue.map(function(id){
+   var c=s.cards.find(function(x){return x.id===id});return c?MODS[c.mod%3]:"recognition"}),
+  i:0,pres:0,ver:1,startedAt:Date.now(),updatedAt:Date.now(),repeats:{},journal:[],undo:null,present:null};
+ s.journal=[];
  if(s.newPause>0)s.newPause--;
  s.lastDay=tk;touch();save();
- view="session";revealed=false;hintUsed=false;micHeard="";audioNote="";
- render();maybeAutoplay();
+ view="session";revealed=false;hintUsed=false;showText=false;audioFallback=false;micHeard="";audioNote="";audioUnavailable=false;syncPresent();clearSr();render();maybeAutoplay();
 }
 function finishSession(){
  var s=state();
  var sess=s.session;
  var rec=dayRec(todayKey()),counted=(rec.pres||0)>0;
  if(counted)rec.done=1;
- s.session=null;s.lastDay=todayKey();touch();save();
+ s.journal=(sess&&sess.journal)||s.journal||[];s.session=null;s.lastDay=todayKey();touch();save();stopAudio();
  try{if(counted&&app().touchStreak)app().touchStreak();
   if(app().paintStats)app().paintStats()}catch(e){}
  view="done";
@@ -23384,15 +23466,15 @@ function gradeCard(g){
  try{
   var tk=todayKey(),rec=dayRec(tk);
   var prevCard=JSON.parse(JSON.stringify(card));
-  var prevSess=JSON.parse(JSON.stringify(sess));
+  var prevSess=sessSnapshot(sess);
   var prevRec=JSON.parse(JSON.stringify(rec));
   var wasNew=card.state==="new";
   var elapsed=card.last?Math.max(0,diffDays(card.last,tk)):0;
-  var mod=MODS[card.mod%3];
+  var mod=currentMod(card);var prevPresent=JSON.parse(JSON.stringify(presentOf(sess,card)));
   var nxt=fsrsNext(card,g,elapsed,s.retention);
   card.S=nxt.S;card.D=nxt.D;card.state=nxt.state;
   card.reps++;if(g===1&&!wasNew)card.lapses++;
-  card.last=tk;card.updatedAt=Date.now();
+  card.last=tk;card.updatedAt=Date.now();card.rev=(card.rev||0)+1;
   var interval=nxt.interval;
   if(interval>0){
    interval=seededFuzz(card,interval);
@@ -23403,7 +23485,7 @@ function gradeCard(g){
   }
   var log={id:uid("log"),cardId:card.id,day:tk,at:Date.now(),grade:g,
    mod:mod,elapsed:elapsed,interval:interval,due:card.due,
-   hint:!!hintUsed};
+   hint:!!hintUsed,showText:!!showText,audioFallback:!!audioFallback};
   s.logs.push(log);
   if(s.logs.length>20000)s.logs=s.logs.slice(-20000);
   var alreadyToday=s.logs.some(function(l){
@@ -23425,10 +23507,13 @@ function gradeCard(g){
   }
   log.due=card.due;
   sess.ver=(sess.ver||0)+1;
-  sess.undo={cardId:card.id,prevCard:prevCard,prevSess:prevSess,
-   prevRec:prevRec,logId:log.id,date:tk};
+  if(!Array.isArray(sess.journal))sess.journal=[];
+  sess.journal.push({kind:"grade",cardId:card.id,prevCard:prevCard,prevSess:prevSess,
+   prevRec:prevRec,prevPresent:prevPresent,logId:log.id,date:tk,at:Date.now()});
+  sess.journal=sess.journal.slice(-20);sess.undo=sess.journal[sess.journal.length-1];
+  sess.present=null;optPreview=null;
   sess.updatedAt=Date.now();s.lastDay=tk;touch();save();
-  revealed=false;hintUsed=false;micHeard="";audioNote="";
+  revealed=false;hintUsed=false;showText=false;audioFallback=false;audioUnavailable=false;micHeard="";audioNote="";stopAudio();clearSr();
   var elapsedMin=(Date.now()-(sess.startedAt||Date.now()))/60000;
   if(sess.i>=sess.queue.length||sess.pres>=PRES_CAP||elapsedMin>=MIN_CAP){
    finishSession();
@@ -23438,48 +23523,109 @@ function gradeCard(g){
   return true;
  }finally{grading=false}
 }
+function sessSnapshot(sess){
+ var c=JSON.parse(JSON.stringify(sess));delete c.journal;delete c.undo;return c;
+}
+function journalPush(sess,entry){
+ if(!Array.isArray(sess.journal))sess.journal=[];
+ sess.journal.push(entry);sess.journal=sess.journal.slice(-20);
+ sess.undo=sess.journal[sess.journal.length-1];
+}
 function undoGrade(){
  var s=state(),sess=s.session;
- if(!sess||!sess.undo)return false;
- var u=sess.undo;
+ var journal=sess&&Array.isArray(sess.journal)&&sess.journal.length?sess.journal:
+  (Array.isArray(s.journal)&&s.journal.length?s.journal:null);
+ if(!journal&&sess&&sess.undo)journal=[sess.undo];
+ if(!journal||!journal.length)return false;
+ var u=journal[journal.length-1];
  var idx=s.cards.findIndex(function(c){return c.id===u.cardId});
- if(idx>=0)s.cards[idx]=u.prevCard;
- s.logs=s.logs.filter(function(l){return l.id!==u.logId});
- /* tombstone so merge-on-write/sync cannot resurrect the undone log */
- if(!Array.isArray(s.logTomb))s.logTomb=[];
- s.logTomb.push({id:u.logId,at:Date.now()});
- s.days[u.date]=u.prevRec;
- var curVer=(sess.ver||0);
- s.session=u.prevSess;
- s.session.ver=curVer+1; /* intentional rewind beats stored copy */
- s.session.updatedAt=Date.now();
- s.session.undo=null;
- touch();save();
- view="session";revealed=true;hintUsed=false;micHeard="";audioNote="";
+ var curRev=idx>=0?(s.cards[idx].rev||0):0;
+ if(idx>=0&&u.prevCard){s.cards[idx]=JSON.parse(JSON.stringify(u.prevCard));
+  s.cards[idx].rev=Math.max(curRev,s.cards[idx].rev||0)+1;
+  s.cards[idx].updatedAt=Date.now();}
+ if(u.logId){
+  s.logs=s.logs.filter(function(l){return l.id!==u.logId});
+  if(!Array.isArray(s.logTomb))s.logTomb=[];
+  s.logTomb.push({id:u.logId,at:Date.now()});
+ }
+ if(u.date&&u.prevRec){
+  var oldRec=s.days[u.date]||{};
+  s.days[u.date]=JSON.parse(JSON.stringify(u.prevRec));
+  s.days[u.date].revNo=Math.max(oldRec.revNo||0,s.days[u.date].revNo||0)+1;
+ }
+ var remaining=journal.slice(0,-1);
+ if(u.prevSess){
+  var curVer=sess?(sess.ver||0):(u.prevSess.ver||0);
+  s.session=JSON.parse(JSON.stringify(u.prevSess));
+  s.session.ver=curVer+1;s.session.updatedAt=Date.now();
+  s.session.journal=remaining;
+  s.session.undo=remaining.length?remaining[remaining.length-1]:null;
+  if(u.prevPresent)s.session.present=JSON.parse(JSON.stringify(u.prevPresent));
+ }else{
+  s.session=null;
+ }
+ s.journal=remaining;
+ optPreview=null;touch();save();stopAudio();
+ view=s.session?"session":"home";
+ micHeard="";audioNote="";audioUnavailable=false;
+ if(s.session)syncPresent();else{revealed=false;hintUsed=false;showText=false;audioFallback=false}
  render();
  return true;
+}
+function advanceAfterAction(sess,card){
+ sess.queue=sess.queue.filter(function(id,idx){return idx<=sess.i||id!==card.id});
+ if(Array.isArray(sess.mods))sess.mods=sess.mods.slice(0,sess.queue.length);
+ sess.i++;sess.present=null;sess.ver=(sess.ver||0)+1;sess.updatedAt=Date.now();
 }
 function buryCurrent(){
  var s=state(),sess=s.session,card=currentCard();
  if(!sess||!card)return;
- card.buried=todayKey();
- card.due=nextWeekdayKey(addDaysKey(todayKey(),1));
- card.updatedAt=Date.now();
- sess.i++;sess.ver=(sess.ver||0)+1;sess.updatedAt=Date.now();touch();save();
- revealed=false;hintUsed=false;micHeard="";audioNote="";
- if(sess.i>=sess.queue.length)finishSession();else{render();maybeAutoplay()}
- toast("Not today — it will come back on a weekday.");
+ var prevCard=JSON.parse(JSON.stringify(card)),prevSess=sessSnapshot(sess);
+ var prevPresent=JSON.parse(JSON.stringify(presentOf(sess,card)));
+ card.buried=todayKey();card.due=nextWeekdayKey(addDaysKey(todayKey(),1));
+ card.updatedAt=Date.now();card.rev=(card.rev||0)+1;
+ journalPush(sess,{kind:"bury",cardId:card.id,prevCard:prevCard,prevSess:prevSess,
+  prevRec:JSON.parse(JSON.stringify(dayRec(todayKey()))),prevPresent:prevPresent,
+  logId:"",date:todayKey(),at:Date.now()});
+ advanceAfterAction(sess,card);touch();save();stopAudio();
+ revealed=false;hintUsed=false;showText=false;audioFallback=false;audioUnavailable=false;micHeard="";audioNote="";clearSr();
+ if(sess.i>=sess.queue.length)finishSession();else{syncPresent();render();maybeAutoplay()}
+ toast("Not today — it will come back on a weekday. Undo brings it back.");
+}
+function suspendCurrent(){
+ var s=state(),sess=s.session,card=currentCard();
+ if(!sess||!card)return;
+ var prevCard=JSON.parse(JSON.stringify(card)),prevSess=sessSnapshot(sess);
+ var prevPresent=JSON.parse(JSON.stringify(presentOf(sess,card)));
+ card.state="suspended";card.suspendedUntil="";card.updatedAt=Date.now();card.rev=(card.rev||0)+1;
+ journalPush(sess,{kind:"suspend",cardId:card.id,prevCard:prevCard,prevSess:prevSess,
+  prevRec:JSON.parse(JSON.stringify(dayRec(todayKey()))),prevPresent:prevPresent,
+  logId:"",date:todayKey(),at:Date.now()});
+ advanceAfterAction(sess,card);touch();save();stopAudio();
+ revealed=false;hintUsed=false;showText=false;audioFallback=false;audioUnavailable=false;micHeard="";audioNote="";clearSr();
+ if(sess.i>=sess.queue.length)finishSession();else{syncPresent();render();maybeAutoplay()}
+ toast("Suspended. Undo brings it back, or restore it in Browse words.");
 }
 function suspendCard(card,until){
  card.state="suspended";card.suspendedUntil=until||"";
- card.updatedAt=Date.now();touch();save();
+ card.updatedAt=Date.now();card.rev=(card.rev||0)+1;touch();save();
+ var sess=state().session;
+ if(sess&&sess.queue[sess.i]!==card.id){
+  var before=sess.i;
+  sess.queue=sess.queue.filter(function(id,idx){return idx<before||id!==card.id});
+ }
 }
 function deleteCard(card){
- var s=state();
+ var s=state(),sess=s.session;
  s.cards=s.cards.filter(function(c){return c.id!==card.id});
  s.tomb.push({id:card.id,ko:card.ko,at:Date.now()});
- if(s.session)s.session.queue=s.session.queue.filter(function(id){return id!==card.id});
- touch();save();
+ if(sess){
+  var removedBefore=sess.queue.slice(0,sess.i).filter(function(id){return id===card.id}).length;
+  sess.queue=sess.queue.filter(function(id){return id!==card.id});
+  sess.i=Math.max(0,sess.i-removedBefore);
+  if(sess.present&&sess.present.cardId===card.id)sess.present=null;
+ }
+ invalidateSearchCache();touch();save();
 }
 
 /* ---------- audio / mic (hint only, never auto-fail) ---------- */
@@ -23488,28 +23634,31 @@ function audioReady(ko){
   window.KoreanAudio.has(String(ko).replace(/[.!?]+$/,"")))}catch(e){return false}
 }
 function playKo(ko,rate){
+ var token=presentToken,card=currentCard(),cid=card?card.id:"";
+ function stale(){return token!==presentToken||view!=="session"||!currentCard()||currentCard().id!==cid}
  try{
   if(!window.KoreanAudio)throw new Error("no audio");
   window.KoreanAudio.playText(String(ko).replace(/[.!?]+$/,""),rate||0.9,{
-   onMissing:function(){audioNote=
-    "No Korean voice on this device yet — read it aloud yourself. "+
-    "This card still counts only by your grade.";render()},
-   onError:function(){audioNote=
-    "Audio failed to play. This card still counts only by your grade.";render()}});
+   onMissing:function(){if(stale())return;audioUnavailable=true;audioNote=
+    "No Korean voice on this device yet — Show text will not count against you.";render()},
+   onError:function(){if(stale())return;audioUnavailable=true;audioNote=
+    "Audio failed to play — Show text will not count against you.";render()}});
  }catch(e){
-  audioNote="Audio is not available here — read it aloud yourself.";
+  if(stale())return;audioUnavailable=true;
+  audioNote="Audio is not available here — Show text will not count against you.";
   render();
  }
 }
 function maybeAutoplay(){
  var card=currentCard();
  if(!card||view!=="session"||revealed)return;
- if(MODS[card.mod%3]!=="listening")return;
+ if(currentMod(card)!=="listening")return;
  try{
-  var ka=window.KoreanAudio;if(!ka)return;
+  var ka=window.KoreanAudio;if(!ka){audioUnavailable=true;audioNote="No audio here — Show text will not count against you.";render();return}
   var cached=ka.isCached&&ka.isCached(card.ko.replace(/[.!?]+$/,""));
   var engine=ka.getEngine?ka.getEngine():"builtin";
   if(!cached&&!(engine==="builtin"&&ka.builtinAvailable&&ka.builtinAvailable())){
+   audioUnavailable=true;
    audioNote="Tap Play to hear it. If there is no Korean voice, "+
     "use Show text instead — it will not count against you.";
    render();return;
@@ -23518,6 +23667,8 @@ function maybeAutoplay(){
  playKo(card.ko,0.9);
 }
 function micHint(){
+ var token=presentToken,card=currentCard(),cid=card?card.id:"";
+ function stale(){return token!==presentToken||view!=="session"||!currentCard()||currentCard().id!==cid}
  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){micHeard="Microphone speech check is not available in this browser. "+
   "Say it aloud and grade yourself honestly.";render();return}
@@ -23525,13 +23676,13 @@ function micHint(){
   var rec=new SR();rec.lang="ko-KR";rec.interimResults=false;rec.maxAlternatives=1;
   micHeard="Listening… say the Korean now.";
   render();
-  rec.onresult=function(e){
+  rec.onresult=function(e){if(stale())return;
    var t=e.results&&e.results[0]&&e.results[0][0]&&e.results[0][0].transcript;
-   micHeard=t?("Heard: "+t+" — compare after you reveal. This never grades you.")
+   micHeard=t?("Heard: "+String(t).replace(/\.+$/,"")+" — compare after you reveal. This never grades you.")
     :"Did not catch that. Say it aloud and grade yourself.";
    render();
   };
-  rec.onerror=function(){
+  rec.onerror=function(){if(stale())return;
    micHeard="Microphone did not work here. Say it aloud and grade yourself.";
    render();
   };
@@ -23546,9 +23697,9 @@ function micHint(){
 function pane(){return $("pane-vocab")}
 function box(){return $("vocabBox")}
 function strengthLabel(c){
- if(c.state==="new")return "New";
  if(c.state==="suspended")return "Suspended";
- if(c.lapses>=LEECH_LAPSES)return "Needs fixing";
+ if(isLeech(c)||(c.tags||[]).indexOf("needs-simplify")>=0)return "Needs fixing";
+ if(c.state==="new")return "New";
  var ivl=c.due&&c.last?diffDays(c.last,c.due):0;
  if(ivl>=21)return "Strong";
  if(ivl>=7)return "Medium";
@@ -23585,13 +23736,15 @@ function stats(){
  var retentionLabel=span>=28?"remembered on return (30 days)"
   :span>=7?"remembered on return (last "+(span+1)+" days)"
   :"remembered on return so far";
- var forecast=[],d=nextWeekdayKey(tk);
+ var forecast=[],d=nextWeekdayKey(tk),carry=0,prevDay="";
  for(var i=0;i<7;i++){
   var day=d;
-  var n=s.cards.filter(function(c){
+  var n=carry+s.cards.filter(function(c){
    return c.state!=="suspended"&&c.state!=="new"&&c.due&&c.due<=day&&
-    (i===0||c.due>forecast[i-1].day)}).length;
+    !(c.buried&&c.buried>=day)&&(c.level!=="B1"||b1Open())&&
+    (i===0||c.due>prevDay)}).length;
   forecast.push({day:day,n:Math.min(n,REV_CAP)});
+  carry=Math.max(0,n-REV_CAP);prevDay=day;
   d=nextWeekdayKey(addDaysKey(d,1));
  }
  var modStats={};
@@ -23607,8 +23760,7 @@ function stats(){
   retention30:retention30,retentionLabel:retentionLabel,
   reviews30:first.length,introduced:introduced,forecast:forecast,
   modStats:modStats,
-  leeches:s.cards.filter(function(c){
-   return c.lapses>=LEECH_LAPSES&&c.state!=="suspended"})};
+  leeches:s.cards.filter(isLeech)};
 }
 function retentionSeg(){
  var r=state().retention;
@@ -23655,8 +23807,9 @@ function renderHome(){
      '<span class="vd-actions">'+
      '<button class="btn sm" type="button" data-vd-edit="'+esc(c.id)+'">Simplify</button>'+
      '<button class="btn sm" type="button" data-vd-suspend30="'+esc(c.id)+'">Suspend 30 days</button>'+
-     '<button class="btn sm" type="button" data-vd-delete="'+esc(c.id)+'">Delete</button>'+
-     "</span></div>"}).join("")+"</div>";
+     '<button class="btn sm" type="button" data-vd-delete="'+esc(c.id)+'" aria-label="Delete '+esc(c.ko)+' ('+esc(c.en)+')">Delete</button>'+
+     "</span></div>"}).join("")+
+   (st.leeches.length>5?'<div class="actions"><button class="btn" type="button" data-vd="browse-leech">See all in Browse · Needs fixing</button></div>':"")+"</div>";
  }
  html+='<div class="vd-card"><h3>Your words</h3>'+
   '<p class="vd-stats"><span><b>'+st.total+"</b> word"+(st.total===1?"":"s")+"</span>"+
@@ -23678,9 +23831,12 @@ function renderHome(){
  return html;
 }
 function clozeOf(card){
- if(card.ex&&card.ex.indexOf(card.ko)>=0)
-  return card.ex.replace(card.ko,"＿＿＿");
- return "";
+ if(!card.ex)return "";
+ var out=card.ex,hit=false;
+ [card.ko,card.polite].filter(Boolean).sort(function(a,b){return b.length-a.length})
+  .forEach(function(w){
+   if(out.indexOf(w)>=0){hit=true;out=out.split(w).join("＿＿＿")}});
+ return hit?out:"";
 }
 function intervalPreview(card,g){
  var tk=todayKey();
@@ -23698,18 +23854,18 @@ function intervalPreview(card,g){
 function renderSession(){
  var s=state(),sess=s.session,card=currentCard();
  if(!sess||!card){view="home";return renderHome()}
- var mod=MODS[card.mod%3];
+ syncPresent();var mod=currentMod(card);
  var pos=Math.min(sess.i+1,sess.queue.length);
  var html='<div class="vd-session">'+
   '<div class="vd-top"><span>'+pos+" / "+sess.queue.length+"</span>"+
   '<span class="vd-mod">'+MOD_LABEL[mod]+
   (card.state==="new"?" · new word":"")+"</span>"+
   '<span class="vd-actions">'+
-  (sess.undo?'<button class="btn sm" type="button" data-vd="undo">Undo grade</button>':"")+
+  ((sess.journal&&sess.journal.length)||sess.undo?'<button class="btn sm" type="button" data-vd="undo">Undo</button>':"")+
   '<button class="btn sm" type="button" data-vd="leave">Stop for now</button>'+
   "</span></div>"+
   '<div class="vd-bar" role="progressbar" aria-valuemin="0" aria-valuemax="'+
-  sess.queue.length+'" aria-valuenow="'+sess.i+'" aria-label="Session progress">'+
+  sess.queue.length+'" aria-valuenow="'+pos+'" aria-label="Session progress">'+
   '<span style="width:'+Math.round(100*sess.i/Math.max(1,sess.queue.length))+'%"></span></div>';
  /* Front: answer is NOT rendered into the DOM before reveal. */
  if(!revealed){
@@ -23732,9 +23888,12 @@ function renderSession(){
     '<button class="btn primary" type="button" data-vd="hear">Play</button>'+
     '<button class="btn" type="button" data-vd="hear-slow">Slow</button>'+
     '<button class="btn" type="button" data-vd="hint">Show text</button></div>';
-   if(hintUsed)
+   if(showText||hintUsed)
     html+='<p class="vd-ko" lang="ko">'+esc(card.ko)+"</p>"+
-     '<p class="vd-hint">Showing text caps this grade at Effort.</p>';
+     '<p class="vd-hint">'+(audioFallback?
+      "Audio was unavailable, so showing text does not cap this grade.":
+      "Showing text caps this grade at Effort.")+"</p>";
+   else html+='<p class="vd-hint">Show text caps this grade at Effort, unless audio is unavailable.</p>';
   }else{
    var cz2=clozeOf(card);
    html+='<p class="vd-prompt-label">Say it in Korean, out loud.</p>'+
@@ -23810,7 +23969,9 @@ function renderDone(){
    "%</b> "+st.retentionLabel+"</span>"
    :st.introduced?"<span><b>"+st.introduced+"</b> introduced · "+
     "retention shows after first returns</span>":"")+"</p>"+
-  '<div class="actions"><button class="btn" type="button" data-vd="home">Back</button>'+
+  '<div class="actions">'+(state().journal&&state().journal.length?
+   '<button class="btn" type="button" data-vd="undo">Undo last</button>':"")+
+  '<button class="btn" type="button" data-vd="home">Back</button>'+
   '<button class="btn" type="button" data-vd="browse">Browse words</button></div></div>';
 }
 function cardRow(c){
@@ -23820,7 +23981,7 @@ function cardRow(c){
   (s.logs.filter(function(l){return l.cardId===c.id}).slice(-12).reverse()
    .map(function(l){
     return "<div>"+esc(l.day)+" · "+esc(MOD_LABEL[l.mod]||l.mod)+" · "+
-     GRADE_LABEL[l.grade]+(l.due&&l.due>l.day?
+     GRADE_LABEL[l.grade]+(l.hint?" · hint":"")+(l.audioFallback?" · audio fallback":"")+(l.due&&l.due>l.day?
       " · next "+diffDays(l.day,l.due)+"d · returns "+l.due:
       l.interval?" · next "+l.interval+"d":" · 10 min")+
      "</div>"}).join("")||"No reviews yet.")+"</div>":"";
@@ -23831,13 +23992,13 @@ function cardRow(c){
   (c.lapses?" · lapses "+c.lapses:"")+
   (c.tags.length?" · "+c.tags.map(esc).join(", "):"")+"</div>"+hist+"</div>"+
   '<span class="vd-actions">'+
-  '<button class="btn sm" type="button" data-vd-hear-card="'+esc(c.id)+'">Hear</button>'+
-  '<button class="btn sm" type="button" data-vd-history="'+esc(c.id)+'">History</button>'+
-  '<button class="btn sm" type="button" data-vd-edit="'+esc(c.id)+'">Edit</button>'+
+  '<button class="btn sm" type="button" data-vd-hear-card="'+esc(c.id)+'" aria-label="Hear '+esc(c.ko)+' ('+esc(c.en)+')">Hear</button>'+
+  '<button class="btn sm" type="button" data-vd-history="'+esc(c.id)+'" aria-expanded="'+(historyId===c.id)+'" aria-label="History '+esc(c.ko)+' ('+esc(c.en)+')">History</button>'+
+  '<button class="btn sm" type="button" data-vd-edit="'+esc(c.id)+'" aria-label="Edit '+esc(c.ko)+' ('+esc(c.en)+')">Edit</button>'+
   (c.state==="suspended"?
-   '<button class="btn sm" type="button" data-vd-restore="'+esc(c.id)+'">Restore</button>':
-   '<button class="btn sm" type="button" data-vd-suspend="'+esc(c.id)+'">Suspend</button>')+
-  '<button class="btn sm" type="button" data-vd-delete="'+esc(c.id)+'">Delete</button>'+
+   '<button class="btn sm" type="button" data-vd-restore="'+esc(c.id)+'" aria-label="Restore '+esc(c.ko)+' ('+esc(c.en)+')">Restore</button>':
+   '<button class="btn sm" type="button" data-vd-suspend="'+esc(c.id)+'" aria-label="Suspend '+esc(c.ko)+' ('+esc(c.en)+')">Suspend</button>')+
+  '<button class="btn sm" type="button" data-vd-delete="'+esc(c.id)+'" aria-label="Delete '+esc(c.ko)+' ('+esc(c.en)+')">Delete</button>'+
   "</span></div>";
 }
 function renderBrowse(){
@@ -23847,16 +24008,15 @@ function renderBrowse(){
   return c.level!=="B1"||b1Open()});
  var list=visible.filter(function(c){
   if(browseFocusId)return c.id===browseFocusId;
-  if(browseFilter==="leech"&&!(c.lapses>=LEECH_LAPSES&&c.state!=="suspended"))
+  if(browseFilter==="leech"&&!isLeech(c)&&(c.tags||[]).indexOf("needs-simplify")<0)
    return false;
   if(browseFilter==="suspended"&&c.state!=="suspended")return false;
   if(browseFilter==="new"&&c.state!=="new")return false;
-  if(!q)return true;
-  return (c.ko+" "+c.en+" "+c.src+" "+c.tags.join(" ")).toLowerCase()
-   .indexOf(q)>=0;
+  return matchQuery(q,[c.ko,c.en,c.ex,c.exEn,c.src,c.root,c.particle,
+   (c.tags||[]).join(" "),(c.examples||[]).map(function(e){return e.ko+" "+e.en}).join(" ")]);
  }).sort(function(a,b){return String(a.due||"9999").localeCompare(String(b.due||"9999"))});
  var html='<div class="vd-head"><div><h2>Your words</h2>'+
-  '<p class="hint" style="margin:0">'+visible.length+
+  '<p class="hint" style="margin:0" aria-live="polite">'+(list.length!==visible.length?list.length+" of ":"")+visible.length+
    (visible.length===1?' word':' words')+' in your words. Search, edit, suspend or delete — deleting keeps a tombstone so sync does not bring it back. Words not added yet live in the waiting pool.</p></div>'+
   '<button class="btn" type="button" data-vd="home">Back</button></div>'+
   '<div class="vd-tools"><input id="vdSearch" type="search" autocomplete="off" placeholder="Search Korean, English, source, tag" value="'+
@@ -23876,13 +24036,13 @@ function renderBrowse(){
     ". Search to narrow down.</p>":"")
    :'<p>No words match. Add one, or pull words from the app.</p>')+"</div>"+
   '<div class="vd-card"><h3>Export / import</h3>'+
-  '<p>Export keeps scheduling and review history. Import previews first and merges duplicates instead of doubling them.</p>'+
+  '<p>JSON export keeps scheduling and review history. CSV is words plus scheduling columns. Import previews first, rejects garbage rows, and merges duplicates instead of doubling them.</p>'+
   '<div class="actions">'+
   '<button class="btn" type="button" data-vd="export-json">Export JSON</button>'+
   '<button class="btn" type="button" data-vd="export-csv">Export CSV</button>'+
   "</div>"+
   '<label class="vd-label" for="vdImportText">Import JSON or CSV (Korean, English, example, example English)</label>'+
-  '<textarea id="vdImportText" rows="4" placeholder="Paste export JSON, or CSV lines"></textarea>'+
+  '<textarea id="vdImportText" rows="4" placeholder="Paste export JSON, or CSV lines">'+esc(importText)+'</textarea>'+
   '<div class="actions"><button class="btn" type="button" data-vd="import-preview">Preview import</button></div>'+
   (importPreview?'<div class="vd-import-preview"><p>'+importPreview.summary+"</p>"+
    '<div class="actions"><button class="btn primary" type="button" data-vd="import-apply">Apply import</button>'+
@@ -23900,12 +24060,14 @@ function editForm(c){
   '<label class="vd-label">Root note (back only)<input name="root" value="'+esc(c.root)+'"></label>'+
   '<label class="vd-label">Particle frame<input name="particle" value="'+esc(c.particle)+'"></label>'+
   '<label class="vd-label">Tags (comma separated)<input name="tags" value="'+esc(c.tags.join(", "))+'"></label>'+
+  ((/\s/.test(c.ko)&&/[.!?]$/.test(c.ko))||(c.ex&&c.ex.indexOf(c.ko)<0)?
+   '<p class="vd-hint">Check this card: the headword looks like a sentence, or the example does not contain it, so cloze may not work. Simplify the headword to the target word/chunk.</p>':"")+
   '<div class="actions"><button class="btn primary" type="submit">Save</button>'+
   '<button class="btn" type="button" data-vd="edit-cancel">Cancel</button></div></form>';
 }
 function renderAdd(){
  return '<div class="vd-head"><div><h2>Add a word</h2>'+
-  '<p class="hint" style="margin:0">One meaning per card. It joins the new-word queue and appears within the daily cap.</p></div>'+
+  '<p class="hint" style="margin:0">One meaning per card. It joins the new-word queue — up to 5 new words each weekday, so it may not appear today.</p></div>'+
   '<button class="btn" type="button" data-vd="home">Back</button></div>'+
   '<form class="vd-card vd-form" id="vdAddForm">'+
   '<label class="vd-label">Korean word or chunk<input name="ko" lang="ko" required placeholder="약속을 지키다"></label>'+
@@ -23916,26 +24078,35 @@ function renderAdd(){
 }
 function renderCandidates(){
  var all=candidates();
- var cands=candQuery?all.filter(function(c){
-   return normKo(c.ko)===normKo(candQuery)}):all.slice(0,30);
+ var exact=candQuery?all.filter(function(c){return normKo(c.ko)===normKo(candQuery)}):[];
+ var filtered=candSearch?all.filter(function(c){
+  return matchQuery(candSearch,[c.ko,c.en,c.ex,c.exEn,c.src,(c.tags||[]).join(" ")])}):all;
+ var cands=candQuery?exact:filtered.slice(0,30);
  var srcLabel={mistakes:"Mistakes",capture:"Capture",drama:"Drama line",
   saved:"Saved","pre-vocab":"과제 pre-vocab",story:"읽기 story",diary:"일기",
   course:"Course",frequency:"Frequency",requeue:"Back in queue"};
+ var already=candQuery&&!exact.length?findCardByKo(candQuery):null;
  return '<div class="vd-head"><div><h2>Waiting pool</h2>'+
   '<p class="hint" style="margin:0">'+(candQuery?
-   "In the waiting pool — not in your words yet. Add it now, or leave it and new sessions will reach it in order.":
-   'Words from the app, waiting to join your words. Mistakes first, then captures and saved phrases, 과제 pre-vocab, stories, diary and course words. '+
-   'New sessions also draw from this list automatically, five a weekday.')+'</p></div>'+
-   (candQuery&&cands.length?'<button class="btn primary" type="button" id="vdDirectAdd" data-vd-add-cand="'+esc(cands[0].ko)+'">Add '+esc(cands[0].ko)+'</button>':"")+
+   "In the waiting pool — not in your words yet. Adding joins the new-word queue (up to 5 new each weekday), so it may not appear today.":
+   all.length+" word"+(all.length===1?"":"s")+" waiting. Showing "+cands.length+" of "+filtered.length+
+   (candSearch?" matching":"")+". Mistakes first, then captures, 과제 pre-vocab, stories, diary and course words. "+
+   "New sessions draw from this list automatically, five a weekday.")+'</p></div>'+
+   (candQuery&&cands.length?'<button class="btn primary" type="button" id="vdDirectAdd" data-vd-add-cand="'+esc(cands[0].ko)+'" aria-label="Add '+esc(cands[0].ko)+" ("+esc(cands[0].en)+') to 단어">Add '+esc(cands[0].ko)+'</button>':"")+
    '<button class="btn" type="button" data-vd="home">Back</button></div>'+
+   (candQuery?"":'<div class="vd-tools"><input id="vdCandSearch" type="search" autocomplete="off" placeholder="Search waiting pool — Korean or English" value="'+esc(candSearch)+'" aria-label="Search waiting pool"></div>')+
    '<div class="vd-card">'+
    (cands.length?cands.map(function(c){
    return '<div class="vd-row"><div class="vd-grow"><span lang="ko"><b>'+
     esc(c.ko)+"</b></span> "+esc(c.en)+
     '<div class="vd-meta">waiting pool · '+esc(srcLabel[c.src]||c.src)+
     (c.ex?' · <span lang="ko">'+esc(c.ex)+"</span>":"")+"</div></div>"+
-    (candQuery?"":'<button class="btn sm" type="button" data-vd-add-cand="'+esc(c.ko)+'">Add</button>')+'</div>'
-  }).join(""):"<p>Nothing waiting. New words will appear here as you study.</p>")+
+    (candQuery?"":'<button class="btn sm" type="button" data-vd-add-cand="'+esc(c.ko)+'" aria-label="Add '+esc(c.ko)+" ("+esc(c.en)+') to 단어">Add</button>')+'</div>'
+  }).join(""):already?
+   "<p>That word is already in your words.</p>"+
+   '<div class="actions"><button class="btn" type="button" data-vd="browse">Open Browse words</button></div>'
+   :candSearch?"<p>No waiting words match that search.</p>"
+   :"<p>Nothing waiting. New words will appear here as you study.</p>")+
   "</div>";
 }
 function render(){
@@ -23983,6 +24154,33 @@ function exportCSV(){
    c.reps,c.lapses])});
  return rows.map(function(r){return r.map(csvCell).join(",")}).join("\n");
 }
+function validImportCard(c){
+ if(!c||typeof c!=="object")return "not a card";
+ if(typeof c.ko!=="string"||typeof c.en!=="string")return "Korean/meaning must be text";
+ var ko=c.ko.trim(),en=c.en.trim();
+ if(!/[\uac00-\ud7a3]/.test(ko))return "Korean has no Hangul";
+ if(!/[A-Za-z]/.test(en))return "meaning has no English";
+ if(ko.length>120||en.length>240)return "too long";
+ if(/^(ko|korean)$/i.test(ko)||/^english$/i.test(en))return "header row";
+ return "";
+}
+function parseCSVRows(text){
+ var rows=[],row=[],cur="",inQ=false;
+ for(var i=0;i<text.length;i++){
+  var ch=text[i];
+  if(inQ){
+   if(ch==='"'&&text[i+1]==='"'){cur+='"';i++}
+   else if(ch==='"')inQ=false;else cur+=ch;
+  }else if(ch==='"')inQ=true;
+  else if(ch===","){row.push(cur);cur=""}
+  else if(ch==="\n"||ch==="\r"){
+   if(ch==="\r"&&text[i+1]==="\n")i++;
+   row.push(cur);cur="";if(row.some(function(x){return x.trim()}))rows.push(row);row=[];
+  }else cur+=ch;
+ }
+ row.push(cur);if(row.some(function(x){return x.trim()}))rows.push(row);
+ return rows;
+}
 function parseImport(text){
  text=String(text||"").trim();
  if(!text)return{error:"Paste something first."};
@@ -23990,68 +24188,68 @@ function parseImport(text){
   var data;
   try{data=JSON.parse(text)}catch(e){return{error:"That JSON did not parse."}}
   var cards=Array.isArray(data)?data:(data.cards||[]);
-  if(!Array.isArray(cards)||!cards.length)
-   return{error:"No cards found in that JSON."};
+  if(!Array.isArray(cards)||!cards.length)return{error:"No cards found in that JSON."};
   return{cards:cards,logs:Array.isArray(data.logs)?data.logs:[],
-   tomb:Array.isArray(data.tomb)?data.tomb:[],
-   fsrs:data.fsrs||null,fsrsAt:+data.fsrsAt||0,
-   fsrsLastOptAt:+data.fsrsLastOptAt||0,
-   logTomb:Array.isArray(data.logTomb)?data.logTomb:[]};
+   tomb:Array.isArray(data.tomb)?data.tomb:[],fsrs:data.fsrs||null,
+   fsrsAt:+data.fsrsAt||0,fsrsLastOptAt:+data.fsrsLastOptAt||0,
+   logTomb:Array.isArray(data.logTomb)?data.logTomb:[],dropped:0};
  }
- var lines=text.split(/\r?\n/).filter(function(l){return l.trim()});
- var cards=[];
- lines.forEach(function(line,i){
-  var cells=[],cur="",inQ=false;
-  for(var j=0;j<line.length;j++){
-   var ch=line[j];
-   if(inQ){
-    if(ch==='"'&&line[j+1]==='"'){cur+='"';j++}
-    else if(ch==='"')inQ=false;
-    else cur+=ch;
-   }else if(ch==='"')inQ=true;
-   else if(ch===","){cells.push(cur);cur=""}
-   else cur+=ch;
-  }
-  cells.push(cur);
-  if(i===0&&cells[0].trim().toLowerCase()==="ko")return;
-  if(cells[0]&&cells[1])
-   cards.push({ko:cells[0].trim(),en:cells[1].trim(),
-    ex:(cells[2]||"").trim(),exEn:(cells[3]||"").trim(),
-    src:(cells[4]||"import").trim()||"import"});
+ var rows=parseCSVRows(text),cards=[],dropped=0;
+ rows.forEach(function(cells,i){
+  cells=cells.map(function(x){return x.trim()});
+  if(i===0&&/^(ko|korean)$/i.test(cells[0]||""))return;
+  if(!cells[0]||!cells[1]){dropped++;return}
+  cards.push({ko:cells[0],en:cells[1],ex:cells[2]||"",exEn:cells[3]||"",
+   src:cells[4]||"import",tags:(cells[5]||"").split(/\s+/).filter(Boolean),
+   state:CARD_STATES.indexOf(cells[6])>=0?cells[6]:"new",
+   due:validDay(cells[7])?cells[7]:"",reps:Math.floor(clampNum(cells[8],0,100000,0)),
+   lapses:Math.floor(clampNum(cells[9],0,100000,0))});
  });
  if(!cards.length)return{error:"No CSV rows with Korean and English found."};
- return{cards:cards,logs:[],tomb:[]};
+ return{cards:cards,logs:[],tomb:[],dropped:dropped};
 }
 function previewImport(){
- var ta=$("vdImportText");
- var parsed=parseImport(ta?ta.value:"");
- if(parsed.error){toast(parsed.error);importPreview=null;render();return}
- var s=state(),fresh=0,merge=0,skip=0;
+ var ta=$("vdImportText");importText=ta?ta.value:importText;
+ var parsed=parseImport(importText);
+ if(parsed.error){toast(parsed.error);importPreview=null;render();
+  var again=$("vdImportText");if(again)again.focus();return}
+ var s=state(),fresh=0,merge=0,skip=parsed.dropped||0,seen={},samples=[],rejected=[];
  parsed.cards.forEach(function(c){
-  if(!c||!c.ko||!c.en){skip++;return}
-  if(c.level==="B1"&&!b1Open()){skip++;return}
-  if(findCardByKo(c.ko)||
-   s.cards.some(function(x){return x.id===c.id}))merge++;
+  var why=validImportCard(c);
+  if(why){skip++;if(rejected.length<5)rejected.push(String((c&&c.ko)||"?")+" — "+why);return}
+  var k=normKo(c.ko);
+  if(samples.length<5)samples.push(c.ko+" — "+cleanGloss(c.en));
+  if(seen[k]||findCardByKo(c.ko)||s.cards.some(function(x){return x.id===c.id}))merge++;
   else fresh++;
+  seen[k]=1;
  });
- importPreview={data:parsed,
-  summary:fresh+" new · "+merge+" merged into existing words · "+
-   skip+" skipped"+(parsed.logs.length?
-   " · "+parsed.logs.length+" review logs":"")+
-   ". Nothing changes until you apply."};
+ var validLogs=(parsed.logs||[]).filter(function(l){
+  return l&&typeof l.id==="string"&&typeof l.cardId==="string"}).length;
+ var badLogs=(parsed.logs||[]).length-validLogs;
+ importPreview={data:parsed,fresh:fresh,merge:merge,
+  summary:fresh+" new · "+merge+" merged into existing words · "+skip+" skipped"+
+   (validLogs?" · "+validLogs+" review logs":"")+(badLogs?" · "+badLogs+" bad logs skipped":"")+
+   ". B1 cards import hidden until B1 unlock. Nothing changes until you apply."+
+   (samples.length?"<br>First rows: "+samples.map(esc).join(" · "):"")+
+   (rejected.length?"<br>Rejected: "+rejected.map(esc).join(" · "):"")};
  render();
+ var apply=document.querySelector('[data-vd="import-apply"]');
+ if(apply)apply.focus({preventScroll:true});
 }
 function applyImport(){
  if(!importPreview)return;
- var parsed=importPreview.data,s=state();
- var incoming=sanitizeState({retention:s.retention,cards:parsed.cards,
+ var parsed=importPreview.data,s=state(),before=s.cards.length;
+ var cleanCards=parsed.cards.filter(function(c){return !validImportCard(c)});
+ var incoming=sanitizeState({retention:s.retention,cards:cleanCards,
   logs:parsed.logs,tomb:parsed.tomb,fsrs:parsed.fsrs||null,
   fsrsAt:parsed.fsrsAt||0,fsrsLastOptAt:parsed.fsrsLastOptAt||0,
   logTomb:parsed.logTomb||[]});
  var merged=mergeVocab({vocabDrill:s},{vocabDrill:incoming});
  if(merged)meta().vocabDrill=merged;
- importPreview=null;touch();save();
- toast("Import applied. Duplicates were merged, not doubled.");
+ var added=state().cards.length-before;
+ importPreview=null;importText="";optPreview=null;invalidateSearchCache();touch();save();
+ toast(added>0||cleanCards.length?"Import applied. Duplicates were merged, not doubled.":
+  "Nothing valid to import — nothing changed.");
  render();
 }
 function wire(){
@@ -24060,41 +24258,39 @@ function wire(){
   el.onclick=function(){
    var act=el.dataset.vd,card=currentCard();
    if(act==="start")startSession();
-   else if(act==="home"){view="home";render()}
-   else if(act==="browse"){enterBrowse();render()}
+   else if(act==="home"){stopAudio();view="home";render()}
+   else if(act==="browse"){stopAudio();enterBrowse();render()}
+   else if(act==="browse-leech"){enterBrowse();browseFilter="leech";render()}
    else if(act==="add"){view="add";render()}
    else if(act==="candidates"){enterCandidates();render()}
    else if(act==="reveal"){
-    revealed=true;render();
+    revealed=true;persistPresent();render();
     if(card)playKo(card.ko,0.9);
-    var g=b.querySelector("[data-vd-grade='3']")||
-     b.querySelector("[data-vd-grade='2']");
+    var g=b.querySelector("[data-vd-grade='3']:not(:disabled)")||
+     b.querySelector("[data-vd-grade]:not(:disabled)");
     if(g)g.focus({preventScroll:true});
    }
-   else if(act==="hint"){hintUsed=true;render()}
+   else if(act==="hint"){
+    if(card&&currentMod(card)==="listening"&&audioUnavailable){
+     showText=true;audioFallback=true;
+    }else{hintUsed=true;if(card&&currentMod(card)==="listening")showText=true}
+    persistPresent();render();
+   }
    else if(act==="hear"&&card)playKo(card.ko,0.9);
    else if(act==="hear-slow"&&card)playKo(card.ko,0.65);
    else if(act==="hear-ex"&&card&&card.ex)playKo(card.ex,0.9);
    else if(act==="mic")micHint();
    else if(act==="undo")undoGrade();
    else if(act==="bury")buryCurrent();
-   else if(act==="suspend-current"&&card){
-    suspendCard(card,"");
-    var sess=state().session;
-    if(sess){sess.i++;sess.ver=(sess.ver||0)+1;sess.updatedAt=Date.now();save()}
-    revealed=false;hintUsed=false;
-    if(sess&&sess.i>=sess.queue.length)finishSession();
-    else{render();maybeAutoplay()}
-    toast("Suspended. Restore it any time in Browse words.");
-   }
-   else if(act==="leave"){view="home";render()}
+   else if(act==="suspend-current")suspendCurrent();
+   else if(act==="leave"){stopAudio();view="home";render()}
    else if(act==="export-json")
     download("oneul-vocab-drill.json",exportJSON());
    else if(act==="export-csv")
     download("oneul-vocab-drill.csv",exportCSV(),"text/csv");
    else if(act==="import-preview")previewImport();
    else if(act==="import-apply")applyImport();
-   else if(act==="import-cancel"){importPreview=null;render()}
+   else if(act==="import-cancel"){importPreview=null;render();var ta2=$("vdImportText");if(ta2)ta2.focus()}
    else if(act==="edit-cancel"){
     editId=null;
     view=(editReturn==="session"&&state().session)?"session":"browse";
@@ -24128,13 +24324,21 @@ function wire(){
  b.querySelectorAll("[data-vd-ret]").forEach(function(el){
   el.onclick=function(){
    var s=state();s.retention=+el.dataset.vdRet;
-   s.retentionAt=Date.now();touch();save();render();
+   s.retentionAt=Date.now();optPreview=null;touch();save();render();
    toast("Retention preset saved. Future scheduling only.");
   };
  });
  b.querySelectorAll("[data-vd-filter]").forEach(function(el){
-  el.onclick=function(){browseFilter=el.dataset.vdFilter;browseFocusId="";render()};
+  el.onclick=function(){browseFilter=el.dataset.vdFilter;browseFocusId="";render();var n=b.querySelector('[data-vd-filter="'+browseFilter+'"]');if(n)n.focus({preventScroll:true})};
  });
+ var imp=$("vdImportText");
+ if(imp)imp.oninput=function(){importText=imp.value};
+ var candS=$("vdCandSearch");
+ if(candS)candS.oninput=function(){
+  candSearch=candS.value;var pos=candS.selectionStart;render();
+  var again=$("vdCandSearch");
+  if(again){again.focus();try{again.setSelectionRange(pos,pos)}catch(e){}}
+ };
  var search=$("vdSearch");
  if(search)search.oninput=function(){
   browseQuery=search.value;browseFocusId="";
@@ -24158,7 +24362,8 @@ function wire(){
  b.querySelectorAll("[data-vd-history]").forEach(function(el){
   el.onclick=function(){
    historyId=historyId===el.dataset.vdHistory?null:el.dataset.vdHistory;
-   render();
+   render();var n=b.querySelector('[data-vd-history="'+el.dataset.vdHistory+'"]');
+   if(n)n.focus({preventScroll:true});
   };
  });
  b.querySelectorAll("[data-vd-hear-card]").forEach(function(el){
@@ -24167,7 +24372,7 @@ function wire(){
  });
  b.querySelectorAll("[data-vd-suspend]").forEach(function(el){
   el.onclick=function(){var c=cardById(el.dataset.vdSuspend);
-   if(c){suspendCard(c,"");render()}};
+   if(c){suspendCard(c,"");render();var n=b.querySelector('[data-vd-restore="'+c.id+'"]');if(n)n.focus({preventScroll:true})}};
  });
  b.querySelectorAll("[data-vd-suspend30]").forEach(function(el){
   el.onclick=function(){var c=cardById(el.dataset.vdSuspend30);
@@ -24179,12 +24384,13 @@ function wire(){
    if(c){c.state=c.reps?"review":"new";c.suspendedUntil="";
     if(c.state==="review"&&(!c.due||c.due<todayKey()))
      c.due=nextWeekdayKey(todayKey());
-    c.updatedAt=Date.now();touch();save();render()}};
+    c.updatedAt=Date.now();c.rev=(c.rev||0)+1;touch();save();render();
+    var n=b.querySelector('[data-vd-suspend="'+c.id+'"]');if(n)n.focus({preventScroll:true})}};
  });
  b.querySelectorAll("[data-vd-delete]").forEach(function(el){
   el.onclick=function(){var c=cardById(el.dataset.vdDelete);
    if(c&&confirm("Delete "+c.ko+" from 단어? Sync will keep it deleted."))
-    {deleteCard(c);render()}};
+    {deleteCard(c);render();var h=b.querySelector("h2");if(h){h.tabIndex=-1;h.focus({preventScroll:true})}}};
  });
  b.querySelectorAll("[data-vd-add-cand]").forEach(function(el){
   el.onclick=function(){
@@ -24199,7 +24405,11 @@ function wire(){
    if(wasFiltered&&r.ok&&r.card){
     enterBrowse();browseQuery=r.card.ko;browseFocusId=r.card.id;
     browseKeep=Date.now()+2000;browseFocusRow=true;render();
-   }else render();
+   }else{render();
+    var next=b.querySelector("[data-vd-add-cand]");
+    if(next)next.focus({preventScroll:true});
+    else{var h=b.querySelector("h2");if(h){h.tabIndex=-1;h.focus({preventScroll:true})}}
+   }
   };
  });
  var addForm=$("vdAddForm");
@@ -24210,7 +24420,7 @@ function wire(){
    en:String(fd.get("en")||"").trim(),
    ex:String(fd.get("ex")||"").trim(),
    exEn:String(fd.get("exEn")||"").trim(),src:"manual",tags:["manual"]},false);
-  if(r.ok){enterBrowse();render()}
+  if(r.ok){enterBrowse();if(r.card){browseQuery=r.card.ko;browseFocusId=r.card.id;browseFocusRow=true}render()}
  };
  var editFormEl=$("vdEditForm");
  if(editFormEl)editFormEl.onsubmit=function(e){
@@ -24221,7 +24431,7 @@ function wire(){
   if(!ko||!en){toast("Korean and meaning are both needed.");return}
   var dup=state().cards.find(function(x){
    return x.id!==c.id&&normKo(x.ko)===normKo(ko)});
-  if(dup){toast("Another card already has "+ko+". Edit that one instead.");return}
+  if(dup){toast("Another card already has "+ensurePeriod(ko)+" Edit that one instead.");return}
   c.ko=ko;c.en=en;
   c.ex=String(fd.get("ex")||"").trim();
   c.exEn=String(fd.get("exEn")||"").trim();
@@ -24230,7 +24440,7 @@ function wire(){
   c.tags=String(fd.get("tags")||"").split(",")
    .map(function(t){return t.trim()}).filter(Boolean).slice(0,8);
   c.irregular=IRREGULAR[ko]||c.irregular;
-  c.updatedAt=Date.now();editId=null;touch();save();
+  c.updatedAt=Date.now();c.rev=(c.rev||0)+1;editId=null;invalidateSearchCache();touch();save();
   /* back to the session card, hint cap and reveal state intact */
   view=(editReturn==="session"&&state().session)?"session":"browse";
   render();
@@ -24291,10 +24501,19 @@ document.addEventListener("keydown",function(e){
  if(e.metaKey||e.ctrlKey||e.altKey)return;
  var card=currentCard();if(!card)return;
  if((e.key===" "||e.key==="Enter")&&!revealed){
-  e.preventDefault();revealed=true;render();playKo(card.ko,0.9);
+  e.preventDefault();revealed=true;persistPresent();render();playKo(card.ko,0.9);
+  var g=pane().querySelector("[data-vd-grade='3']:not(:disabled)")||
+   pane().querySelector("[data-vd-grade]:not(:disabled)");
+  if(g)g.focus({preventScroll:true});
  }else if(revealed&&["1","2","3","4"].indexOf(e.key)>=0){
-  e.preventDefault();gradeCard(+e.key);
+  e.preventDefault();
+  if(hintUsed&&+e.key>2){toast("Hint used — capped at Effort.");return}
+  gradeCard(+e.key);
  }else if(e.key==="r"||e.key==="R"){
+  if(!revealed&&currentMod(card)==="production"&&!hintUsed){
+   hintUsed=true;persistPresent();render();
+   toast("Hearing the answer counts as a hint — capped at Effort.");
+  }
   playKo(card.ko,0.9);
  }else if(e.key==="u"||e.key==="U"){
   undoGrade();
@@ -24316,8 +24535,19 @@ function paintHomeLink(){
  b.onclick=openVocab;
  row.appendChild(b);
 }
+function repairSentenceCards(){
+ var changed=false;
+ state().cards.forEach(function(c){
+  if(c.src==="mistakes"&&/\s/.test(c.ko)&&/[.!?]$/.test(c.ko)&&
+   (c.tags||[]).indexOf("needs-simplify")<0){
+   c.tags=(c.tags||[]).concat(["needs-simplify"]);c.rev=(c.rev||0)+1;changed=true;
+  }
+  var g=cleanGloss(c.en);if(g!==c.en){c.en=g;changed=true}
+ });
+ if(changed){touch();save()}
+}
 function init(){
- state(); /* create/sanitize namespace early so backup carries it */
+ state();repairSentenceCards(); /* create/sanitize namespace early so backup carries it */
  try{recoverFromSnapshots()}catch(e){}
  browseQuery="";browseFilter="all";
  render();
@@ -24375,19 +24605,16 @@ window.__ksbVocab={state:state,render:render,start:startSession,
  setView:function(v){if(v==="browse")enterBrowse();else view=v;render()},
  recover:recoverFromSnapshots,
  searchWords:function(q){
-  q=String(q||"").trim().toLowerCase();if(!q)return[];
+  q=String(q||"").trim();if(!q)return[];
   var out=[],seen={};
   state().cards.forEach(function(c){
    if(c.level==="B1"&&!b1Open())return;
-   if(c.ko.toLowerCase().indexOf(q)>=0||c.en.toLowerCase().indexOf(q)>=0){
+   if(matchQuery(q,[c.ko,c.en,c.ex,c.exEn,c.src,c.root,(c.tags||[]).join(" ")])){
     seen[normKo(c.ko)]=1;
     out.push({ko:c.ko,en:c.en,pool:"words",id:c.id,src:c.src})}});
-  var now=Date.now(),self=window.__ksbVocab.searchWords;
-  if(!self._c||now-self._at>5000){
-   self._c=candidates();self._at=now}
-  self._c.forEach(function(c){
+  candidates().forEach(function(c){
    if(seen[normKo(c.ko)])return;
-   if(c.ko.toLowerCase().indexOf(q)>=0||c.en.toLowerCase().indexOf(q)>=0)
+   if(matchQuery(q,[c.ko,c.en,c.ex,c.exEn,c.src,(c.tags||[]).join(" ")]))
     out.push({ko:c.ko,en:c.en,pool:"waiting",src:c.src})});
   return out.slice(0,10);
  },
