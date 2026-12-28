@@ -2823,7 +2823,7 @@ function switchTab(name,focus){
   if(window.toast)toast("🔒 "+((_sch.MODES[name]&&_sch.MODES[name].label)||name)+(_sch.free()?" is locked until B1 is unlocked":" unlocks "+_sch.unlockText(name)+" — strict schedule"));
   return false}
  if(window.__ksbApp&&window.__ksbApp.micStopAll)window.__ksbApp.micStopAll();
- curTab=name;window.__ksbTabName=name;
+ curTab=name;window.__ksbTabName=name;window.__ksbNavGen=(window.__ksbNavGen||0)+1;
  const bkTab=document.getElementById("tab-backup");if(bkTab)bkTab.hidden=name!=="backup";
  let selTab=null;
  document.querySelectorAll(".tab").forEach(b=>{const on=b.dataset.tab===name;b.setAttribute("aria-selected",on);b.tabIndex=on?0:-1;if(on)selTab=b});
@@ -5740,7 +5740,7 @@ function hubOf(screen){
  if(screen==="home")return "home";
  if(screen==="course"||screen==="build")return "learn";
  if(screen==="saved")return "progress";
- if(screen==="practice")return window.__ksbTabName==="progress"?"progress":window.__ksbTabName==="backup"?null:"practice";
+ if(screen==="practice")return window.__ksbTabName==="progress"?"progress":"practice";
  if(screen==="conversation"||screen==="reading"||screen==="assignments")return "practice";
  return null;
 }
@@ -5798,7 +5798,7 @@ function openHubSheet(hubKey,btn){
  const box=hubSheetEl.querySelector(".hubsheet-items");
  box.innerHTML=hub[2].map(([k,label])=>{
   const icon=k==="stats"?ICONS.progress:(ICONS[k]||"");
-  const on=k==="stats"?(curScreen==="practice"&&window.__ksbTabName==="progress"):curScreen===k&&!(k==="practice"&&window.__ksbTabName==="progress");
+  const on=k==="stats"?(curScreen==="practice"&&window.__ksbTabName==="progress"):curScreen===k&&!(k==="practice"&&["progress","backup"].includes(window.__ksbTabName));
   return `<button type="button" class="hubsheet-item${on?" on":""}" data-sub="${k}" ${on?'aria-current="page"':""}>${icon}<span>${label}</span>${on?'<span class="hubsheet-check" aria-hidden="true">\u2713</span>':""}</button>`;
  }).join("");
  box.querySelectorAll("[data-sub]").forEach(b=>b.addEventListener("click",()=>goSub(b.dataset.sub)));
@@ -5848,7 +5848,7 @@ function paintStats(){
  if(_bb){const _lbl=lb?"Backup — last backup "+(window.__ksbAmsKey?window.__ksbAmsKey(lb):new Date(lb).toISOString().slice(0,10)):"Backup — never backed up";
   _bb.setAttribute("aria-label",_lbl);_bb.title=_lbl;}
 }
-function showScreen(name,push){ stopSpeak(); micStopAll(); const _prevScreen=curScreen;
+function showScreen(name,push){ window.__ksbNavGen=(window.__ksbNavGen||0)+1; stopSpeak(); micStopAll(); const _prevScreen=curScreen;
  let _wantTab=null;
  if(typeof name==="string"&&name.includes("/")){const _p=name.split("/");name=_p[0];_wantTab=_p[1]||null}
  if(!NAV.some(n=>n[0]===name)){name="home";_wantTab=null;
@@ -5884,8 +5884,12 @@ function showScreen(name,push){ stopSpeak(); micStopAll(); const _prevScreen=cur
  if(name==="settings")renderSettings();
  if(name==="practice"){renderHub();
   if(_wantTab)switchTab(_wantTab,false);
-  else if(_sch&&!_sch.free()&&!["strengths","progress","dictation","backup"].includes(window.__ksbTabName||"session")&&!_sch.allowed(window.__ksbTabName||"session")){
-   const _first=_sch.requiredToday().find(m=>document.querySelector('.tab[data-tab="'+m+'"]'));
+  else if(["backup","progress"].includes(window.__ksbTabName||"")){
+   const _first=_sch&&!_sch.free()?_sch.requiredToday().find(m=>_sch.allowed(m)&&document.querySelector('.tab[data-tab="'+m+'"]')):null;
+   if(!switchTab(_first||(_sch&&!_sch.free()?"dictation":"session"),false))switchTab("dictation",false);
+  }
+  else if(_sch&&!_sch.free()&&!["strengths","dictation"].includes(window.__ksbTabName||"session")&&!_sch.allowed(window.__ksbTabName||"session")){
+   const _first=_sch.requiredToday().find(m=>_sch.allowed(m)&&document.querySelector('.tab[data-tab="'+m+'"]'));
    switchTab(_first||"dictation",false);
   }
   const selTab=document.querySelector('.tab[aria-selected="true"]:not([hidden])');
@@ -5896,14 +5900,17 @@ function showScreen(name,push){ stopSpeak(); micStopAll(); const _prevScreen=cur
  if(name==="home"&&_prevScreen!=="home"){const _hs=document.querySelector("#screen-home > .scroll");if(_hs)_hs.scrollTop=0}
  return true;
 }
-window.addEventListener("hashchange",()=>{const h=location.hash.replace("#","");
- if(!h)return;
- const _base=h.split("/")[0];
+window.addEventListener("hashchange",()=>{
+ const raw=location.hash.replace("#","");const h=raw.toLowerCase();
+ if(!h){if(curScreen!=="home")showScreen("home",false);return}
  const _alias={stats:"practice/progress",progress:"practice/progress",backup:"practice/backup",mistakes:"practice/mistakes",dictation:"practice/dictation",game:"practice/game"};
- if(_alias[h.toLowerCase()]){showScreen(_alias[h.toLowerCase()],false);try{history.replaceState(null,"","#"+_alias[h.toLowerCase()])}catch(e){}return}
+ const route=_alias[h]||h,_base=route.split("/")[0];
  if(!NAV.some(n=>n[0]===_base)){try{history.replaceState(null,"","#home")}catch(e){}if(curScreen!=="home")showScreen("home",false);try{toast("That link isn't a page here — showing Home")}catch(e){}return}
- if(h!==curScreen)showScreen(h,false)});
-
+ if(route!==raw){try{history.replaceState(null,"","#"+route)}catch(e){}}
+ if(_base==="practice"&&!route.includes("/")){showScreen("practice",false);return}
+ if(route!==curScreen)showScreen(route,false);
+ else if(_base==="practice"&&route.includes("/"))switchTab(route.split("/")[1],false);
+});
 /* ---------- toast ---------- */
 let toastEl=null,toastTimer=null;
 function toast(msg,actionLabel,fn){
@@ -7799,9 +7806,9 @@ window.renderRecommended=renderHub;
 /* ---------- global click / key handling for new UI ---------- */
 document.addEventListener("click",e=>{
  const t=e.target.closest?e.target.closest("button"):null;if(!t)return;
- if(t.id==="chStart"||t.id==="chNew")setTimeout(()=>showScreen("build"),30);
- if(t.dataset.try||t.dataset.sopen!==undefined||t.id==="qOpen")setTimeout(()=>{showScreen("build");goStep("final")},30);
- if(t.dataset.practice)setTimeout(()=>showScreen("practice"),30);
+ if(t.id==="chStart"||t.id==="chNew")showScreen("build");
+ if(t.dataset.try||t.dataset.sopen!==undefined||t.id==="qOpen"){showScreen("build");goStep("final")}
+ if(t.dataset.practice)showScreen("practice");
  if(t.id==="pgFocus"){e.stopPropagation();showScreen("practice");switchTab("session");startRS();return}
  if(curScreen!=="build")return;
  if(t.matches(".chip")&&!t.classList.contains("dis")){
@@ -7884,7 +7891,6 @@ function wireStatic(){
   if(ko)newType({ko,en:$id("translation").dataset.en||""});
  };
  $id("savedSearch").addEventListener("input",()=>renderSaved());
- $id("backupBtn").addEventListener("click",()=>{showScreen("practice");switchTab("backup")});
 }
 
 /* =====================================================================
@@ -14673,11 +14679,10 @@ function goMode(mode){
  if(mode==="course"){app.showScreen("course");return}
  if(mode==="longform"||mode==="assignments"){
   app.showScreen("assignments");
-  if(mode==="longform")setTimeout(()=>{const c=document.querySelector('[data-asg-filter="long"]');if(c&&!c.classList.contains("on"))c.click()},350);
+  if(mode==="longform"){const _g=window.__ksbNavGen;setTimeout(()=>{if(window.__ksbNavGen!==_g||window.__screen!=="assignments")return;const c=document.querySelector('[data-asg-filter="long"]');if(c&&!c.classList.contains("on"))c.click()},350)}
   return;
  }
- app.showScreen("practice");
- setTimeout(()=>{const t=document.querySelector(`[data-tab="${mode}"]`);if(t)t.click()},60);
+ app.showScreen("practice/"+mode);
 }
 
 /* ---------- First-use date/time confirmation (once, persisted) ---------- */
@@ -14848,7 +14853,7 @@ document.addEventListener("click",e=>{
  if(sub){
   const v=sub.dataset.sub;
   if(v==="practice"){
-   setTimeout(()=>{
+   const _g150=window.__ksbNavGen;setTimeout(()=>{if(window.__screen!=="practice"||window.__ksbNavGen!==_g150)return;
     const sel=document.querySelector('.tab[aria-selected="true"]');
     const mode2=sel?tabMode(sel.dataset.tab):null;
     if(mode2&&!allowed(mode2)){
@@ -14889,7 +14894,7 @@ document.addEventListener("click",e=>{
  if(scr){const mode=screenMode(scr.dataset.screen);
   if(mode&&!allowed(mode)){e.preventDefault();e.stopPropagation();lockToast(mode);return}
   if(scr.dataset.screen==="practice"){
-   setTimeout(()=>{
+   const _g150=window.__ksbNavGen;setTimeout(()=>{if(window.__screen!=="practice"||window.__ksbNavGen!==_g150)return;
     const sel=document.querySelector('.tab[aria-selected="true"]');
     const mode2=sel?tabMode(sel.dataset.tab):null;
     if(mode2&&!allowed(mode2)){
@@ -21672,14 +21677,6 @@ function paint(){
 var t=null;function queue(){clearTimeout(t);t=setTimeout(paint,80)}
 new MutationObserver(queue).observe(document.body,{childList:true,subtree:true});
 document.addEventListener("click",function(e){
- var nav=e.target.closest&&e.target.closest('[data-screen="practice"]');
- if(nav&&window.__ksbTabName==="backup"){setTimeout(function(){
-  if(window.__ksbTabName!=="backup")return;
-  if(document.activeElement&&document.activeElement.id==="backupBtn")return;
-  var sch=window.__ksbSchedule,req=sch&&sch.requiredToday?sch.requiredToday():[];
-  var target=req.find(function(m){return document.querySelector('.tab[data-tab="'+m+'"]')})||"session";
-  var tab=document.querySelector('.tab[data-tab="'+target+'"]');if(tab)tab.click();
- },120)}
  queue();
 },true);
 document.querySelectorAll("#courseRoot .fixit-btn").forEach(function(b){if(!b.closest(".example"))b.remove()});
@@ -21776,7 +21773,7 @@ document.addEventListener("keydown",function(e){
 
 });
 /* Course resume clamp: if Homework step visible but checks not done, click Checks/Vocab tab */
-function clampCourse(){
+function clampCourse(){if(window.__screen!=="course")return;
  var hw=document.querySelector('[data-course-step="homework"].on');
  if(hw&&hw.disabled){var t=document.querySelector('[data-course-step="checks"]:not(:disabled)')||document.querySelector('[data-course-step="vocab"]');if(t)t.click()}
 }
@@ -21866,7 +21863,6 @@ queue();
  setInterval(paintPredict,400);
  document.addEventListener("click",function(){setTimeout(paintPredict,60);setTimeout(paintPredict,350)},true);
  // paintNavActive is sole nav owner (sidebar+bottom hub both .on by design); no stripper.
- document.addEventListener("click",function(){if(window.__ksbPaintNav)window.__ksbPaintNav()},true);
  // Banner: don't pin over scrolled content — cap + dismiss already; move toast above dock measured
  function dockH(){var d=document.getElementById("hcDock");if(d&&d.classList.contains("on"))document.documentElement.style.setProperty("--hc-dock-h",d.offsetHeight+"px")}
  setInterval(dockH,1000);
@@ -21887,6 +21883,17 @@ queue();
 </style>
 <style id="live-bugs6-css">
 #bannerSlot .banner{box-shadow:none}
+</style>
+<style id="tab-glitch2-css">
+#side .navitem,#side .side-link,#bottomnav button,.tab,.mp-chip{transition:none!important}
+#side .navitem:hover:not(.on),#side .side-link:hover:not(.on),#bottomnav button:hover:not(.on){background:rgba(127,127,127,.07)!important;box-shadow:none!important;font-weight:400}
+#side .navitem:focus-visible,#side .side-link:focus-visible,#practiceCard .tab:focus-visible,.mp-chip:focus-visible,#bottomnav button:focus-visible,.hubsheet-item:focus-visible,#dpMoreBtn:focus-visible,#mpMoreBtn:focus-visible{outline:3px solid var(--purple,#bc8cff)!important;outline-offset:2px!important;position:relative;z-index:2}
+#side .navitem.on:focus-visible,#side .side-link.on:focus-visible{box-shadow:inset 3px 0 0 var(--blue),0 0 0 2px var(--bg)!important}
+#practiceCard .tab[aria-selected="true"]:focus-visible{box-shadow:inset 2px 0 0 var(--blue),0 0 0 2px var(--bg)!important}
+#bottomnav button.on:focus-visible{box-shadow:inset 0 2px 0 var(--blue),0 0 0 2px var(--bg)!important}
+.mp-chip[aria-selected="true"]:focus-visible{box-shadow:0 0 0 2px var(--bg)!important}
+#mpChips{padding:6px 4px!important}
+@media(forced-colors:active){#side .navitem.on,#side .side-link.on,#practiceCard .tab[aria-selected="true"],.mp-chip[aria-selected="true"],#bottomnav button.on{outline:1px solid ButtonText;outline-offset:-3px}#side .navitem:focus-visible,#practiceCard .tab:focus-visible,.mp-chip:focus-visible,#bottomnav button:focus-visible{outline:3px solid Highlight!important;outline-offset:2px!important;box-shadow:none!important}}
 </style>
 </body>
 </html>
