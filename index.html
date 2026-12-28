@@ -22469,7 +22469,7 @@ function isPlaceholderMeaning(en){
 }
 function isPromptText(en){
  en=String(en||"").trim();
- return /^(boss question\.?\s*)?(choose|type|say|build|translate|complete|fill( in)?|write|listen( and)?|read( and)?|make (a|the) sentence|use .+ in a sentence|how do you say|what does .+ mean|which .+ (is|are) correct|correct (form|sentence|answer)\b)/i.test(en)||
+ return /^(boss question\.?\s*)?((choose|type|say|build|translate|complete|fill( in)?|write|listen( and)?|read( and)?)\b|make (a|the) sentence|use .+ in a sentence|how do you say|what does .+ mean|which .+ (is|are) correct|correct (form|sentence|answer)\b)/i.test(en)||
   /^say it in korean\b/i.test(en);
 }
 function promptTail(en){
@@ -22491,13 +22491,13 @@ var _glossIndex=null,_exampleIndex=null,_aliasIndex=null;
    source variant kept as a search alias (약속: plan/appointment/promise). */
 var SENSE_FIX={"약속":{en:"appointment / plans / promise",
   ex:"오늘 친구랑 약속이 있어요.",exEn:"I have plans with a friend today.",
-  particle:"약속이 (이)",aliases:["plan","plans","appointment","promise","promises"]},
+  particle:"약속 + 이/가",aliases:["plan","plans","appointment","promise","promises"]},
  "회의":{en:"meeting",ex:"회의가 세 시에 있어요.",exEn:"The meeting is at three.",
-  particle:"회의가 (가)",aliases:["meeting","conference"]},
+  particle:"회의 + 이/가",aliases:["meeting","conference"]},
  "건강":{en:"health",ex:"건강이 제일 중요해요.",exEn:"Health is the most important thing.",
-  particle:"건강이 (이)",aliases:["health","healthy"]},
+  particle:"건강 + 이/가",aliases:["health","healthy"]},
  "환경":{en:"environment",ex:"환경이 깨끗해요.",exEn:"The environment is clean.",
-  particle:"환경이 (이)",aliases:["environment","surroundings"]}};
+  particle:"환경 + 이/가",aliases:["environment","surroundings"]}};
 function senseFix(ko){return SENSE_FIX[String(ko||"").trim()]||null}
 var GLOSS_FIX={"어수선하다":"messy / chaotic / not organised",
  "제한":"limit / restriction","분위기":"atmosphere / mood of a place",
@@ -22603,6 +22603,9 @@ function lookupGloss(ko){
 }
 function cleanMeaning(en,ko){
  en=cleanGloss(en);
+ /* real one-word glosses that look like placeholders */
+ if({"의미":"meaning","영어":"english","단어":"word","덩어리":"chunk"}[String(ko||"").trim()]===en.toLowerCase())
+  return en;
  if(en&&!isPlaceholderMeaning(en)&&!isPromptText(en)&&/[A-Za-z]/.test(en))return en;
  if(isPlaceholderMeaning(en)||isPromptText(en)||!/[A-Za-z]/.test(en))
   return lookupGloss(ko);
@@ -23518,28 +23521,29 @@ function rootForToken(tok){
 }
 function rootFor(ko){
  var whole=String(ko||"").trim().replace(/[.!?]+$/,"");
- if(ROOT_WORDS[whole])return ROOT_WORDS[whole];
+ if(ROOT_WORDS[whole]&&ROOT_WORDS[whole].indexOf(whole+" = ")!==0)
+  return ROOT_WORDS[whole];
  var found=[];
  String(ko||"").trim().split(/\s+/).forEach(function(tok){
   var r=rootForToken(tok);
-  if(r&&found.indexOf(r)<0)found.push(r)});
+  if(r&&r.indexOf(whole+" = ")!==0&&found.indexOf(r)<0)found.push(r)});
  return found.slice(0,2).join(" · ");
 }
 function hasBatchim(ch){
  var code=String(ch||"").charCodeAt(0);
  return code>=0xac00&&code<=0xd7a3&&(code-0xac00)%28!==0;
 }
-var PARTICLE_FRAMES={"약속":"약속이 (이)","회의":"회의가 (가)","건강":"건강이 (이)",
- "환경":"환경이 (이)","소원":"소원이 (이)","편의점":"편의점에 (에)","학교":"학교에 (에)",
- "집":"집에 (에)","시장":"시장에 (에)","병원":"병원에 (에)","약국":"약국에 (에)",
- "영화":"영화를 (을)","사진":"사진을 (을)","음식":"음식을 (을)","책":"책을 (을)",
- "한국어":"한국어를 (를)","영어":"영어를 (를)","음악":"음악을 (을)","노래":"노래를 (를)",
- "시험":"시험을 (을)","숙제":"숙제를 (를)","질문":"질문을 (을)","대답":"대답을 (을)",
- "친구":"친구랑 (랑)","부모님":"부모님이랑 (이랑)","선생님":"선생님이 (이)",
- "날씨":"날씨가 (가)","기분":"기분이 (이)","시간":"시간이 (이)","돈":"돈이 (이)",
+var PARTICLE_FRAMES={"약속":"약속 + 이/가","회의":"회의 + 이/가","건강":"건강 + 이/가",
+ "환경":"환경 + 이/가","소원":"소원 + 이/가","편의점":"편의점 + 에","학교":"학교 + 에",
+ "집":"집 + 에","시장":"시장 + 에","병원":"병원 + 에","약국":"약국 + 에",
+ "영화":"영화 + 을/를","사진":"사진 + 을/를","음식":"음식 + 을/를","책":"책 + 을/를",
+ "한국어":"한국어 + 을/를","영어":"영어 + 을/를","음악":"음악 + 을/를","노래":"노래 + 을/를",
+ "시험":"시험 + 을/를","숙제":"숙제 + 을/를","질문":"질문 + 을/를","대답":"대답 + 을/를",
+ "친구":"친구 + 이랑/랑","부모님":"부모님 + 이랑/랑","선생님":"선생님 + 이/가",
+ "날씨":"날씨 + 이/가","기분":"기분 + 이/가","시간":"시간 + 이/가","돈":"돈 + 이/가",
  "좋아하다":"을/를 좋아하다","싫어하다":"을/를 싫어하다","미안하다":"한테 미안하다",
  "궁금하다":"이/가 궁금하다","편하다":"이/가 편하다",
- "쌀쌀하다":"날씨가 쌀쌀하다","따뜻하다":"날씨가 따뜻하다","필요하다":"이/가 필요하다",
+ "쌀쌀하다":"이/가 쌀쌀하다","따뜻하다":"이/가 따뜻하다","필요하다":"이/가 필요하다",
  "중요하다":"이/가 중요하다","유명하다":"이/가 유명하다","친절하다":"이/가 친절하다",
  "복잡하다":"이/가 복잡하다","간단하다":"이/가 간단하다","이상하다":"이/가 이상하다",
  "배우다":"을/를 배우다","배우지 못했어요":"을/를 배우지 못하다",
@@ -23556,7 +23560,9 @@ var PARTICLE_FRAMES={"약속":"약속이 (이)","회의":"회의가 (가)","건�
  "시작하다":"을/를 시작하다","준비하다":"을/를 준비하다","기억하다":"을/를 기억하다",
  "생각하다":"을/를 생각하다","말하다":"을/를 말하다","일하다":"에서 일하다",
  "가다":"에 가다","오다":"에 오다","있다":"이/가 있다","없다":"이/가 없다",
- "되다":"이/가 되다","이다":"이/가 아니다","아니다":"이/가 아니다"};
+ "되다":"이/가 되다","이다":"이/가 아니다","아니다":"이/가 아니다",
+ "같이":"이랑 같이","함께":"이랑 함께","배려하다":"을/를 배려하다",
+ "질투하다":"을/를 질투하다","조심하다":"을/를 조심하다"};
 function particleFor(ko,en){
  ko=String(ko||"").trim();
  var fix=senseFix(ko);
@@ -23592,13 +23598,11 @@ function particleFor(ko,en){
   if(["에","에서","으로","한테","에게","까지","부터"].indexOf(p)<0)return "";
   if(glossIndex()[normKo(first)])return "";
   if(!glossIndex()[normKo(stem)]||/적$/.test(stem))return "";
-  return first+" ("+p+")";
+  return stem+" + "+p;
  }
- var rest=parts.slice(1).join(" ");
- /* 가을 옷: 을 belongs to the noun, 옷 is not a predicate. */
- if(!/(다|요|니다|하다|되다|있다|없다|좋다|싫다|같다|많다|적다|크다|작다)[.!?]?$/.test(rest)&&
-    !/(하다|되다|시키다|있다|없다)$/.test(rest))return "";
- return first+" ("+p+")";
+ /* Chunk headword already shows its particle (살이 찌다, 관심이 있다):
+    blank beats repeating the concrete first token. */
+ return "";
 }
 function particleFrameFallback(ko,en){
  ko=String(ko||"").trim();en=String(en||"").toLowerCase();
@@ -23623,14 +23627,25 @@ function isGeneratedParticle(particle,ko){
  if(particle===legacyParticleFor(ko))return true;
  if(particle===particleFor(ko,""))return true;
  var m=/^(\S+) \((에서|으로|한테|에게|이랑|부터|까지|처럼|보다|을|를|에|이|가|은|는|도|만|로|랑|와|과|의)\)$/.exec(particle);
- /* A concrete noun frame that is not this headword came from the
-    example (중국어를 (을) on 배우지 못했어요) — regenerate as the
-    general pattern. General patterns (을/를 …) are not matched here. */
- return !!m;
+ if(m)return true;
+ if(/^(을\/를|이\/가|은\/는|이랑\/랑|랑\/이랑|한테|에게|에서|에|이랑|랑) /.test(particle)||
+    particle.indexOf(" + ")>0)
+  return particle===particleFor(ko,"");
+ /* Concrete noun + rest (날씨가 쌀쌀하다, 부모님이랑 가다/같이): the
+    noun came from an example — regenerate as the general pattern. */
+ var cm=/^(\S+?)(에서|으로|한테|에게|이랑|부터|까지|처럼|보다|을|를|에|이|가|은|는|도|만|로|랑|와|과|의) \S/.exec(particle);
+ return !!cm&&cm[1]!==String(ko||"").trim();
 }
 var LEGACY_TAUTOLOGY={"편하다":"편하다 = to be comfortable",
  "궁금하다":"궁금하다 = to be curious","피곤하다":"피곤하다 = to be tired",
- "평생":"평생 = whole life (평생, 인생)"};
+ "평생":"평생 = whole life (평생, 인생)","미안하다":"미안하다 = to be sorry",
+ "할머니":"할머니 = grandmother (할아버지)","계절":"계절 = season (계절, 사계절)",
+ "당첨되다":"당첨되다 = to win / be drawn","인사":"인사 = greeting",
+ "공사":"공사 = construction work","소풍":"소풍 = outing / picnic",
+ "도시락":"도시락 = packed lunch (도시락을 싸다)","양념":"양념 = seasoning (양념하다)",
+ "배우다":"배우다 = to learn (한국어를 배우다)",
+ "가르치다":"가르치다 = to teach (한국어를 가르치다)",
+ "건강하다":"건강하다 = to be healthy (건강이 중요하다)","기분":"기분 = mood/feeling"};
 function isGeneratedRoot(root,ko){
  root=String(root||"").trim();
  if(!root)return false;
@@ -23723,11 +23738,9 @@ function repairCardFields(c){
   if(can("en")&&["manual","import"].indexOf(c.src)<0)c.en=cleanGloss(fix.en);
   if(can("ex")&&can("exEn")&&(!c.ex||!c.exEn)){c.ex=fix.ex;c.exEn=fix.exEn}
  }
- var staleParticle=/^(\S+) \((을|를|이|가|은|는|에|에서|한테|에게|랑|이랑|와|과|으로|로|도|만|부터|까지)\)$/.exec(String(c.particle||"").trim());
- var generalParticle=PARTICLE_FRAMES[String(c.ko||"").trim()]||"";
- if(staleParticle&&generalParticle&&
-    normKo(c.ko).indexOf(normKo(staleParticle[1]))<0){
-  c.particle=generalParticle;
+ if(c.particle&&isGeneratedParticle(c.particle,c.ko)&&
+    String(c.particle).trim()!==particleFor(c.ko,c.en)){
+  c.particle=particleFor(c.ko,c.en);
   c.editedFields=(c.editedFields||[]).filter(function(f){return f!=="particle"});
  }
  if((can("root")||LEGACY_TAUTOLOGY[String(c.ko||"").trim()]===String(c.root||"").trim())&&
