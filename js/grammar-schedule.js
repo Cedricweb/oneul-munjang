@@ -1229,7 +1229,7 @@ window.__ksbABG={renderDiary,correctSentence,splitSentences,seedUnderstood,ladde
 const $id=id=>document.getElementById(id);
 const E=s=>String(s==null?"":s).replace(/[&<>\"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const MODES={
- course:{label:"Course",days:[1],need:"1 lesson"},
+ course:{label:"Course",days:[1],need:"1 lesson",count:1},
  clause:{label:"Clause Combiner",days:[1],need:"1 drill (10)",count:10},
  longform:{label:"Long-form",days:[2],need:"1 episode"},
  diary:{label:"일기 Diary",days:[2,5],need:"1 diary"},
