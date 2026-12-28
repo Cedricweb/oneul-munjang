@@ -1856,7 +1856,8 @@ var browseQuery="",browseFilter="all",editId=null,historyId=null,browseKeep=0;
 var browseFocusId="",candQuery="",candKeep=0,candFocusAdd=false,vdAdding=false,browseFocusRow=false;
 function clearImportDraft(){importText="";importPreview=null}
 function enterBrowse(){clearImportDraft();editId=null;browseQuery="";browseFilter="all";historyId=null;
- browseFocusId="";view="browse"}
+ browseFocusId="";audioNote="";audioUnavailable=false;view="browse"}
+function scrollPaneTop(){var p=pane();if(p)p.scrollTop=0}
 function enterCandidates(){candQuery="";candSearch="";view="candidates"}
 var editReturn="browse";
 var importPreview=null,micHeard="",audioNote="";
@@ -2148,6 +2149,7 @@ function playKo(ko,rate,opts){
   if(stale())return;
   audioUnavailable=true;audioNote=audioFailNote(card,failed);
   if(opts.onFail)opts.onFail();
+  if(view!=="session")toast(audioNote);
   render();
  }
  try{
@@ -2157,7 +2159,7 @@ function playKo(ko,rate,opts){
    onError:function(){fail(true)}});
   if(pr&&pr.then)pr.then(function(res){
    if(stale())return;
-   if(res&&res.ok){if(opts.onOk)opts.onOk()}
+   if(res&&res.ok){if(view!=="session"&&audioNote){audioNote="";audioUnavailable=false;render()}if(opts.onOk)opts.onOk()}
    else if(!audioUnavailable)fail(false);
   },function(){fail(true)});
  }catch(e){fail(false)}
@@ -2546,6 +2548,7 @@ function renderBrowse(){
   '<p class="hint" style="margin:0" aria-live="polite">'+(list.length!==visible.length?list.length+" of ":"")+visible.length+
    (visible.length===1?' word':' words')+' in your words. Search, edit, suspend or delete — deleting keeps a tombstone so sync does not bring it back. Words not added yet live in the waiting pool.</p></div>'+
   '<button class="btn" type="button" data-vd="home">Back</button></div>'+
+  (audioNote?'<p class="vd-note" role="status">'+esc(audioNote)+"</p>":"")+
   '<div class="vd-tools"><input id="vdSearch" type="search" autocomplete="off" placeholder="Search Korean, English, source, tag" value="'+
   esc(browseQuery)+'" aria-label="Search words">'+
   '<span class="seg" role="group" aria-label="Filter words">'+
@@ -2841,11 +2844,11 @@ function wire(){
   el.onclick=function(){
    var act=el.dataset.vd,card=currentCard();
    if(act==="start")startSession();
-   else if(act==="home"){stopAudio();clearImportDraft();editId=null;historyId=null;candSearch="";view="home";render()}
-   else if(act==="browse"){stopAudio();enterBrowse();render()}
-   else if(act==="browse-leech"){enterBrowse();browseFilter="leech";render()}
-   else if(act==="add"){clearImportDraft();view="add";render()}
-   else if(act==="candidates"){clearImportDraft();enterCandidates();render()}
+   else if(act==="home"){stopAudio();clearImportDraft();editId=null;historyId=null;candSearch="";view="home";render();scrollPaneTop()}
+   else if(act==="browse"){stopAudio();enterBrowse();render();scrollPaneTop()}
+   else if(act==="browse-leech"){enterBrowse();browseFilter="leech";render();scrollPaneTop()}
+   else if(act==="add"){clearImportDraft();view="add";render();scrollPaneTop()}
+   else if(act==="candidates"){clearImportDraft();enterCandidates();render();scrollPaneTop()}
    else if(act==="reveal"){
     revealed=true;persistPresent();render();
     if(card)playKo(card.ko,0.9);
@@ -2870,7 +2873,7 @@ function wire(){
    else if(act==="undo")undoGrade();
    else if(act==="bury")buryCurrent();
    else if(act==="suspend-current")suspendCurrent();
-   else if(act==="leave"){stopAudio();clearImportDraft();editId=null;historyId=null;candSearch="";view="home";render()}
+   else if(act==="leave"){stopAudio();clearImportDraft();editId=null;historyId=null;candSearch="";view="home";render();scrollPaneTop()}
    else if(act==="export-json")
     download("oneul-vocab-drill.json",exportJSON());
    else if(act==="export-csv")
@@ -2950,7 +2953,7 @@ function wire(){
    browseQuery="";browseFilter="all"; /* stale search must not hide it */
    editId=el.dataset.vdEdit;view="browse";render();
    var f=$("vdEditForm");
-   if(f)f.scrollIntoView({block:"nearest"});
+   if(f)f.scrollIntoView({block:"start"});
   };
  });
  b.querySelectorAll("[data-vd-history]").forEach(function(el){
