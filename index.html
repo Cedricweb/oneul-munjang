@@ -181,10 +181,11 @@ h1.scr{font-size:1.5rem;margin:0 0 4px;letter-spacing:-.01em}
 mark.ok{background:transparent;color:var(--ok);font-weight:700}
 mark.no{background:transparent;color:var(--bad);font-weight:700;text-decoration:underline dotted}
 .struck{text-decoration:line-through;color:var(--bad)}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:26px;z-index:150;background:var(--surface-3);
+.toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top))!important;bottom:auto!important;height:auto;z-index:300;pointer-events:none;background:var(--surface-3);
  color:var(--text);border:1px solid var(--border-strong);border-radius:var(--r-pill);padding:11px 18px;
  box-shadow:var(--shadow);display:flex;gap:14px;align-items:center;animation:toastin .2s var(--ease);max-width:92vw}
-.toast button{color:var(--blue);font-weight:700}
+.toast button{color:var(--blue);font-weight:700;pointer-events:auto}
+.xpfloat{pointer-events:none}
 @keyframes toastin{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
 .banner{margin:14px 28px 0;border:1px solid var(--border);border-left:4px solid var(--warn);
  background:var(--surface);border-radius:var(--r-md);padding:12px 16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
@@ -843,6 +844,12 @@ input[type="range"]{min-height:40px;min-width:min(160px,100%)}
 @media(max-width:400px){#speedBtn{padding-left:6px;padding-right:6px}#xpPill{display:none}}
 #settingsBtn.on{color:var(--blue);background:var(--surface-2)}
 #hubSheet{position:fixed;inset:0;z-index:140}
+@media(max-width:767px){
+ #hubSheet{bottom:calc(64px + env(safe-area-inset-bottom))}
+ #hubSheet .hubsheet-card{bottom:12px;max-height:calc(100dvh - 96px)}
+ #mpMoreSheet{bottom:calc(64px + env(safe-area-inset-bottom))!important}
+ #mpMoreSheet .mp-card{bottom:12px!important;max-height:calc(100dvh - 96px)!important}
+}
 #hubSheet[hidden]{display:none}
 .hubsheet-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.45)}
 .hubsheet-card{position:absolute;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:14px;max-width:520px;margin:0 auto;animation:screenin .18s var(--ease)}
@@ -3422,7 +3429,7 @@ function renderProgress(){
  let calm="";
  try{
   const app=window.__ksbApp||{},m=app.ensureMeta?app.ensureMeta():(prog.meta||{}),lv=app.levelOf?app.levelOf(m.xp||0):{level:1};
-  calm=`<p class="pg-calm">${(window.__ksbStreakDisplay?window.__ksbStreakDisplay(m):m.streak.cur)}-day streak · XP Level ${lv.level}</p>`;
+  calm=`<p class="pg-calm">${(window.__ksbStreakDisplay?window.__ksbStreakDisplay(m):m.streak.cur)}-day streak · XP Level ${lv.level} (${lv.into||0}/${lv.need||0} XP in this level)</p>`;
  }catch(e){}
  let h=`<div class="pg-ring-card">
   <div class="pg-ring" role="progressbar" aria-label="A2 grammar mastery" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${ringPct}" aria-valuetext="${ringReady?ringPct+" percent, coverage "+cov+" of "+core.length+" topics":"Not enough answers yet"}">
@@ -5533,9 +5540,13 @@ function applySet(){
   rb.title=SET.rail?"Expand sidebar":"Collapse sidebar";} const _sw=document.querySelector('[data-setbool="rail"]');if(_sw)_sw.setAttribute("aria-checked",String(!!SET.rail));
 }
 window.__ksbEnglishMode=()=>SET.english;
-window.__ksbAudioSpeed=()=>{const v=parseFloat(SET.audioSpeed);return [0.75,0.85,0.9,1,1.2,1.25].includes(v)?v:1};
+window.__ksbAudioSpeed=()=>{const v=parseFloat(SET.audioSpeed);
+ return [0.75,0.9,1,1.2].reduce((b,o)=>Math.abs(o-v)<Math.abs(b-v)?o:b,1)};
 window.__ksbApplyAudioSpeed=el=>{try{const g=window.__ksbAudioSpeed();el.defaultPlaybackRate=g;el.playbackRate=g;el.preservesPitch=true;if("mozPreservesPitch" in el)el.mozPreservesPitch=true;if("webkitPreservesPitch" in el)el.webkitPreservesPitch=true}catch(e){}};
-function paintSpeedBtn(){const b=$id("speedBtn");if(!b)return;const g=window.__ksbAudioSpeed();b.textContent=g+"×";b.setAttribute("aria-label","Korean voice speed "+g+"×. Tap to change.");b.title="Korean voice speed "+g+"× — tap to change"}
+function paintSpeedBtn(){const g=window.__ksbAudioSpeed();const b=$id("speedBtn");
+ if(b){b.textContent=g+"×";b.setAttribute("aria-label","Korean voice speed "+g+"×. Tap to change.");b.title="Korean voice speed "+g+"× — tap to change"}
+ document.querySelectorAll('[data-set="audioSpeed"]').forEach(x=>
+  x.setAttribute("aria-pressed",String(parseFloat(x.dataset.val)===g)));}
 const motionOK=()=>!(SET.motion==="on"||(SET.motion==="auto"&&reduceMotion));
 
 /* ---------- satisfying SFX (real Freesound clips, embedded offline) ----------
@@ -5734,6 +5745,7 @@ const ICONS={
  assignments:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4.5V3h6v1.5"/><path d="m9.5 14 2 2 3.5-4"/></svg>',
  learn:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 2 9l10 5 10-5z"/><path d="M6 11.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5"/><path d="M22 9v5"/></svg>',
  progress:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+ vocab:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="13" height="15" rx="2"/><path d="M8 5V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-3"/></svg>',
  bolt:'<svg class="bolt" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>'
 };
 const NAV=[["home","Home"],["course","Course"],["assignments","과제"],["conversation","대화"],["reading","읽기"],["build","Build"],["practice","Practice"],["saved","Saved"],["settings","Settings"]];
@@ -5741,7 +5753,7 @@ const NAV=[["home","Home"],["course","Course"],["assignments","과제"],["conver
 const HUBS=[
  ["home","Home",[["home","Home"]]],
  ["learn","Learn",[["course","Course"],["build","Build"]]],
- ["practice","Practice",[["practice","Practice"],["conversation","대화"],["reading","읽기"],["assignments","과제"]]],
+ ["practice","Practice",[["practice","Practice"],["conversation","대화"],["reading","읽기"],["assignments","과제"],["vocab","단어"]]],
  ["progress","Progress",[["saved","Saved"],["stats","Stats"]]]
 ];
 let curScreen="home";
@@ -5756,6 +5768,7 @@ function hubOf(screen){
 function goSub(k){
  closeHubSheet();
  if(k==="stats"){showScreen("practice");switchTab("progress",true);return}
+ if(k==="vocab"){showScreen("practice");switchTab("vocab",true);return}
  showScreen(k);
 }
 function paintNavActive(){window.__ksbPaintNav=paintNavActive;
@@ -5771,6 +5784,15 @@ function paintNavActive(){window.__ksbPaintNav=paintNavActive;
   if(b.classList.contains("on")!==statsOn)b.classList.toggle("on",statsOn);
   if(statsOn){if(b.getAttribute("aria-current")!=="page")b.setAttribute("aria-current","page")}
   else if(b.hasAttribute("aria-current"))b.removeAttribute("aria-current");
+ });
+ const vocabOn=curScreen==="practice"&&window.__ksbTabName==="vocab";
+ document.querySelectorAll("[data-vocab-nav]").forEach(b=>{
+  if(b.classList.contains("on")!==vocabOn)b.classList.toggle("on",vocabOn);
+  if(vocabOn){if(b.getAttribute("aria-current")!=="page")b.setAttribute("aria-current","page")}
+  else if(b.hasAttribute("aria-current"))b.removeAttribute("aria-current");
+ });
+ document.querySelectorAll('[data-screen="practice"]').forEach(b=>{
+  if(vocabOn){b.classList.remove("on");b.removeAttribute("aria-current")}
  });
  document.querySelectorAll("[data-hub]").forEach(b=>{
   const on=b.dataset.hub===hub;
@@ -5807,7 +5829,9 @@ function openHubSheet(hubKey,btn){
  const box=hubSheetEl.querySelector(".hubsheet-items");
  box.innerHTML=hub[2].map(([k,label])=>{
   const icon=k==="stats"?ICONS.progress:(ICONS[k]||"");
-  const on=k==="stats"?(curScreen==="practice"&&window.__ksbTabName==="progress"):curScreen===k&&!(k==="practice"&&["progress","backup"].includes(window.__ksbTabName));
+  const on=k==="stats"?(curScreen==="practice"&&window.__ksbTabName==="progress")
+   :k==="vocab"?(curScreen==="practice"&&window.__ksbTabName==="vocab")
+   :curScreen===k&&!(k==="practice"&&["progress","backup","vocab"].includes(window.__ksbTabName));
   return `<button type="button" class="hubsheet-item${on?" on":""}" data-sub="${k}" ${on?'aria-current="page"':""}>${icon}<span>${label}</span>${on?'<span class="hubsheet-check" aria-hidden="true">\u2713</span>':""}</button>`;
  }).join("");
  box.querySelectorAll("[data-sub]").forEach(b=>b.addEventListener("click",()=>goSub(b.dataset.sub)));
@@ -5819,6 +5843,7 @@ function openHubSheet(hubKey,btn){
 function buildNav(){
  const item=([k,label])=>{
   if(k==="stats")return `<button type="button" class="navitem" data-stats="1" aria-label="Stats" title="Stats">${ICONS.progress}<span class="lbl">Stats</span></button>`;
+  if(k==="vocab")return `<button type="button" class="navitem" data-vocab-nav="1" aria-label="단어" title="단어">${ICONS.vocab}<span class="lbl">단어</span></button>`;
   return `<button type="button" class="navitem" data-screen="${k}" aria-label="${label}" title="${label}">${ICONS[k]}<span class="lbl">${label}</span>${k==="practice"?'<span class="navbadge" id="navMissBadge" hidden></span>':""}${k==="saved"?'<span class="navcount" id="navSavedCount"></span>':""}</button>`;
  };
  let html=item(["home","Home"]);
@@ -5829,6 +5854,7 @@ function buildNav(){
  $id("bottomnav").innerHTML=HUBS.map(([hubKey,hubLabel])=>`<button type="button" data-hub="${hubKey}" aria-label="${hubLabel}" aria-haspopup="${hubKey==="home"?"false":"dialog"}" aria-expanded="false">${ICONS[hubKey]}<span>${hubLabel}</span>${hubKey==="practice"?'<span class="navbadge" id="bnMissBadge" hidden></span>':""}</button>`).join("");
  document.querySelectorAll("[data-screen]").forEach(b=>b.addEventListener("click",()=>{closeHubSheet();showScreen(b.dataset.screen)}));
  document.querySelectorAll("[data-stats]").forEach(b=>b.addEventListener("click",()=>goSub("stats")));
+ document.querySelectorAll("[data-vocab-nav]").forEach(b=>b.addEventListener("click",()=>goSub("vocab")));
  document.querySelectorAll("[data-hub]").forEach(b=>b.addEventListener("click",()=>{
   if(b.dataset.hub==="home"){closeHubSheet();showScreen("home")}
   else if(hubSheetEl&&!hubSheetEl.hidden&&b.getAttribute("aria-expanded")==="true")closeHubSheet();
@@ -5845,12 +5871,14 @@ function paintStats(){
  $id("streakPill").innerHTML=`<span class="flame${doneToday?"":" off"}">${ICONS.flame}</span>${streakDisplay(m)}`;
  $id("streakPill").title=doneToday?"Daily streak — done today":"Daily streak — 10 answers or one finished activity today; weekends count";$id("streakPill").setAttribute("aria-label",$id("streakPill").title);
  $id("xpPill").innerHTML=`${ICONS.bolt}Lv ${lv.level}`;
+ $id("xpPill").title=`Level ${lv.level} · ${lv.into}/${lv.need} XP in this level · ${lv.need-lv.into} XP to Level ${lv.level+1}`;
+ $id("xpPill").setAttribute("aria-label",$id("xpPill").title);
  const miss=(prog.miss||[]).length;
  ["navMissBadge","bnMissBadge"].forEach(id=>{const b=$id(id);if(b){const _l=window.__ksbSchedule&&!window.__ksbSchedule.allowed("mistakes");b.hidden=!miss||_l;b.textContent=miss}});
  const sc=$id("navSavedCount");if(sc)sc.textContent=saved.length||"";
  $id("sideXp").innerHTML=`<div class="lv">Level ${lv.level}</div>
   <div class="meter xp" role="progressbar" aria-label="XP progress" aria-valuemin="0" aria-valuemax="${lv.need}" aria-valuenow="${lv.into}"><i style="width:${Math.round(lv.into/lv.need*100)}%"></i></div>
-  <div class="cap">${lv.need-lv.into} XP to Level ${lv.level+1} · daily streak ${streakDisplay(m)}</div>`;
+  <div class="cap">${lv.into}/${lv.need} XP in Level ${lv.level} · ${lv.need-lv.into} XP to Level ${lv.level+1} · daily streak ${streakDisplay(m)}</div>`;
  const lb=+store.get("ksb_lastbackup")||0;
  $id("backupWhen").textContent=lb?(window.__ksbAmsKey?window.__ksbAmsKey(lb):new Date(lb).toISOString().slice(0,10)).slice(5):"never";
  const _bb=$id("backupBtn");
@@ -6208,7 +6236,7 @@ function renderDashboard(){
   </div></div>
  <div class="card"><span class="eyebrow">Streak & XP</span><h2>XP Level ${lv.level}</h2>
   <div class="meter xp" role="progressbar" aria-label="XP progress" aria-valuemin="0" aria-valuemax="${lv.need}" aria-valuenow="${lv.into}"><i style="width:${Math.round(lv.into/lv.need*100)}%"></i></div>
-  <p>${lv.need-lv.into} XP to Level ${lv.level+1} · Daily streak ${streakDisplay(m)} day${streakDisplay(m)===1?"":"s"} (best ${Math.max(m.streak.longest||0,m.streak.cur||0)}, any day)</p>
+  <p>${lv.into}/${lv.need} XP in Level ${lv.level} · ${lv.need-lv.into} XP to Level ${lv.level+1} · Daily streak ${streakDisplay(m)} day${streakDisplay(m)===1?"":"s"} (best ${Math.max(m.streak.longest||0,m.streak.cur||0)}, any day)</p>
   
   <p class="hint">Daily streak: 10 answers or finishing an activity, any day (weekends count). Weekday streak in Today queue is separate: Mon–Fri required work, weekends never break it.</p>
   ${contribGrid(26,true)}</div>
@@ -6274,8 +6302,10 @@ function closeSearch(restoreFocus){
  searchOpener=null;
 }
 function renderSearch(q){
- q=q.trim().toLowerCase();const words=[],grammar=[],savedHits=[];
+ q=q.trim().toLowerCase();const words=[],grammar=[],savedHits=[],vocabHits=[];
  if(q){
+  try{if(window.__ksbVocab&&window.__ksbVocab.searchWords)
+   vocabHits.push(...window.__ksbVocab.searchWords(q))}catch(e){}
   for(const slot of["S","T","M","P","O","H","V"])DB[slot].forEach((it,i)=>{
    if(it.ko.includes(q)||it.gl.toLowerCase().includes(q)||(it.alias||[]).some(a=>a.toLowerCase().includes(q)))words.push({slot,i,it})});
   FEATS.forEach(f=>{if(f.label.toLowerCase().includes(q)||f.desc.toLowerCase().includes(q)||f.g.toLowerCase().includes(q))grammar.push(f)});
@@ -6288,6 +6318,9 @@ function renderSearch(q){
  if(!q)h=_hint+`<p class="hint" style="padding:14px">Try a Korean word, an English meaning, a grammar topic like “past”, or a saved sentence.</p><div style="display:flex;gap:8px;flex-wrap:wrap;padding:0 14px 14px">${["학교 · school","먹다 · to eat","past · grammar"].map(x=>`<button type="button" class="btn sm ghost" data-search-example="${x.split(" ·")[0]}">${x}</button>`).join("")}</div>`;
  const item=(inner)=>{const i=searchItems.length-1;
   return `<button type="button" class="sr-item" role="option" id="sr-opt-${i}" aria-selected="false" tabindex="-1" data-sri="${i}">${inner}</button>`};
+ if(vocabHits.length){h+=`<div role="group" aria-label="단어"><div class="sr-group" aria-hidden="true">단어 · app vocab drill</div>`+vocabHits.slice(0,10).map(w=>{
+   searchItems.push({kind:"vocab",w});
+   return item(`<span class="ko" lang="ko">${esc(w.ko)}</span><small>${esc(w.en)} · ${w.inDeck?"in your 단어 deck":"waiting in 단어"}</small>`).replace('class="sr-item"','class="sr-item vd-search-item"')}).join("")+"</div>"}
  if(words.length){h+=`<div role="group" aria-label="Words"><div class="sr-group" aria-hidden="true">Words</div>`+words.slice(0,14).map(w=>{
    searchItems.push({kind:"word",...w});
    return item(`<span class="dot" style="background:${SLOT_DOT[w.slot]}"></span><span class="ko" lang="ko">${esc(w.it.ko)}</span><small>${esc(w.it.gl)} · ${slotName[w.slot]}</small>`)}).join("")+"</div>"}
@@ -6320,6 +6353,9 @@ function paintSearchSel(){
 }
 function pickSearch(i){
  const it=searchItems[i];if(!it)return;
+ if(it.kind==="vocab"){closeSearch(false);showScreen("practice");switchTab("vocab",true);
+  try{if(window.__ksbVocab&&window.__ksbVocab.search)window.__ksbVocab.search(it.w.ko)}catch(e){}
+  return}
  const _sch=window.__ksbSchedule;
  if(_sch&&!_sch.free()){if(window.toast)toast("🔒 Search is view-only on weekdays — strict schedule");return}
  closeSearch(false);
@@ -8280,7 +8316,7 @@ renderProgress=function(){
  const wk=ankiState().weekly;
  const line=document.createElement("p");
  line.className="anki-progress-line";
- line.innerHTML=`🃏 From your Anki deck: ${AK_WORDS.length} words (${ankiByState(AK_WORDS,"mature").length} mature · ${ankiRusty().length} rusty) and ${AK_SENTS.length} sentences mixed into Listen, Read, Translate and the game.${wk.lastDoneAt?` Last word check ${new Date(wk.lastDoneAt).toISOString().slice(0,10)}${wk.lastScore?" ("+esc(wk.lastScore)+")":""}.`:""}`;
+ line.innerHTML=`🃏 Anki deck (separate from 단어): ${AK_WORDS.length} words (${ankiByState(AK_WORDS,"mature").length} mature · ${ankiRusty().length} rusty) and ${AK_SENTS.length} sentences mixed into Listen, Read, Translate and the game.${wk.lastDoneAt?` Last word check ${new Date(wk.lastDoneAt).toISOString().slice(0,10)}${wk.lastScore?" ("+esc(wk.lastScore)+")":""}.`:""}`;
  const actions=pg.querySelector(".pg-actions")||pg.querySelector(".actions");
  if(actions&&actions.parentNode)actions.parentNode.insertBefore(line,actions);else pg.appendChild(line);
 };
@@ -8311,6 +8347,8 @@ renderSearch=function(q){
 };
 const _ankiPickSearch=pickSearch;
 pickSearch=function(i){
+ const it0=searchItems[i];
+ if(it0&&it0.kind==="vocab"){_ankiPickSearch(i);return}
  const _sch=window.__ksbSchedule;
  if(_sch&&!_sch.free()){if(window.toast)toast("🔒 Search is view-only on weekdays — strict schedule");return}
  const it=searchItems[i];
@@ -14891,7 +14929,7 @@ document.addEventListener("click",e=>{
  if(t.closest("#gameBtn")&&blockMode("game"))return;
  if(t.closest("#sayItBtn")&&blockMode("speak"))return;
  if(t.closest("#practiceThisBtn")&&blockMode("type"))return;
- if(t.closest("[data-sri]")){e.preventDefault();e.stopPropagation();
+ if(t.closest("[data-sri]")&&!t.closest(".vd-search-item")){e.preventDefault();e.stopPropagation();
   if(window.toast)toast("🔒 Search is view-only on weekdays — strict schedule");return}
  const tab=t.closest("[data-tab]");
  if(tab){const mode=tabMode(tab.dataset.tab);
@@ -14923,7 +14961,8 @@ document.addEventListener("click",e=>{
 },true);
 document.addEventListener("keydown",e=>{
  if(free())return;
- if(e.key==="Enter"&&e.target&&e.target.id==="searchInput"){
+ if(e.key==="Enter"&&e.target&&e.target.id==="searchInput"&&
+  !document.querySelector(".sr-item.sel.vd-search-item")){
   e.preventDefault();e.stopPropagation();
   if(window.toast)toast("🔒 Search is view-only on weekdays — strict schedule");return}
  const tab=e.target.closest?e.target.closest(".tab"):null;if(!tab)return;
@@ -16261,7 +16300,7 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const DAY=864e5, DEADLINE=new Date(2027,11,31,23,59,59).getTime();
 const SKILLS=[
  ["listening","Listening"],["reading","Reading"],["grammar","Grammar"],
- ["vocab","Vocabulary"],["writing","Writing"],["speaking","Speaking"]];
+ ["vocab","Vocabulary (Anki/saved)"],["writing","Writing"],["speaking","Speaking"]];
 const app=()=>window.__ksbApp||{};
 function meta(){const a=app();return a.ensureMeta?a.ensureMeta():((a.prog&&a.prog.meta)||{})}
 function prog(){return app().prog||{quiz:{},hist:[],miss:[]}}
@@ -17566,7 +17605,7 @@ function init(){
     if(t.hidden||t.style.display==="none")return;
     items.push(t);});
    items.sort(function(a,b){
-    return (a.dataset.tab==="vocab"?0:1)-(b.dataset.tab==="vocab"?0:1)});
+    return (a.dataset.tab==="vocab"?1:0)-(b.dataset.tab==="vocab"?1:0)});
    items.forEach(function(t){
     var c=makeChip(t);
     c.addEventListener("click",function(){pickClose();});
@@ -18283,7 +18322,9 @@ function applySchedule(card){
  if(week){
   week.classList.toggle("hd-collapsed",!weekOpen);
   var btn=toggleBtn("hdWeekBtn",weekOpen?"Hide week":"Show week",weekOpen,
-   function(){weekOpen=!weekOpen;apply();});
+   function(){weekOpen=!weekOpen;apply();
+    requestAnimationFrame(function(){
+     var b=$("hdWeekBtn");if(b)b.scrollIntoView({block:"nearest"});});});
   if(btn.parentNode!==card||btn.nextSibling!==week)
    card.insertBefore(btn,week);
  }
@@ -18302,7 +18343,8 @@ function applyStudy(card){
  });
  var btn=toggleBtn("hdStudyBtn",studyOpen?"Hide controls":"Adjust",studyOpen,
    function(){studyOpen=!studyOpen;apply();
-    if(studyOpen&&card)card.scrollIntoView({block:"nearest",behavior:"smooth"})});
+    requestAnimationFrame(function(){
+     var b=$("hdStudyBtn");if(b)b.scrollIntoView({block:"nearest"});});});
  if(btn.parentNode!==card)card.appendChild(btn);
 }
 function applyContinue(card){
@@ -21888,7 +21930,7 @@ queue();
  // Banner: don't pin over scrolled content — cap + dismiss already; move toast above dock measured
  function dockH(){var d=document.getElementById("hcDock");if(d&&d.classList.contains("on"))document.documentElement.style.setProperty("--hc-dock-h",d.offsetHeight+"px")}
  setInterval(dockH,1000);
- var st=document.createElement("style");st.textContent="body:has(#hcDock.on) .toast{bottom:calc(var(--bn-h,64px) + var(--hc-dock-h,120px) + 12px)!important}";
+ var st=document.createElement("style");st.textContent="";
  document.head.appendChild(st);
 })();
 </script>
@@ -22078,7 +22120,7 @@ document.addEventListener("click",queue,true);window.addEventListener("hashchang
 "use strict";
 /* 단어 vocab drill v1 (2026-12-28): small capped weekday-only FSRS drill.
    - Picks 1-10 of the research verdict: FSRS retention presets, 5 new /
-     weekday, max 35 reviews, ~40 cards / 10 min ceiling, weekday-only
+     weekday, max 30 reviews + 5 new = 35 cards / 10 min ceiling, weekday-only
      presentation (weekend due rolls Mon-Wed, load-balanced), one item
      per word rotating recognition/listening/production, app-first intake,
      one meaning + example + English gloss, root field on the back only,
@@ -22091,7 +22133,7 @@ document.addEventListener("click",queue,true);window.addEventListener("hashchang
    - Pick 8: gated FSRS optimiser. Locked until 400 reviews, at most
      monthly, preview before applying, one-tap revert to published
      defaults, existing due dates never move. */
-var NEW_CAP=5,REV_CAP=35,PRES_CAP=40,MIN_CAP=10,MAX_INTERVAL=180,LEECH_LAPSES=4;
+var NEW_CAP=5,REV_CAP=30,PRES_CAP=35,MIN_CAP=10,MAX_INTERVAL=180,LEECH_LAPSES=4;
 var MODS=["recognition","listening","production"];
 var MOD_LABEL={recognition:"Recognition",listening:"Listening",production:"Say it"};
 var GRADE_LABEL=["","Forgot","Effort","Got it","Easy"];
@@ -22488,6 +22530,94 @@ function mergeVocab(ma,mb){
  return sanitizeState(out);
 }
 window.__ksbVocabMerge=mergeVocab;
+/* Recovery for the pre-fix overwrite: graded cards that vanished from
+   current state but survive in a local snapshot (ksb_snaps) come back,
+   with their review logs. Only missing cards with grade evidence
+   (reps>0 or a log) are restored; existing/scheduled cards are never
+   touched or deleted, tombstoned deletes stay deleted, B1 stays hidden
+   until unlock, and a second run changes nothing. Orphan logs whose
+   card exists nowhere cannot be rebuilt (a log has no word/meaning),
+   so they are left alone rather than inventing a grade or a card. */
+var recovering=false;
+function recoverFromSnapshots(){
+ if(recovering)return{cards:0,logs:0};
+ recovering=true;
+ try{
+  var s=state(),raw=null;
+  try{raw=localStorage.getItem("ksb_snaps")}catch(e){}
+  if(!raw)return{cards:0,logs:0};
+  var snaps;
+  try{snaps=JSON.parse(raw)}catch(e){return{cards:0,logs:0}}
+  if(!Array.isArray(snaps))return{cards:0,logs:0};
+  var haveId={},haveKo={},tomb={},logTomb={},haveLog={};
+  s.cards.forEach(function(c){haveId[c.id]=1;haveKo[normKo(c.ko)]=1});
+  (s.tomb||[]).forEach(function(t){tomb[t.id]=t.at||0});
+  (s.logTomb||[]).forEach(function(t){logTomb[t.id]=1});
+  s.logs.forEach(function(l){haveLog[l.id]=1});
+  var best={},snapLogs={};
+  snaps.slice().sort(function(a,b){return (a.t||0)-(b.t||0)}).forEach(function(e){
+   var vd=e&&e.d&&e.d.prog&&e.d.prog.meta&&e.d.prog.meta.vocabDrill;
+   if(!vd)return;
+   var sv=sanitizeState(vd);
+   sv.logs.forEach(function(l){if(!snapLogs[l.id])snapLogs[l.id]=l});
+   var logged={};
+   sv.logs.forEach(function(l){logged[l.cardId]=1});
+   sv.cards.forEach(function(c){
+    if(!(c.reps>0||logged[c.id]))return; /* grade evidence only */
+    var cur=best[c.id];
+    if(!cur||c.reps>cur.reps||
+     (c.reps===cur.reps&&(c.updatedAt>cur.updatedAt||
+      (c.updatedAt===cur.updatedAt&&JSON.stringify(c)>JSON.stringify(cur)))))
+     best[c.id]=c;
+   });
+  });
+  var add=Object.keys(best).map(function(id){return best[id]})
+   .filter(function(c){
+    return !haveId[c.id]&&!haveKo[normKo(c.ko)]&&
+     !(tomb[c.id]!==undefined&&tomb[c.id]>=c.updatedAt)&&
+     (c.level!=="B1"||b1Open())})
+   .sort(function(a,b){
+    return normKo(a.ko).localeCompare(normKo(b.ko))||
+     String(a.id).localeCompare(String(b.id))});
+  /* same word under two snapshot ids: keep the first deterministically */
+  var seenKo={},cardsAdded=0;
+  add.forEach(function(c){
+   var k=normKo(c.ko);
+   if(seenKo[k])return;seenKo[k]=1;
+   s.cards.push(JSON.parse(JSON.stringify(c)));
+   haveId[c.id]=1;haveKo[k]=1;cardsAdded++;
+  });
+  var logsAdded=0;
+  Object.keys(snapLogs).sort().forEach(function(id){
+   var l=snapLogs[id];
+   if(haveLog[id]||logTomb[id]||!haveId[l.cardId])return;
+   s.logs.push(JSON.parse(JSON.stringify(l)));
+   haveLog[id]=1;logsAdded++;
+  });
+  if(logsAdded)s.logs.sort(function(a,b){return a.at-b.at});
+  if(cardsAdded||logsAdded){
+   /* day counters: never below what the recovered logs prove */
+   var firstDay={},perDay={};
+   s.logs.forEach(function(l){
+    if(!firstDay[l.cardId]||l.day<firstDay[l.cardId])firstDay[l.cardId]=l.day});
+   s.logs.forEach(function(l){
+    var r=perDay[l.day]||(perDay[l.day]={pres:0,newIds:{},revIds:{}});
+    r.pres++;
+    if(firstDay[l.cardId]===l.day)r.newIds[l.cardId]=1;
+    else r.revIds[l.cardId]=1;
+   });
+   Object.keys(perDay).forEach(function(day){
+    var rec=dayRec(day),r=perDay[day];
+    rec.pres=Math.max(rec.pres||0,r.pres);
+    rec.new=Math.max(rec.new||0,Object.keys(r.newIds).length);
+    rec.rev=Math.max(rec.rev||0,Object.keys(r.revIds).length);
+   });
+   touch();
+   try{if(app().saveProg)app().saveProg()}catch(e){}
+  }
+  return{cards:cardsAdded,logs:logsAdded};
+ }finally{recovering=false}
+}
 
 /* ---------- FSRS-5 core ---------- */
 function normKo(s){return String(s||"").replace(/[\s.,?!…~'"“”‘’()[\]]/g,"").toLowerCase()}
@@ -23053,7 +23183,8 @@ function buildQueue(plan){
  return queue.slice(0,PRES_CAP);
 }
 var view="home",revealed=false,hintUsed=false,grading=false,presentToken=0;
-var browseQuery="",browseFilter="all",editId=null,historyId=null;
+var browseQuery="",browseFilter="all",editId=null,historyId=null,browseKeep=0;
+function enterBrowse(){browseQuery="";browseFilter="all";historyId=null;view="browse"}
 var editReturn="browse";
 var importPreview=null,micHeard="",audioNote="";
 function currentCard(){
@@ -23087,6 +23218,8 @@ function finishSession(){
  var s=state();
  var sess=s.session;
  s.session=null;s.lastDay=todayKey();touch();save();
+ try{if(app().touchStreak)app().touchStreak();
+  if(app().paintStats)app().paintStats()}catch(e){}
  view="done";
  try{if(window.autoSnap)window.autoSnap("After 단어 · "+todayKey());
   else if(window.snap)window.snap("After 단어 · "+todayKey())}catch(e){}
@@ -23281,9 +23414,16 @@ function stats(){
   if(ivl>=21)mature++;else if(c.reps)young++;
  });
  var since=addDaysKey(tk,-30);
+ /* Retention counts only first returns: the first presentation of a
+    card on a later day than it was introduced. Same-day requeues and
+    day-one introductions never inflate it. */
+ var firstEver={};
+ s.logs.forEach(function(l){
+  if(!firstEver[l.cardId]||l.day<firstEver[l.cardId])firstEver[l.cardId]=l.day});
+ var introduced=Object.keys(firstEver).length;
  var firstByDay={};
  s.logs.forEach(function(l){
-  if(l.day<since)return;
+  if(l.day<since||firstEver[l.cardId]>=l.day)return;
   var k=l.cardId+"|"+l.day;
   if(!firstByDay[k])firstByDay[k]=l;
  });
@@ -23292,8 +23432,9 @@ function stats(){
  var retention30=first.length?Math.round(100*pass/first.length):null;
  var oldest=first.length?first.map(function(l){return l.day}).sort()[0]:"";
  var span=oldest?diffDays(oldest,tk):0;
- var retentionLabel=span>=28?"remembered (30 days)"
-  :span>=7?"remembered (last "+(span+1)+" days)":"remembered so far";
+ var retentionLabel=span>=28?"remembered on return (30 days)"
+  :span>=7?"remembered on return (last "+(span+1)+" days)"
+  :"remembered on return so far";
  var forecast=[],d=nextWeekdayKey(tk);
  for(var i=0;i<7;i++){
   var day=d;
@@ -23305,14 +23446,14 @@ function stats(){
  }
  var modStats={};
  MODS.forEach(function(m){
-  var logs=s.logs.filter(function(l){return l.mod===m});
+  var logs=first.filter(function(l){return l.mod===m});
   modStats[m]={n:logs.length,
    pass:logs.length?Math.round(100*logs.filter(function(l){
     return l.grade>1}).length/logs.length):null};
  });
  return{total:s.cards.length,active:active.length,young:young,mature:mature,
   retention30:retention30,retentionLabel:retentionLabel,
-  reviews30:first.length,forecast:forecast,
+  reviews30:first.length,introduced:introduced,forecast:forecast,
   modStats:modStats,
   leeches:s.cards.filter(function(c){
    return c.lapses>=LEECH_LAPSES&&c.state!=="suspended"})};
@@ -23331,7 +23472,8 @@ function renderHome(){
   s.session.i<s.session.queue.length?s.session:null;
  var html='<div class="vd-head"><div><h2>단어</h2>'+
   '<p class="hint" style="margin:0">Words you met in the app, coming back '+
-  'on weekdays until you can say them. Missed days just pass — nothing piles up.</p></div></div>';
+  'on weekdays until you can say them. Missed days just pass — nothing piles up. '+
+  'Up to '+NEW_CAP+' new + '+REV_CAP+' reviews a weekday ('+PRES_CAP+' max).</p></div></div>';
  if(!plan.weekday){
   html+='<div class="vd-card"><h3>Weekends are free</h3>'+
    '<p>단어 returns on Monday. You can still browse, add and edit words below.</p></div>';
@@ -23369,7 +23511,9 @@ function renderHome(){
   "<span><b>"+st.young+"</b> young</span>"+
   "<span><b>"+st.mature+"</b> mature</span>"+
   (st.retention30!==null?"<span><b>"+st.retention30+
-   "%</b> "+st.retentionLabel+"</span>":"")+"</p>"+
+   "%</b> "+st.retentionLabel+"</span>"
+   :st.introduced?"<span><b>"+st.introduced+"</b> introduced · "+
+    "retention shows after first returns</span>":"")+"</p>"+
   '<div class="actions">'+
   '<button class="btn" type="button" data-vd="browse">Browse words</button>'+
   '<button class="btn" type="button" data-vd="add">Add a word</button>'+
@@ -23511,7 +23655,9 @@ function renderDone(){
   '<p class="vd-stats"><span><b>'+st.total+"</b> words</span>"+
   "<span><b>"+st.mature+"</b> mature</span>"+
   (st.retention30!==null?"<span><b>"+st.retention30+
-   "%</b> "+st.retentionLabel+"</span>":"")+"</p>"+
+   "%</b> "+st.retentionLabel+"</span>"
+   :st.introduced?"<span><b>"+st.introduced+"</b> introduced · "+
+    "retention shows after first returns</span>":"")+"</p>"+
   '<div class="actions"><button class="btn" type="button" data-vd="home">Back</button>'+
   '<button class="btn" type="button" data-vd="browse">Browse words</button></div></div>';
 }
@@ -23558,7 +23704,7 @@ function renderBrowse(){
   '<p class="hint" style="margin:0">'+s.cards.length+
   ' words. Search, edit, suspend or delete — deleting keeps a tombstone so sync does not bring it back.</p></div>'+
   '<button class="btn" type="button" data-vd="home">Back</button></div>'+
-  '<div class="vd-tools"><input id="vdSearch" type="search" placeholder="Search Korean, English, source, tag" value="'+
+  '<div class="vd-tools"><input id="vdSearch" type="search" autocomplete="off" placeholder="Search Korean, English, source, tag" value="'+
   esc(browseQuery)+'" aria-label="Search words">'+
   '<span class="seg" role="group" aria-label="Filter words">'+
   [["all","All"],["new","New"],["leech","Needs fixing"],["suspended","Suspended"]]
@@ -23748,7 +23894,7 @@ function wire(){
    var act=el.dataset.vd,card=currentCard();
    if(act==="start")startSession();
    else if(act==="home"){view="home";render()}
-   else if(act==="browse"){view="browse";render()}
+   else if(act==="browse"){enterBrowse();render()}
    else if(act==="add"){view="add";render()}
    else if(act==="candidates"){view="candidates";render()}
    else if(act==="reveal"){
@@ -23888,7 +24034,7 @@ function wire(){
    en:String(fd.get("en")||"").trim(),
    ex:String(fd.get("ex")||"").trim(),
    exEn:String(fd.get("exEn")||"").trim(),src:"manual",tags:["manual"]},false);
-  if(r.ok){view="browse";render()}
+  if(r.ok){enterBrowse();render()}
  };
  var editFormEl=$("vdEditForm");
  if(editFormEl)editFormEl.onsubmit=function(e){
@@ -23925,21 +24071,29 @@ function paintProgressStats(){
  }
  var st=stats();
  if(!st.total){
-  el.innerHTML="<h2>단어</h2><p class=\"hint\">No words yet. "+
+  el.innerHTML="<h2>단어 · app vocab drill</h2><p class=\"hint\">No words yet. "+
    "Practice → 단어 starts with words from your mistakes, 과제 and saved phrases.</p>";
   return;
  }
- el.innerHTML="<h2>단어</h2>"+
+ el.innerHTML="<h2>단어 · app vocab drill</h2>"+
   '<p class="vd-stats"><span><b>'+st.total+"</b> words</span>"+
   "<span><b>"+st.young+"</b> young</span>"+
   "<span><b>"+st.mature+"</b> mature</span>"+
   (st.retention30!==null?"<span><b>"+st.retention30+
    "%</b> "+st.retentionLabel+" ("+st.reviews30+
-   (st.reviews30===1?" first review":" first reviews")+")</span>":"")+
+   (st.reviews30===1?" first return":" first returns")+")</span>"
+   :st.introduced?"<span><b>"+st.introduced+"</b> introduced · "+
+    "retention shows after first returns</span>":"")+
   "</p>"+
-  '<p class="hint">Next weekdays, capped at '+REV_CAP+" reviews a day: "+
+  '<p class="hint">Next weekdays (today included; holidays count as '+
+  "weekdays here — missed days just move along, no debt), up to "+
+  REV_CAP+" reviews a day (plus up to "+NEW_CAP+" new = "+PRES_CAP+
+  " max): "+
   st.forecast.map(function(f){
-   return esc(f.day.slice(5))+" · "+f.n}).join(" · ")+"</p>"+
+   var d=parseKey(f.day);
+   var lbl=f.day===todayKey()?"Today":
+    d?d.toLocaleDateString([],{weekday:"short",day:"numeric",month:"short"}):f.day;
+   return esc(lbl)+" · "+f.n}).join(" · ")+"</p>"+
   '<p class="hint">Scheduling optimiser: '+
   (function(){var o=optimiserStatus();
    return o.optimised?("tuned from "+o.fsrs.reviews+
@@ -23947,7 +24101,7 @@ function paintProgressStats(){
     :o.unlocked?"unlocked — check in Practice → 단어"
     :("locked until "+OPT_MIN_REVIEWS+" reviews ("+o.reviews+" so far)")})()+
   "</p>"+
-  '<p class="hint">By type: '+MODS.map(function(m){
+  '<p class="hint">By type (first returns only): '+MODS.map(function(m){
    var ms=st.modStats[m];
    return MOD_LABEL[m]+" "+(ms.pass===null?"—":ms.pass+"%")+
     " ("+ms.n+")"}).join(" · ")+"</p>";
@@ -23970,12 +24124,40 @@ document.addEventListener("keydown",function(e){
   undoGrade();
  }
 });
+function openVocab(){
+ var nav=document.querySelector('[data-screen="practice"]');
+ if(nav)nav.click();
+ var tab=$("tab-vocab");
+ if(tab)tab.click();
+}
+function paintHomeLink(){
+ var card=$("opHomeCard");if(!card||$("vdHomeBtn"))return;
+ var row=card.querySelector(".op-home-row")||card;
+ var b=document.createElement("button");
+ b.type="button";b.className="btn";b.id="vdHomeBtn";
+ b.textContent="단어";
+ b.title="단어 — up to "+NEW_CAP+" new + "+REV_CAP+" reviews on weekdays";
+ b.onclick=openVocab;
+ row.appendChild(b);
+}
 function init(){
  state(); /* create/sanitize namespace early so backup carries it */
+ try{recoverFromSnapshots()}catch(e){}
+ browseQuery="";browseFilter="all";
  render();
+ paintHomeLink();
+ var grid=$("dashGrid");
+ if(grid&&window.MutationObserver)
+  new MutationObserver(function(){paintHomeLink()})
+   .observe(grid,{childList:true,subtree:true});
  var p=pane();
  if(p&&window.MutationObserver)
-  new MutationObserver(function(){if(!p.hidden)render()})
+  new MutationObserver(function(){
+   if(!p.hidden){
+    try{recoverFromSnapshots()}catch(e){}
+    if(view==="browse"&&Date.now()>browseKeep)enterBrowse();
+    render();
+   }})
    .observe(p,{attributes:true,attributeFilter:["hidden"]});
  var pg=$("pane-progress");
  if(pg&&window.MutationObserver){
@@ -24013,7 +24195,27 @@ window.__ksbVocab={state:state,render:render,start:startSession,
   defaults:function(){return W_DEFAULT.slice()},
   weights:function(){return W.slice()},
   preview:function(){return optPreview}},
- setView:function(v){view=v;render()},
+ setView:function(v){if(v==="browse")enterBrowse();else view=v;render()},
+ recover:recoverFromSnapshots,
+ searchWords:function(q){
+  q=String(q||"").trim().toLowerCase();if(!q)return[];
+  var out=[],seen={};
+  state().cards.forEach(function(c){
+   if(c.level==="B1"&&!b1Open())return;
+   if(c.ko.toLowerCase().indexOf(q)>=0||c.en.toLowerCase().indexOf(q)>=0){
+    seen[normKo(c.ko)]=1;out.push({ko:c.ko,en:c.en,inDeck:true})}});
+  var now=Date.now(),self=window.__ksbVocab.searchWords;
+  if(!self._c||now-self._at>5000){
+   self._c=candidates();self._at=now}
+  self._c.forEach(function(c){
+   if(seen[normKo(c.ko)])return;
+   if(c.ko.toLowerCase().indexOf(q)>=0||c.en.toLowerCase().indexOf(q)>=0)
+    out.push({ko:c.ko,en:c.en,inDeck:false})});
+  return out.slice(0,10);
+ },
+ search:function(ko){
+  enterBrowse();browseQuery=String(ko||"");browseKeep=Date.now()+2000;render();
+ },
  get view(){return view},get revealed(){return revealed}};
 if(document.readyState==="loading")
  document.addEventListener("DOMContentLoaded",init);
