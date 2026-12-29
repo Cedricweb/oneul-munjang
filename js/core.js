@@ -2216,7 +2216,7 @@ function renderProgress(){
  let calm="";
  try{
   const app=window.__ksbApp||{},m=app.ensureMeta?app.ensureMeta():(prog.meta||{}),lv=app.levelOf?app.levelOf(m.xp||0):{level:1};
-  calm=`<p class="pg-calm">${(window.__ksbStreakDisplay?window.__ksbStreakDisplay(m):m.streak.cur)}-day streak · XP Level ${lv.level} (${lv.into||0}/${lv.need||0} XP in this level)</p>`;
+  calm=`<p class="pg-calm">${(window.__ksbStreakDisplay?window.__ksbStreakDisplay(m):m.streak.cur)}-day daily streak · XP Level ${lv.level} (${lv.into||0}/${lv.need||0} XP in this level)</p>`;
  }catch(e){}
  let h=`<div class="pg-ring-card">
   <div class="pg-ring" role="progressbar" aria-label="A2 grammar mastery" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${ringPct}" aria-valuetext="${ringReady?ringPct+" percent, coverage "+cov+" of "+core.length+" topics":"Not enough answers yet"}">

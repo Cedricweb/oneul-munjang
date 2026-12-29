@@ -2694,7 +2694,7 @@ function renderRSSummary(box){
   <div class="summary-stats">
    <div><span class="bignum">+${RS.xp}</span><small>XP earned</small></div>
    <div><span class="bignum">Lv ${lv.level}</span><small>${lv.need-lv.into} XP to next</small></div>
-   <div><span class="bignum">${typeof streakDisplay==="function"?streakDisplay(m):m.streak.cur}</span><small>day streak</small></div>
+   <div><span class="bignum">${typeof streakDisplay==="function"?streakDisplay(m):m.streak.cur}</span><small>daily streak</small></div>
   </div>
   <div class="meter xp"><i style="width:${Math.round(lv.into/lv.need*100)}%"></i></div>
   ${missed.length?`<p class="hint" style="text-align:left"><b style="color:var(--text)">Watch out for:</b> ${esc([...new Set(missed.map(r=>r.label))].slice(0,2).join(" · "))} — it'll come back next time.</p>

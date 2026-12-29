@@ -316,7 +316,7 @@ function annivStatsHTML(yrs){
   var cleared=Math.max(0,Math.floor(+meta.mistakesCleared)||0);
   var rows=[["Study time",study],["Answers",ans.toLocaleString()],
    ["Accuracy",acc],
-   ["Streak",(window.__ksbStreakDisplay&&meta.streak?window.__ksbStreakDisplay(meta):0)+" days · best "+(streak.longest||0)],
+   ["Daily streak",(window.__ksbStreakDisplay&&meta.streak?window.__ksbStreakDisplay(meta):0)+" days · best "+(streak.longest||0)],
    ["과제 done",asg],["Mistakes cleared",cleared]];
   return '<dl class="anniv-stats">'+rows.map(function(r){
    return "<div><dt>"+r[0]+"</dt><dd>"+r[1]+"</dd></div>";}).join("")+"</dl>";

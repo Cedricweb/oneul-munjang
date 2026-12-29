@@ -2149,7 +2149,6 @@ function playKo(ko,rate,opts){
   if(stale())return;
   audioUnavailable=true;audioNote=audioFailNote(card,failed);
   if(opts.onFail)opts.onFail();
-  if(view!=="session")toast(audioNote);
   render();
  }
  try{
@@ -2494,6 +2493,8 @@ function renderDone(){
   (repeats?" · including "+repeats+
    (repeats===1?" repeat":" repeats"):"")+
   ". Words return on weekdays when you are about to forget them.</p>"+
+  '<p class="hint">Daily streak: '+(function(){try{var m=app().ensureMeta();return window.__ksbStreakDisplay?window.__ksbStreakDisplay(m):((m.streak||{}).cur||0)}catch(e){return 0}})()+
+  ' day(s). 단어 has no separate streak — finishing it counts toward your daily streak.</p>'+
   statsLine(st)+
   '<div class="actions">'+(state().journal&&state().journal.length?
    '<button class="btn" type="button" data-vd="undo">Undo last</button>':"")+
