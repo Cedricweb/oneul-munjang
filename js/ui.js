@@ -1416,9 +1416,11 @@ function play(ko,rate){
  try{
   if(!window.KoreanAudio)throw new Error("no audio");
   window.KoreanAudio.playText(ko.replace(/[.?]$/,""),rate,{
-   onEnd:function(){if(live()&&item.audioUnavailable){item.audioUnavailable=false;try{item.audioError=null}catch(e){};render()}},
-   onMissing:function(){if(live()){item.audioUnavailable=true;render()}},
-   onError:function(e){if(live()){item.audioError=
+   onEnd:function(){if(run===myRun&&item&&run.items[run.i]===item){
+     item.plays++;item.audioUnavailable=false;item.audioError=null;item.retryMsg=null;render()}},
+   onMissing:function(){if(run===myRun&&item&&run.items[run.i]===item){
+     item.audioUnavailable=true;item.audioError=null;render()}},
+   onError:function(e){if(run===myRun&&item&&run.items[run.i]===item){item.audioError=
     "Audio failed to play ("+String((e&&e.message)||e||"error")+
     "). This one will not count — tap Play to retry.";render()}}});
  }catch(e){if(live()){item.audioUnavailable=true;render()}}
@@ -1429,9 +1431,14 @@ function autoplay(item){
   var ka=window.KoreanAudio;if(!ka||!item||item.audioUnavailable)return;
   var cached=ka.isCached&&ka.isCached(item.bank.ko.replace(/[.?]$/,""));
   var engine=ka.getEngine?ka.getEngine():"builtin";
-  if(!cached&&!(engine==="builtin"&&ka.builtinAvailable&&ka.builtinAvailable()))return;
+  if(!cached&&!(engine==="builtin"&&ka.builtinAvailable&&ka.builtinAvailable())){
+   item.retryMsg=ka.has&&ka.has(item.bank.ko.replace(/[.?]$/,""))
+    ?"Tap Play to hear it."
+    :"No Korean voice is available in this browser, so this one will not count. Tap Play to retry.";
+   if(!ka.has||!ka.has(item.bank.ko.replace(/[.?]$/,"")))item.audioUnavailable=true;
+   render();return}
  }catch(e){return}
- item.plays++;play(item.bank.ko,0.9);
+ play(item.bank.ko,0.9);
 }
 function recheckAudio(){
  if(!run||run.finished)return;
@@ -1443,6 +1450,7 @@ function recheckAudio(){
 }
 var run=null,composer=null;
 function start(kind){
+ try{if(window.KoreanAudio)window.KoreanAudio.stop()}catch(e){}
  var items;
  if(kind==="daily")items=seededPick(todayKey());
  else{
@@ -1540,6 +1548,7 @@ function showAnswer(){
 }
 var lastAdvance=0;
 function next(){
+ try{if(window.KoreanAudio)window.KoreanAudio.stop()}catch(e){}
  var now=Date.now();if(now-lastAdvance<400)return;lastAdvance=now;
  if(!run||run.finished)return;
  if(run.i>=run.items.length-1){finishRun();return}
@@ -1633,8 +1642,8 @@ function render(){
    (app().hangulKeyboardHTML?app().hangulKeyboardHTML("dictKb"):"");
  }
  box.innerHTML=h+"</div>";
- $("dictPlay").onclick=function(){item.plays++;play(x.ko,0.9)};
- $("dictSlow").onclick=function(){item.plays++;play(x.ko,0.55)};
+ $("dictPlay").onclick=function(){play(x.ko,0.9)};
+ $("dictSlow").onclick=function(){play(x.ko,0.55)};
  var hint=$("dictHint");
  if(hint)hint.onclick=function(){item.hint=Math.min(2,item.hint+1);render()};
  var again=$("dictAgain");
@@ -1694,11 +1703,8 @@ function init(){
   new MutationObserver(function(){if(!pane.hidden)render()})
    .observe(pane,{attributes:true,attributeFilter:["hidden"]});
  window.addEventListener("ksb-voices-changed",recheckAudio);
- document.addEventListener("click",function(e){
-  var t=e.target.closest?e.target.closest("[data-tab]"):null;
-  if(t&&t.dataset.tab!=="dictation"){
-   try{if(window.KoreanAudio)window.KoreanAudio.stop()}catch(err){}}
- });
+ /* switchTab/showScreen stop audio on leave; stopping here would kill
+    the next tab autoplay (this handler runs after the tab handler). */
  document.addEventListener("visibilitychange",function(){
   if(document.hidden){try{if(window.KoreanAudio)window.KoreanAudio.stop()}catch(e){}}
   if(!document.hidden){paintHome();if(run&&run.date!==todayKey()&&!run.finished){
@@ -1739,8 +1745,9 @@ function todayKey(d){d=d||(window.__ksbNow?window.__ksbNow():new Date());
 function addDays(key,n){var d=new Date(key+"T12:00:00");d.setDate(d.getDate()+n);return todayKey(d)}
 function uid(){return "op-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8)}
 function normKo(s){return String(s||"").replace(/[\s.!?。…]+/g,"")}
-function speak(ko,rate){try{if(window.KoreanAudio)
- window.KoreanAudio.playText(String(ko||"").replace(/[.!?]+$/,""),rate==null?0.9:rate,{})}catch(e){}}
+function speak(ko,rate,opts){try{if(window.KoreanAudio)
+ return window.KoreanAudio.playText(String(ko||"").replace(/[.!?]+$/,""),rate==null?0.9:rate,opts||{})}catch(e){}
+ return Promise.resolve({ok:false})}
 function stopAudio(){try{if(window.KoreanAudio)window.KoreanAudio.stop()}catch(e){}
  try{if(app().micStopAll)app().micStopAll()}catch(e){}}
 
@@ -2270,10 +2277,17 @@ function renderShadow(preset){
   shadowTimer=setInterval(tick,1000)}
  function play(rate){var now=Date.now();
   if(shadow.lastPlayAt&&now-shadow.lastPlayAt<1200)return;
-  shadow.lastPlayAt=now;speak(it.ko,rate);shadow.reps++;
-  var r=$("opShadowReps");if(r)r.textContent=shadow.reps;
-  if(shadow.reps===3)renderShadowKeep();
-  startTimer()}
+  shadow.lastPlayAt=now;
+  var mine=shadow;
+  speak(it.ko,rate,{
+   onMissing:function(){toast("No Korean voice on this device yet — shadowing reps only count when audio plays. Install one in Settings.")},
+   onError:function(e){toast("Audio failed to play"+(e&&e.message?": "+e.message:"")+" — rep not counted.")}
+  }).then(function(res){
+   if(!res||!res.ok||shadow!==mine)return;
+   shadow.reps++;
+   var r=$("opShadowReps");if(r)r.textContent=shadow.reps;
+   if(shadow.reps===3)renderShadowKeep();
+   startTimer()})}
  function renderShadowKeep(){var keep=shadow;renderShadow();
   shadow=keep;var l=$("opShadowLeft");if(l)l.textContent=shadow.left+"s"}
  $("opShadowPlay").onclick=function(){play(0.9)};
@@ -3609,7 +3623,11 @@ function paint(){
   if(/Built-in Korean voice/.test(t)&&r.querySelector("#builtinVoice"))r.classList.toggle("engine-off",eng!=="builtin");
  });
  var tt=document.getElementById("ttsTest");
- if(tt&&eng==="builtin"&&window.KoreanAudio&&!KoreanAudio.builtinAvailable()){if(!tt.disabled)tt.disabled=true;if(tt.title!=="No Korean voice on this device yet")tt.title="No Korean voice on this device yet"}
+ if(tt&&window.KoreanAudio){
+  var canTest=KoreanAudio.has&&KoreanAudio.has("안녕하세요");
+  if(tt.disabled===!!canTest)tt.disabled=!canTest;
+  var title=canTest?"":"No Korean voice or Gemini key on this device yet";
+  if(tt.title!==title)tt.title=title}
  document.querySelectorAll("#courseRoot .fixit-btn").forEach(function(b){if(!b.closest(".example"))b.remove()});
  /* duplicate Build ghost when Continue is Build */
  var cont=document.querySelector(".continue-card");

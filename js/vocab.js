@@ -2157,10 +2157,12 @@ function playKo(ko,rate,opts){
    onMissing:function(){fail(false)},
    onError:function(){fail(true)}});
   if(pr&&pr.then)pr.then(function(res){
-   if(stale())return;
-   if(res&&res.ok){if(view!=="session"&&audioNote){audioNote="";audioUnavailable=false;render()}if(opts.onOk)opts.onOk()}
+   if(stale()||(res&&res.stopped))return;
+   if(res&&res.ok){
+    if(audioNote||audioUnavailable){audioNote="";audioUnavailable=false;render()}
+    if(opts.onOk)opts.onOk()}
    else if(!audioUnavailable)fail(false);
-  },function(){fail(true)});
+  },function(){if(!stale())fail(true)});
  }catch(e){fail(false)}
 }
 function maybeAutoplay(){
@@ -2852,7 +2854,11 @@ function wire(){
    else if(act==="candidates"){clearImportDraft();enterCandidates();render();scrollPaneTop()}
    else if(act==="reveal"){
     revealed=true;persistPresent();render();
-    if(card)playKo(card.ko,0.9);
+    if(card&&window.KoreanAudio&&
+     ((KoreanAudio.isCached&&KoreanAudio.isCached(card.ko.replace(/[.!?]+$/,"")))||
+      (KoreanAudio.getEngine&&KoreanAudio.getEngine()==="builtin"&&
+       KoreanAudio.builtinAvailable&&KoreanAudio.builtinAvailable())))
+     playKo(card.ko,0.9);
     var g=b.querySelector("[data-vd-grade='3']:not(:disabled)")||
      b.querySelector("[data-vd-grade]:not(:disabled)");
     if(g)g.focus({preventScroll:true});
@@ -3114,7 +3120,12 @@ document.addEventListener("keydown",function(e){
  if(e.metaKey||e.ctrlKey||e.altKey)return;
  var card=currentCard();if(!card)return;
  if((e.key===" "||e.key==="Enter")&&!revealed){
-  e.preventDefault();revealed=true;persistPresent();render();playKo(card.ko,0.9);
+  e.preventDefault();revealed=true;persistPresent();render();
+  if(window.KoreanAudio&&
+   ((KoreanAudio.isCached&&KoreanAudio.isCached(card.ko.replace(/[.!?]+$/,"")))||
+    (KoreanAudio.getEngine&&KoreanAudio.getEngine()==="builtin"&&
+     KoreanAudio.builtinAvailable&&KoreanAudio.builtinAvailable())))
+   playKo(card.ko,0.9);
   var g=pane().querySelector("[data-vd-grade='3']:not(:disabled)")||
    pane().querySelector("[data-vd-grade]:not(:disabled)");
   if(g)g.focus({preventScroll:true});
@@ -3124,14 +3135,24 @@ document.addEventListener("keydown",function(e){
   gradeCard(+e.key);
  }else if(e.key==="r"||e.key==="R"){
   if(!revealed&&currentMod(card)==="production"&&!hintUsed){
+   var cid=card.id;
    playKo(card.ko,0.9,{onOk:function(){
-    if(!revealed&&!hintUsed){hintUsed=true;persistPresent();render();
+    var c=currentCard();
+    if(c&&c.id===cid&&!revealed&&!hintUsed){hintUsed=true;persistPresent();render();
      toast("Hearing the answer counts as a hint — capped at Effort.")}}});
+   /* cap as soon as audio is known available, not only after it ends */
+   if(audioReady(card.ko)&&!revealed&&!hintUsed){
+    hintUsed=true;persistPresent();
+    toast("Hearing the answer counts as a hint — capped at Effort.")}
   }else playKo(card.ko,0.9);
  }else if(e.key==="u"||e.key==="U"){
   undoGrade();
  }
 });
+window.addEventListener("ksb-voices-changed",function(){
+ if(audioUnavailable&&window.KoreanAudio&&KoreanAudio.builtinAvailable&&
+  KoreanAudio.builtinAvailable()){
+  audioUnavailable=false;audioNote="";render()}});
 function openVocab(){
  var nav=document.querySelector('[data-screen="practice"]');
  if(nav)nav.click();
@@ -3188,7 +3209,9 @@ function init(){
     p.scrollTop=0;
     render();
    }else{
-    clearSr();stopAudio();
+    clearSr();
+    /* switchTab/showScreen already stopped audio; stopping in this async
+       observer would kill the next tab autoplay. */
     importText="";importPreview=null;micHeard="";audioNote="";optMsg="";optPreview=null;
    }})
    .observe(p,{attributes:true,attributeFilter:["hidden"]});
@@ -3208,7 +3231,7 @@ function init(){
   var t=e.target.closest?e.target.closest("[data-tab]"):null;
   if(t&&t.dataset.tab!=="vocab"){
    clearImportDraft();
-   try{if(window.KoreanAudio)window.KoreanAudio.stop()}catch(err){}}
+   /* switchTab/showScreen stop audio; stopping here kills next-tab autoplay */}
   /* Re-tapping 단어 while already in it returns to the landing. */
   var nav=e.target.closest?
    e.target.closest('[data-tab="vocab"],[data-vocab-nav]'):null;
