@@ -1434,7 +1434,7 @@ function autoplay(item){
   if(!cached&&!(ka.supertonicReady&&ka.supertonicReady())){
    item.retryMsg=ka.has&&ka.has(item.bank.ko.replace(/[.?]$/,""))
     ?"Tap Play to hear it."
-    :"No Korean voice yet — download the Supertonic voice in Settings. This one will not count.";
+    :"No Korean voice yet — download the Supertonic voice in Settings → Sound & motion → Download voice. This one will not count.";
    if(!ka.has||!ka.has(item.bank.ko.replace(/[.?]$/,"")))item.audioUnavailable=true;
    render();return}
  }catch(e){return}
@@ -1583,7 +1583,7 @@ function render(){
   box.innerHTML='<div class="qcard"><p class="rvlab">'+
    (run.kind==="daily"?"Today's dictation done":"Dictation done")+'</p>'+
    (run.counted===0
-    ?'<p class="rvbig">Not counted</p><p class="hint">No Korean voice was available, so today is not marked done. Download the Supertonic voice in Settings, then run it again.</p>'
+    ?'<p class="rvbig">Not counted</p><p class="hint">No Korean voice was available, so today is not marked done. Download the Supertonic voice in Settings → Sound & motion → Download voice, then run it again.</p>'
     :'<p class="rvbig">'+run.correct+" / "+run.counted+" correct</p>"+
      '<p class="hint">'+(run.xp?"+"+run.xp+" XP · ":"")+
      "Anything you missed is in Mistakes and will come back.</p>")+
@@ -1612,8 +1612,8 @@ function render(){
   (item.done?"":'<button class="btn ghost" id="dictHint" type="button">Hint</button>')+
   "</div>";
  if(item.audioUnavailable&&!item.done)
-  h+='<div class="fb bad dict-fb"><p>No Korean voice yet — download the Supertonic voice in Settings, '+
-   "so this one will not count. Install a Korean voice (Settings → Sound &amp; motion), "+
+  h+='<div class="fb bad dict-fb"><p>No Korean voice yet — download the Supertonic voice in Settings → Sound & motion → Download voice, '+
+   "so this one will not count. Or add a Gemini key in Settings, "+
    "or use the hint and type from the English.</p></div>";
  if(item.audioError&&!item.done)
   h+='<div class="fb bad dict-fb" data-dict-feedback="1"><p>'+esc(item.audioError)+"</p></div>";
@@ -2280,7 +2280,7 @@ function renderShadow(preset){
   shadow.lastPlayAt=now;
   var mine=shadow;
   speak(it.ko,rate,{
-   onMissing:function(){toast("No Korean voice yet — shadowing reps only count when audio plays. Download the Supertonic voice in Settings.")},
+   onMissing:function(){toast("No Korean voice yet — shadowing reps only count when audio plays. Download the Supertonic voice in Settings → Sound & motion → Download voice.")},
    onError:function(e){toast("Audio failed to play"+(e&&e.message?": "+e.message:"")+" — rep not counted.")}
   }).then(function(res){
    if(!res||!res.ok||shadow!==mine)return;
@@ -3626,8 +3626,12 @@ function paint(){
  if(tt&&window.KoreanAudio){
   var canTest=KoreanAudio.has&&KoreanAudio.has("안녕하세요");
   if(tt.disabled===!!canTest)tt.disabled=!canTest;
-  var title=canTest?"":"Download the Supertonic voice or add a Gemini key first";
-  if(tt.title!==title)tt.title=title}
+  var title=canTest?"":"Test disabled — tap Download voice above, or add a Gemini key first";
+  if(tt.title!==title)tt.title=title;
+  var out=document.getElementById("ttsTestOut");
+  if(out&&!canTest&&!/^Test disabled/.test(out.textContent||"")&&!/^Testing/.test(out.textContent||""))
+   out.textContent=title;
+  if(out&&canTest&&/^Test disabled/.test(out.textContent||""))out.textContent=""}
  document.querySelectorAll("#courseRoot .fixit-btn").forEach(function(b){if(!b.closest(".example"))b.remove()});
  /* duplicate Build ghost when Continue is Build */
  var cont=document.querySelector(".continue-card");

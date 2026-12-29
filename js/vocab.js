@@ -2125,18 +2125,18 @@ function audioReady(ko){
 function audioFailNote(card,failed){
  var mod=card?currentMod(card):"";
  if(view==="session"&&card&&!revealed&&mod==="listening")
-  return (failed?"Audio failed to play":"No Korean voice yet — download the Supertonic voice in Settings")+
+  return (failed?"Audio failed to play":"No Korean voice yet — download the Supertonic voice in Settings → Sound & motion → Download voice")+
    " — Show text will not count against you.";
  if(view==="session"&&card&&!revealed&&mod==="production")
-  return (failed?"Audio failed to play":"No Korean voice yet — download the Supertonic voice in Settings")+
+  return (failed?"Audio failed to play":"No Korean voice yet — download the Supertonic voice in Settings → Sound & motion → Download voice")+
    " — hearing the answer would count as a hint, so unavailable audio does not cap this grade.";
  if(view==="session"&&card&&!revealed&&mod==="recognition")
-  return (failed?"Audio failed to play":"No Korean voice yet — download the Supertonic voice in Settings")+
+  return (failed?"Audio failed to play":"No Korean voice yet — download the Supertonic voice in Settings → Sound & motion → Download voice")+
    " — you can still reveal and grade yourself.";
  if(view==="browse")
-  return (failed?"Audio failed to play":"No Korean voice yet — download the Supertonic voice in Settings")+
+  return (failed?"Audio failed to play":"No Korean voice yet — download the Supertonic voice in Settings → Sound & motion → Download voice")+
    " — the word and meaning are shown in Browse.";
- return (failed?"Audio failed to play":"No Korean voice yet — download the Supertonic voice in Settings")+
+ return (failed?"Audio failed to play":"No Korean voice yet — download the Supertonic voice in Settings → Sound & motion → Download voice")+
   " — everything else still works.";
 }
 function playKo(ko,rate,opts){
@@ -2175,8 +2175,7 @@ function maybeAutoplay(){
   var engine=ka.getEngine?ka.getEngine():"supertonic";
   if(!cached&&!(ka.supertonicReady&&ka.supertonicReady())){
    audioUnavailable=true;
-   audioNote="Tap Play to hear it. If there is no Korean voice, "+
-    "use Show text instead — it will not count against you.";
+   audioNote="Tap Play to hear it. No Korean voice yet — download the Supertonic voice in Settings → Sound & motion → Download voice, or use Show text instead — it will not count against you.";
    render();return;
   }
  }catch(e){return}

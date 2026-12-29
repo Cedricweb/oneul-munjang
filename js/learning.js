@@ -57,7 +57,7 @@ function playKo(text){
  }
  toastNoAudio();
 }
-function toastNoAudio(){if(window.toast)window.toast("No audio for that yet — the linked lesson has recordings.")}
+function toastNoAudio(){if(window.toast)window.toast("No Korean voice yet — download the Supertonic voice in Settings → Sound & motion → Download voice, or use the linked lesson recordings.")}
 function hearBtn(text,label){return `<button class="btn sm" type="button" data-course-hear="${E(text)}">▶ ${E(label||"Hear it")}</button>`}
 
 /* ---------- progress helpers ---------- */
@@ -1855,7 +1855,7 @@ function renderShadow(a){
   </div>`);
  wireHome();
  $id("asgShWatch").onclick=()=>{run.returnTo="shadow";run.step="watch2";renderRun()};
- $id("asgShSlow").onclick=()=>{if(window.KoreanAudio)KoreanAudio.playText(sh.ko,.55,{onMissing:()=>msg("Slow audio is not ready yet — use the segment replay, or say it slowly yourself."),onError:()=>msg("Slow audio failed — use the segment replay instead.")});else msg("Slow audio is unavailable — use the segment replay instead.")};
+ $id("asgShSlow").onclick=()=>{if(window.KoreanAudio)KoreanAudio.playText(sh.ko,.55,{onMissing:()=>msg("No Korean voice yet — download the Supertonic voice in Settings → Sound & motion → Download voice, or use the segment replay."),onError:()=>msg("Slow audio failed — use the segment replay instead.")});else msg("No Korean voice yet — download the Supertonic voice in Settings → Sound & motion → Download voice, or use the segment replay.")};
  $id("asgShCheck").onclick=()=>{const v=$id("asgShTyped").value.trim(),H=window.__ksbSpeaking;if(!H)return;const d=H.diff(v,[sh.ko]);$id("asgShDiff").innerHTML=H.diffHTML(d);H.record("assignment:"+a.id+":shadow",{...d,given:v});if(d.verdict!=="correct"&&window.logMiss)logMiss({type:"speak",feat:"skill:speak",ko:sh.ko,en:sh.en||"",wrong:v,note:d.explanation},false)};
  const svb=$id("asgShSave");if(svb)svb.onclick=()=>{if(window.__ksbSavePhrase)window.__ksbSavePhrase(sh.ko,sh.en||"",a.channel+" 과제");svb.textContent="Saved ✓";svb.disabled=true};
  const msg=t=>{const m=$id("asgShMsg");if(m)m.innerHTML=`<div class="asg-note warn">${E(t)}</div>`};

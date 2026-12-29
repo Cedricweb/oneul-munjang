@@ -547,7 +547,7 @@
     return refreshCached().then(function(){
      if(cachedKeys.has(cacheKey(t)))return viaGemini({noGenerate:true});
      if(getKey()&&navigator.onLine!==false)return viaGemini();
-     throw new Error("Supertonic voice not downloaded yet — download it in Settings → Sound & motion")})};
+     throw new Error("Supertonic voice not downloaded yet — download it in Settings → Sound & motion → Download voice")})};
   function succeed(res){
    if(res&&res.ok){if(opts.onEnd)opts.onEnd();return res}
    if(res&&res.stopped)return res;
@@ -565,6 +565,9 @@
      if(missing&&opts.onMissing)opts.onMissing([t],text);
      else if(opts.onError)opts.onError(err2);
      else if(opts.onMissing)opts.onMissing([t],text);
+     else if(missing&&!opts.silent&&global.toast&&Date.now()-(global.__ksbStPromptAt||0)>8000){
+      global.__ksbStPromptAt=Date.now();
+      global.toast("No Korean voice yet — download the Supertonic voice in Settings → Sound & motion → Download voice.")}
     if(!missing){status.lastError=String(err2&&err2.message||err2||"");setStatus("failed");
      status.failed=Math.max(1,failed.size);paintStatus()}
     return{ok:false,missing:[t],error:String(err2&&err2.message||err2)};
@@ -612,7 +615,7 @@
   getKey:getKey,setKey:function(k){stop();lsSet(KEY_LS,String(k||"").trim());failed.clear();lastPrepSig="";status.lastError="";setStatus("idle");refreshCached()},
   getVoice:getVoice,setVoice:function(v){if(VOICES.indexOf(v)>=0){stop();lsSet(VOICE_LS,v);failed.clear();lastPrepSig="";refreshCached()}},
   status:function(){return Object.assign({},status)},
-  test:function(){return playText("안녕하세요",0.9,{})},
+  test:function(){return playText("안녕하세요",0.9,{silent:true})},
   testSupertonic:function(){stop();var my=++token;
    return stGetClip("안녕하세요").then(function(clip){
     return playBytes(clip,"안녕하세요",0.9,{engine:"supertonic"},my)})},
@@ -1681,7 +1684,8 @@ function renderSettings(){
    <div class="seg" role="group" aria-label="Korean voice engine">
     <button type="button" data-engine="supertonic" aria-pressed="${window.KoreanAudio&&KoreanAudio.getEngine()==="supertonic"}">Supertonic</button>
     <button type="button" data-engine="gemini" aria-pressed="${window.KoreanAudio&&KoreanAudio.getEngine()==="gemini"}">Gemini</button></div></div>
-  <div class="setrow"><div class="sl"><b>Supertonic voice</b><small id="stStatus" role="status">${window.KoreanAudio&&KoreanAudio.supertonicReady()?"Downloaded — works offline.":"Not downloaded yet. Download once (~107 MB), then it works offline."}</small>
+  <div class="setrow"><div class="sl"><b>Supertonic voice</b><small id="stStatus" role="status">${window.KoreanAudio&&KoreanAudio.supertonicReady()?"Downloaded — works offline.":"Not downloaded yet. Tap Download voice once (~107 MB), then it works offline."}</small>
+   <small id="stPreviewNote">${window.KoreanAudio&&KoreanAudio.supertonicReady()?"Preview: pick F1 or F5, then use Test audio below.":"Preview is unavailable until the voice is downloaded — pick F1 or F5 now, tap Download voice, then use Test audio below."}</small>
    <small>Model: Supertonic 3 by Supertone Inc., int8 ONNX. Weights under the BigScience OpenRAIL-M licence — its use restrictions apply. Runtime: onnxruntime-web (MIT).</small></div>
    <div class="seg" role="group" aria-label="Supertonic voice">
     <button type="button" data-stvoice="F1" aria-pressed="${window.KoreanAudio&&KoreanAudio.supertonicVoice()==="F1"}">F1</button>
@@ -1696,7 +1700,7 @@ function renderSettings(){
   <div class="setrow"><div class="sl"><b>Gemini API key (optional)</b><small>Stored only in this browser. Never included in backups, snapshots or the app itself. Not needed for Supertonic. Without any available audio, listening questions do not count as wrong.</small></div>
    <input type="password" id="ttsKey" autocomplete="off" placeholder="${window.KoreanAudio&&KoreanAudio.getKey()?"Key saved":"Paste key"}" aria-label="Gemini API key">
    <button class="btn sm" id="ttsKeySave" type="button">Save key</button>
-   <button class="btn sm ghost" id="ttsKeyClear" type="button">Clear</button><button class="btn sm" id="ttsTest" type="button">Test audio</button><small id="ttsTestOut" role="status"></small></div>
+   <button class="btn sm ghost" id="ttsKeyClear" type="button">Clear</button><button class="btn sm" id="ttsTest" type="button" aria-describedby="ttsTestOut">Test audio</button><small id="ttsTestOut" role="status">${window.KoreanAudio&&KoreanAudio.has&&KoreanAudio.has("안녕하세요")?"":"Test disabled — tap Download voice above, or add a Gemini key first."}</small></div>
   <div class="setrow"><div class="sl"><b>Sound effects</b><small>Satisfying ticks, pops and level-ups. Never vibration.</small></div>${switchCtl("sound",SET.sound,"Sound effects")}</div>
    <div class="setrow"><div class="sl"><b>Sound volume</b><small>Tap a level to hear it.</small></div>
     ${segCtl("sfxVolume",[[0.25,"25%"],[0.5,"50%"],[0.75,"75%"],[1,"100%"]],sfxVolume())}</div>
@@ -1721,7 +1725,7 @@ function renderSettings(){
    <button class="btn sm" id="setTour" type="button">Tour</button>
    <button class="btn sm" id="setHelp" type="button">Shortcuts</button></div>
   <p class="hint">오늘의 문장 · your data stays in this browser; Korean audio uses the downloadable Supertonic voice (offline after download), with optional Gemini TTS as fallback. Listening uses a synthetic voice — not a human recording. Optional voice typing (🎤 Say it in Korean) uses your browser's speech service: in Chrome/Edge/Safari your audio is sent to Google/Microsoft/Apple to recognise, unless on-device Korean recognition is already available; it needs internet and the hosted app (https or localhost). This app records and stores nothing; typing stays offline.</p><details class="all"><summary>About the Korean voice</summary>
-  <p class="hint">Korean audio uses Supertonic 3 (voices F1/F5), downloaded once (~107 MB) in Settings and then unlimited and offline. Weights by Supertone Inc. under the BigScience OpenRAIL-M licence. Optional Gemini TTS (gemini-3.8-flash-tts) can be enabled in Settings as a fallback; its clips are cached in this browser (IndexedDB) and play offline.</p>
+  <p class="hint">Korean audio uses Supertonic 3 (voices F1/F5), downloaded once (~107 MB) in Settings → Sound & motion → Download voice and then unlimited and offline. Weights by Supertone Inc. under the BigScience OpenRAIL-M licence. Optional Gemini TTS (gemini-3.8-flash-tts) can be enabled in Settings as a fallback; its clips are cached in this browser (IndexedDB) and play offline.</p>
   
   <p class="hint">Voice: Supertonic F1/F5, chosen in Settings; Gemini TTS optional.</p></details>
    <details class="all"><summary>Sound effects credits</summary>
@@ -1734,7 +1738,7 @@ function renderSettings(){
   renderSettings();});
  $id("settingsBox").querySelectorAll("[data-stvoice]").forEach(b=>b.onclick=()=>{
   if(window.KoreanAudio)KoreanAudio.setSupertonicVoice(b.dataset.stvoice);
-  toast("Supertonic voice "+b.dataset.stvoice);renderSettings();});
+  toast(window.KoreanAudio&&KoreanAudio.supertonicReady()?"Supertonic voice "+b.dataset.stvoice+" — use Test audio below to preview":"Supertonic voice "+b.dataset.stvoice+" selected — preview after Download voice, then Test audio");renderSettings();});
  const _std=$id("stDownload"),_stc=$id("stCancel"),_stdel=$id("stDelete");
  const paintSt=st=>{const o=$id("stStatus");if(!o)return;
   if(st.state==="downloading"){o.textContent="Downloading voice… "+Math.round(st.done/1048576)+" / "+Math.round(st.total/1048576)+" MB ("+Math.round(100*st.done/st.total)+"%)";
@@ -1742,7 +1746,7 @@ function renderSettings(){
   else if(st.state==="ready"){o.textContent="Downloaded — works offline.";
    if(_stc)_stc.hidden=true;if(_std){_std.disabled=false;_std.textContent="Re-download"}
    if(_stdel)_stdel.hidden=false}
-  else{o.textContent=st.error||"Not downloaded yet. Download once (~107 MB), then it works offline.";
+  else{o.textContent=st.error||"Not downloaded yet. Tap Download voice once (~107 MB), then it works offline.";
    if(_stc)_stc.hidden=true;if(_std)_std.disabled=false;if(_stdel)_stdel.hidden=true}};
  if(window.KoreanAudio&&!window.__ksbStWired){window.__ksbStWired=true;
   window.addEventListener("ksb-supertonic-status",e=>{if(window.__ksbPaintSt)window.__ksbPaintSt(e.detail)})}
@@ -1767,7 +1771,7 @@ function renderSettings(){
    if(r&&r.ok)paint(r.engine==="gemini"?"Audio OK — Gemini clip played."+(eng==="supertonic"?" (Supertonic unavailable, Gemini fallback used.)":"")
     :"Audio OK — Supertonic voice played."+(eng==="gemini"?" (Gemini failed, Supertonic fallback used.)":""));
    else paint("Audio did not play"+(r&&r.error?": "+r.error:"")+
-    " — see the Korean voice hint above. Listening will not count as wrong.");
+    " — download the Supertonic voice in Settings → Sound & motion → Download voice, or add a Gemini key. Listening will not count as wrong.");
   }catch(e){paint(String((e&&e.friendly)||(e&&e.message)||e))}
   _tt.disabled=false;};
  $id("fs").addEventListener("input",e=>setFs(parseFloat(e.target.value)));

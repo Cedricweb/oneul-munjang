@@ -953,7 +953,7 @@ function speak(text,rate,opts){
   if(opts.onMissing)opts.onMissing();return Promise.resolve({ok:false})}
  return window.KoreanAudio.playText(text,rate==null?.9:rate,{
   onEnd:()=>{showAudioNote("");if(opts.onEnd)opts.onEnd()},
-  onMissing:()=>{showAudioNote("No Korean voice yet — download the Supertonic voice in Settings → Sound & motion, or add a Gemini key. Listening will not count as wrong.");
+  onMissing:()=>{showAudioNote("No Korean voice yet — download the Supertonic voice in Settings → Sound & motion → Download voice → Sound & motion → Download voice, or add a Gemini key. Listening will not count as wrong.");
    if(opts.onMissing)opts.onMissing()},
   onError:e=>{showAudioNote("Korean audio couldn't play here"+(e&&e.message?": "+e.message:"")+" — tap Play to try again. Listening will not count as wrong.");
    if(opts.onError)opts.onError(e)}
@@ -2352,7 +2352,7 @@ function playListen(q,rate){
  const autoOk=ka&&((ka.isCached&&ka.isCached(plainKo(q.ko)))||
   (ka.supertonicReady&&ka.supertonicReady()));
  if(rate&&rate.force!==true&&!autoOk){
-  if(q.audioUnavailable)showAudioNote("No Korean voice yet — download the Supertonic voice in Settings → Sound & motion. This one will not count.");
+  if(q.audioUnavailable)showAudioNote("No Korean voice yet — download the Supertonic voice in Settings → Sound & motion → Download voice → Sound & motion → Download voice. This one will not count.");
   else showAudioNote("Tap Play to hear it.");
   return;
  }
@@ -2370,7 +2370,7 @@ function renderListen(){
  const q=ls,done=q.answered!=null||q.ok!=null;
  let h=`<div class="qcard"><p class="qprompt">${q.mode==="pick"?"Listen, then choose the meaning.":"Listen, then type what you heard in Korean."}</p>
  <div class="actions"><button class="btn primary" type="button" data-lplay="1">Play</button><button class="btn" type="button" data-lplay="slow">Slow</button></div>`+
- (q.audioUnavailable&&!done?`<div class="fb bad"><p>Audio is unavailable on this device, so this one will not count. Tap Play to retry, or install a Korean voice in Settings.</p></div>`:"");
+ (q.audioUnavailable&&!done?`<div class="fb bad"><p>Audio is unavailable on this device, so this one will not count. Tap Play to retry, or download the Supertonic voice in Settings → Sound & motion → Download voice.</p></div>`:"");
  if(q.mode==="pick"){
   h+=`<div class="opts" role="group" aria-label="Answer choices">${q.choices.map((c,i)=>`<button type="button" class="opt${done&&!q.audioUnavailable?(c===q.en?" right":i===q.answered?" wrong":""):""}" data-lopt="${i}"${done?" disabled":""}><kbd>${i+1}</kbd>${esc(c)}</button>`).join("")}</div>`;
  }else if(!done){
