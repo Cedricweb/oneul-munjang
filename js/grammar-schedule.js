@@ -378,7 +378,7 @@ function renderEnd(){
  if(window.autoSnap)try{autoSnap("After Story Chain · "+st.title)}catch(e){}
  b.querySelector("#storyListen").onclick=()=>{
   const b64=st.custom?null:STORY_AUDIO[st.id];
-  if(!b64){if(window.KoreanAudio)window.KoreanAudio.playText(fullKo,.9,{onMissing:()=>{if(window.toast)toast("No built-in clip for this custom story")},onError:()=>{if(window.toast)toast("Audio couldn't play here")}});else if(window.toast)toast("No built-in clip for this story");return}
+  if(!b64){if(window.KoreanAudio)window.KoreanAudio.playText(fullKo,.9,{onMissing:()=>{if(window.toast)toast("No audio clip for this custom story")},onError:()=>{if(window.toast)toast("Audio couldn't play here")}});else if(window.toast)toast("No built-in clip for this story");return}
   try{
    if(audioEl){audioEl.pause()}
    audioEl=new Audio(""+b64);
@@ -880,7 +880,7 @@ function wireResult(){
  if(!checked)return;
  document.querySelectorAll("[data-diary-hear]").forEach(b=>b.onclick=()=>{
   const it=checked.items[+b.dataset.diaryHear];
-  if(it&&window.KoreanAudio)KoreanAudio.playText(it.ko.replace(/[.!?]$/,""),.9,{onMissing:()=>{if(window.toast)toast("No built-in clip for this sentence — read it aloud yourself.")}});
+  if(it&&window.KoreanAudio)KoreanAudio.playText(it.ko.replace(/[.!?]$/,""),.9,{onMissing:()=>{if(window.toast)toast("No audio clip for this sentence — read it aloud yourself.")}});
  });
  document.querySelectorAll("[data-diary-save]").forEach(b=>b.onclick=()=>{
   const it=checked.items[+b.dataset.diarySave];

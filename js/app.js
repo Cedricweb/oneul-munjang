@@ -17,42 +17,11 @@
  function getVoice(){var v=lsGet(VOICE_LS);return VOICES.indexOf(v)>=0?v:"Kore"}
  function clean(t){return String(t||"").replace(/\s+/g," ").trim()}
  function cacheKey(text,voice){return MODEL+"|"+(voice||getVoice())+"|"+clean(text).replace(/[.!?]+$/,"")}
- /* Built-in speechSynthesis is the default engine (Gemini free tier is
-    only ~10 generations/day). Gemini + cache stay as optional fallback. */
- function getEngine(){return lsGet(ENGINE_LS)==="gemini"?"gemini":"builtin"}
- function setEngine(v){stop();lsSet(ENGINE_LS,v==="gemini"?"gemini":"builtin");failed.clear();lastPrepSig="";setStatus("idle")}
- var voicesCache=[];
- function refreshVoices(){try{var vs=(global.speechSynthesis?speechSynthesis.getVoices():[])||[];
-   if(vs.length||!voicesCache.length)voicesCache=vs}catch(e){}return voicesCache}
- if(global.speechSynthesis){refreshVoices();
-  var onVoices=function(){refreshVoices();
-   try{global.dispatchEvent(new CustomEvent("ksb-voices-changed"))}catch(e){}};
-  try{if(speechSynthesis.addEventListener)speechSynthesis.addEventListener("voiceschanged",onVoices);
-  else speechSynthesis.onvoiceschanged=onVoices}catch(e){}}
- function koVoices(){return refreshVoices().filter(function(v){
-   return /^(ko|kor)([-_]|$)/i.test(v.lang||"")||
-    (!v.lang&&/korean|한국어|heami|yuna|injoon|sunhi/i.test(v.name||""))})}
- function voiceRank(v){
-  var n=String(v.name||""),lang=String(v.lang||"");
-  var score=/^(ko|kor)[-_]KR/i.test(lang)?100:/^ko$/i.test(lang)?85:/^(ko|kor)([-_]|$)/i.test(lang)?60:50;
-  if(/heami/i.test(n))score+=60;               /* Windows Korean voice */
-  else if(/microsoft/i.test(n))score+=50;      /* desktop Firefox/Windows */
-  else if(/samsung/i.test(n))score+=45;        /* Galaxy S24 */
-  else if(/google/i.test(n))score+=40;
-  if(v.localService)score+=45;                 /* offline beats remote brand */
-  if(v.default)score+=2;
-  return score;
- }
- function builtinVoice(){
-  var vs=koVoices();if(!vs.length)return null;
-  var saved=lsGet(BVOICE_LS);
-  var picked=saved?(vs.filter(function(v){return v.voiceURI===saved})[0]||
-   vs.filter(function(v){return v.name===saved})[0]):null;
-  if(picked)return picked;
-  return vs.slice().sort(function(a,b){return voiceRank(b)-voiceRank(a)})[0];
- }
- function builtinAvailable(){return !!(global.speechSynthesis&&global.SpeechSynthesisUtterance&&builtinVoice())}
- function has(text){return !!clean(text)&&(builtinAvailable()||cachedKeys.has(cacheKey(text))||(!!getKey()&&navigator.onLine!==false))}
+ /* Supertonic is the primary engine (downloadable, offline). Gemini
+    + cache stay as optional fallback. No device voice is used. */
+ function getEngine(){return lsGet(ENGINE_LS)==="gemini"?"gemini":"supertonic"}
+ function setEngine(v){stop();lsSet(ENGINE_LS,v==="gemini"?"gemini":"supertonic");failed.clear();lastPrepSig="";setStatus("idle")}
+ function has(text){return !!clean(text)&&(stReady()||cachedKeys.has(cacheKey(text))||cachedKeys.has(stCacheKey(text))||(!!getKey()&&navigator.onLine!==false))}
  function ensureAudio(){if(!audio){audio=new Audio();audio.preload="auto"}return audio}
  function setStatus(state){status.state=state;try{global.dispatchEvent(new CustomEvent("ksb-tts-status",{detail:Object.assign({},status)}))}catch(e){} paintStatus()}
  function paintStatus(){
@@ -256,7 +225,19 @@
  function prepare(texts){
   var uniq=[],seen={};
   (texts||[]).forEach(function(t){t=clean(t);if(t&&/[가-힣]/.test(t)&&!seen[t]){seen[t]=1;uniq.push(t)}});
-  if(getEngine()==="builtin")return Promise.resolve({ready:builtinAvailable()?uniq.length:0,failed:0});
+  if(getEngine()==="supertonic"){
+   if(!stReady())return Promise.resolve({ready:0,failed:0});
+   uniq=uniq.slice(0,3);status={state:"preparing",done:0,total:uniq.length,failed:0,lastError:""};setStatus("preparing");
+   var chain2=Promise.resolve();
+   uniq.forEach(function(t){chain2=chain2.then(function(){
+    return stGetClip(t).then(function(){status.done++},
+     function(err){status.done++;status.failed++;status.lastError=String(err&&err.message||err||"")})
+     .then(function(){setStatus("preparing")})})});
+   return chain2.then(function(){
+    setStatus(status.failed?"failed":"ready");
+    if(!status.failed)setTimeout(function(){if(status.state==="ready")setStatus("idle")},2500);
+    return{ready:status.total-status.failed,failed:status.failed}});
+  }
   if(!uniq.length||!getKey())return Promise.resolve({ready:0,failed:0});
   uniq=uniq.slice(0,3);status={state:"preparing",done:0,total:uniq.length,failed:0,lastError:""};setStatus("preparing");
   var chain=Promise.resolve();
@@ -279,10 +260,8 @@
  }
  function stop(){
   token++;
-  if(global.speechSynthesis)try{speechSynthesis.cancel()}catch(e){}
   if(audio){try{audio.pause();audio.removeAttribute("src");audio.load()}catch(e){}}
   if(activeClip){try{URL.revokeObjectURL(activeClip.url)}catch(e){}activeClip=null}
-  if(builtinSettle){var b=builtinSettle;builtinSettle=null;b()}
   if(settle){var s=settle;settle=null;s({ok:false,stopped:true})}
  }
  function playBytes(clip,t,rate,opts,my){
@@ -302,78 +281,273 @@
      if(res.ok&&opts.onEnd)opts.onEnd();
      if(!res.ok&&!res.stopped&&opts.onError)opts.onError(new Error(res.error||"playback"));
      resolve(res)}
-    el.onended=function(){finish({ok:true,engine:"gemini"})};
+    el.onended=function(){finish({ok:true,engine:opts.engine||"gemini"})};
     el.onerror=function(){if(my!==token)return;finish({ok:false,error:"playback"})};
     var pr=el.play();if(pr&&pr.catch)pr.catch(function(){
      if(my!==token)return;finish({ok:false,error:"playback"})});
    });
  }
- function speakBuiltin(t,rate,opts,my){
-  return new Promise(function(resolve,reject){
-   var v=builtinVoice();
-   if(!v||!global.speechSynthesis){var e=new Error("no-builtin-korean-voice");e.missing=true;reject(e);return}
-   /* chunk long text (sentence, then ~70 chars): Chrome can cut off
-      long utterances; a watchdog catches silent no-event failures so
-      fallback fires instead of hanging a graded listening item. */
-   var chunks=[];
-   (t.match(/[^.!?…]+[.!?…]*/g)||[t]).map(clean).filter(Boolean).forEach(function(sent){
-    while(sent.length>70){var cut=sent.lastIndexOf(" ",70);if(cut<20)cut=70;
-     chunks.push(sent.slice(0,cut).trim());sent=sent.slice(cut).trim()}
-    if(sent)chunks.push(sent)});
-   var i=0,done=false,refs=new Set(),watchdog=null;
-   builtinSettle=function(){
-    if(done)return;done=true;if(watchdog)clearTimeout(watchdog);
-    resolve({ok:false,stopped:true})};
-   function next(){
-    if(done)return;
-    if(my!==token){done=true;resolve({ok:false,stopped:true});return}
-    if(i>=chunks.length){done=true;builtinSettle=null;resolve({ok:true,engine:"builtin"});return}
-    var text=chunks[i++],u;
-    try{u=new SpeechSynthesisUtterance(text)}catch(e){
-     done=true;if(builtinSettle)builtinSettle=null;reject(e);return}
-    refs.add(u);
-    u.lang=/^(ko|kor)[-_]KR/i.test(v.lang||"")?"ko-KR":String(v.lang||"ko-KR").replace(/_/g,"-");
-    u.voice=v;
-    var r=(rate==null?0.9:rate)*(global.__ksbAudioSpeed?global.__ksbAudioSpeed():1);
-    u.rate=Math.min(1.3,Math.max(0.5,opts.rawRate?r:r/0.9));u.pitch=1;
-    watchdog=setTimeout(function(){
-     if(done)return;done=true;refs.delete(u);
-     if(my===token)try{speechSynthesis.cancel()}catch(e){}
-     if(builtinSettle)builtinSettle=null;
-     reject(new Error("built-in voice timed out"));
-    },Math.min(25000,Math.max(6000,4000+text.length*260/Math.max(0.5,u.rate))));
-    u.onend=function(){clearTimeout(watchdog);refs.delete(u);next()};
-    u.onerror=function(ev){
-     clearTimeout(watchdog);refs.delete(u);
-     if(done)return;
-     if(ev&&(ev.error==="interrupted"||ev.error==="canceled")&&my!==token){
-      done=true;resolve({ok:false,stopped:true});return}
-     done=true;builtinSettle=null;reject(new Error("built-in voice error: "+(ev&&ev.error||"unknown")))};
-    try{speechSynthesis.speak(u)}catch(e){clearTimeout(watchdog);if(!done){done=true;builtinSettle=null;reject(e)}}
-   }
-   /* defer first speak: cancel-then-speak same tick can drop in Chrome */
-   setTimeout(next,60);
+ /* ===== Supertonic 3 (optional downloadable voice, F1/F5) =====
+    int8 ONNX graphs fetched on explicit tap from a pinned Hugging Face
+    revision, SHA-256 verified, kept in CacheStorage for offline use.
+    Weights: Supertone Inc., BigScience OpenRAIL-M (use restrictions in
+    Attachment A apply); int8 quantization by safwan-o. Runtime:
+    onnxruntime-web 1.22.0 WASM from jsDelivr, also cached. No weights
+    are committed to the app repo. Generated clips reuse the IndexedDB
+    clip cache (model "supertonic-3-int8"). Gemini is the only
+    fallback; without the model, audio prompts to download it. */
+ var ST_REV="43b1caf218bced93b22f8e4dae830ae7553be8bb";
+ var ST_BASE="https://huggingface.co/safwan-o/supertonic-3-int8/resolve/"+ST_REV+"/";
+ var ST_ORT="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
+ var ST_FILES=[
+  {path:"onnx/duration_predictor.onnx",bytes:3700147,sha:"c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db"},
+  {path:"onnx/text_encoder.onnx",bytes:16257433,sha:"988d718862b322adb2d419dc69184ca092772a70cac583f018af6f46d388139e"},
+  {path:"onnx/vector_estimator.onnx",bytes:65623858,sha:"bd1856f03cebb9ef78b89e6f38daeb7fd0b4c2c4ee241aae2d5bab0424568c2a"},
+  {path:"onnx/vocoder.onnx",bytes:25743535,sha:"a43bad3d6538009c1e64f7e019b922084b59025b96163d949e46d6e34ecffbd5"},
+  {path:"onnx/tts.json",bytes:8253,sha:"42078d3aef1cd43ab43021f3c54f47d2d75ceb4e75f627f118890128b06a0d09"},
+  {path:"onnx/unicode_indexer.json",bytes:277676,sha:"9bf7346e43883a81f8645c81224f786d43c5b57f3641f6e7671a7d6c493cb24f"},
+  {path:"voice_styles/F1.json",bytes:292046,sha:"bbdec6ee00231c2c742ad05483df5334cab3b52fda3ba38e6a07059c4563dbc2"},
+  {path:"voice_styles/F5.json",bytes:291479,sha:"45966e73316415626cf41a7d1c6f3b4c70dbc1ba2bee5c1978ef0ce33244fc8d"}];
+ var ST_RUNTIME=["ort.min.js","ort-wasm-simd-threaded.mjs","ort-wasm-simd-threaded.wasm"];
+ var ST_TOTAL=ST_FILES.reduce(function(a,f){return a+f.bytes},0);
+ var ST_CACHE="ksb-supertonic-v1", ST_VOICE_LS="ksb_supertonic_voice", ST_READY_LS="ksb_supertonic_ready";
+ var stState={state:lsGet(ST_READY_LS)==="1"?"ready":"absent",done:0,total:ST_TOTAL,error:"",voice:stVoice()};
+ var stDl=null, stSessions=null, stIndexer=null, stStyles={}, stGenChain=Promise.resolve();
+ function stVoice(){var v=lsGet(ST_VOICE_LS);return v==="F5"?"F5":"F1"}
+ function stSetVoice(v){if(v==="F1"||v==="F5"){stop();lsSet(ST_VOICE_LS,v);stState.voice=v;stEmit()}}
+ function stEmit(){try{global.dispatchEvent(new CustomEvent("ksb-supertonic-status",{detail:Object.assign({},stState)}))}catch(e){}}
+ function stSet(state,error){stState.state=state;stState.error=error||"";stEmit()}
+ function stCacheKey(text,voice){return "supertonic-3-int8|"+(voice||stVoice())+"|"+clean(text).replace(/[.!?]+$/,"")}
+ function stReady(){return stState.state==="ready"}
+ function stSupported(){return !!(global.caches&&global.crypto&&crypto.subtle&&global.WebAssembly&&global.fetch)}
+ function stCheck(){ /* reconcile ready flag with actual cache contents */
+  if(!global.caches)return Promise.resolve(false);
+  return caches.open(ST_CACHE).then(function(c){
+   return Promise.all(ST_FILES.map(function(f){return c.match(f.path)}));
+  }).then(function(hits){
+   var ok=hits.every(Boolean);
+   lsSet(ST_READY_LS,ok?"1":"");
+   if(stState.state!=="downloading")stSet(ok?"ready":"absent");
+   return ok;
+  }).catch(function(){return false});
+ }
+ stCheck();
+ function sha256Hex(buf){return crypto.subtle.digest("SHA-256",buf).then(function(h){
+  return Array.from(new Uint8Array(h)).map(function(b){return b.toString(16).padStart(2,"0")}).join("")})}
+ function stFetch(url,signal,onChunk){
+  return fetch(url,{signal:signal}).then(function(res){
+   if(!res.ok)throw new Error("Download failed (HTTP "+res.status+") for "+url.split("/").pop());
+   if(!res.body||!res.body.getReader)return res.arrayBuffer();
+   var reader=res.body.getReader(),chunks=[],got=0;
+   function step(){return reader.read().then(function(r){
+    if(r.done){var out=new Uint8Array(got),o=0;
+     chunks.forEach(function(c){out.set(c,o);o+=c.length});return out.buffer}
+    chunks.push(r.value);got+=r.value.length;if(onChunk)onChunk(r.value.length);return step()})}
+   return step();
+  });
+ }
+ function stDownload(){
+  if(stDl)return stDl.promise;
+  if(!stSupported())return Promise.reject(new Error("This browser cannot store the voice model (needs CacheStorage + WebAssembly over https)."));
+  var ctl=typeof AbortController!=="undefined"?new AbortController():null;
+  stState.done=0;stSet("downloading");
+  var job={ctl:ctl};
+  job.promise=caches.open(ST_CACHE).then(function(cache){
+   var chain=Promise.resolve();
+   ST_FILES.forEach(function(f){
+    chain=chain.then(function(){
+     return cache.match(f.path).then(function(hit){
+      if(hit)return hit.arrayBuffer().then(function(buf){
+       return sha256Hex(buf).then(function(h){
+        if(h===f.sha){stState.done+=f.bytes;stEmit();return}
+        return cache.delete(f.path).then(function(){return fetchOne()})})});
+      return fetchOne();
+      function fetchOne(){
+       var before=stState.done;
+       return stFetch(ST_BASE+f.path,ctl?ctl.signal:undefined,function(n){
+        stState.done=before+n;stEmit()}).then(function(buf){
+        if(buf.byteLength!==f.bytes)throw new Error(f.path+" size mismatch — download discarded");
+        return sha256Hex(buf).then(function(h){
+         if(h!==f.sha)throw new Error(f.path+" checksum mismatch — download discarded");
+         stState.done=before+f.bytes;stEmit();
+         return cache.put(f.path,new Response(buf,{headers:{"Content-Type":"application/octet-stream"}}));
+        });
+       });
+      }
+     });
+    });
+   });
+   ST_RUNTIME.forEach(function(name){
+    chain=chain.then(function(){
+     return cache.match("runtime/"+name).then(function(hit){
+      if(hit)return;
+      return stFetch(ST_ORT+name,ctl?ctl.signal:undefined).then(function(buf){
+       return cache.put("runtime/"+name,new Response(buf))});
+     });
+    });
+   });
+   return chain;
+  }).then(function(){
+   lsSet(ST_READY_LS,"1");stState.done=ST_TOTAL;stSet("ready");stDl=null;return true;
+  }).catch(function(err){
+   stDl=null;
+   var cancelled=err&&(err.name==="AbortError"||err.cancelled);
+   stSet(cancelled?"absent":"error",cancelled?"Download cancelled. Partial files are kept and resumed next time.":
+    String(err&&err.message||err));
+   if(cancelled){var e=new Error("cancelled");e.cancelled=true;throw e}
+   throw err;
+  });
+  stDl=job;return job.promise;
+ }
+ function stCancelDownload(){if(stDl&&stDl.ctl)stDl.ctl.abort()}
+ function stDelete(){
+  stop();stSessions=null;stIndexer=null;stStyles={};
+  lsSet(ST_READY_LS,"");stState.done=0;stSet("absent");
+  if(global.caches)return caches.delete(ST_CACHE);
+  return Promise.resolve(false);
+ }
+ function stLoadRuntime(){
+  if(global.ort)return Promise.resolve(global.ort);
+  return caches.open(ST_CACHE).then(function(cache){
+   return Promise.all(ST_RUNTIME.map(function(n){return cache.match("runtime/"+n)}));
+  }).then(function(hits){
+   if(hits.some(function(h){return !h}))throw new Error("Supertonic runtime not downloaded yet");
+   return Promise.all(hits.map(function(h){return h.blob()}));
+  }).then(function(blobs){
+   var urls=blobs.map(function(b){return URL.createObjectURL(b)});
+   return new Promise(function(res,rej){
+    var s=document.createElement("script");s.src=urls[0];
+    s.onload=function(){
+     try{
+      global.ort.env.wasm.wasmPaths={mjs:urls[1],wasm:urls[2]};
+      global.ort.env.wasm.numThreads=1; /* Pages has no COOP/COEP for threads */
+      global.ort.env.wasm.simd=true;
+     }catch(e){}
+     res(global.ort)};
+    s.onerror=function(){rej(new Error("Could not load the Supertonic runtime"))};
+    document.head.appendChild(s);
+   });
+  });
+ }
+ function stLoad(){
+  if(stSessions)return Promise.resolve(stSessions);
+  if(!stReady())return Promise.reject(new Error("Supertonic voice not downloaded yet"));
+  return stLoadRuntime().then(function(ort){
+   return caches.open(ST_CACHE).then(function(cache){
+    return Promise.all(ST_FILES.map(function(f){
+     return cache.match(f.path).then(function(r){
+      if(!r)throw new Error("Supertonic file missing: "+f.path);
+      return r.arrayBuffer()});
+    }));
+   }).then(function(bufs){
+    var byPath={};ST_FILES.forEach(function(f,i){byPath[f.path]=bufs[i]});
+    stIndexer=JSON.parse(new TextDecoder().decode(byPath["onnx/unicode_indexer.json"]));
+    ["F1","F5"].forEach(function(v){
+     var j=JSON.parse(new TextDecoder().decode(byPath["voice_styles/"+v+".json"]));
+     stStyles[v]={ttl:Float32Array.from(j.style_ttl.data.flat(2)),dp:Float32Array.from(j.style_dp.data.flat(2))};
+    });
+    var opts={executionProviders:["wasm"],graphOptimizationLevel:"all"};
+    return Promise.all([
+     ort.InferenceSession.create(byPath["onnx/duration_predictor.onnx"],opts),
+     ort.InferenceSession.create(byPath["onnx/text_encoder.onnx"],opts),
+     ort.InferenceSession.create(byPath["onnx/vector_estimator.onnx"],opts),
+     ort.InferenceSession.create(byPath["onnx/vocoder.onnx"],opts)
+    ]).then(function(s){
+     stSessions={ort:ort,dp:s[0],enc:s[1],vec:s[2],voc:s[3]};
+     return stSessions;
+    });
+   });
+  }).catch(function(err){stSessions=null;throw err});
+ }
+ function stGauss(){var u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+ function stWav(samples,rate){
+  var n=samples.length,wav=new Uint8Array(44+n*2),dv=new DataView(wav.buffer);
+  function wstr(o,t){for(var i=0;i<t.length;i++)wav[o+i]=t.charCodeAt(i)}
+  wstr(0,"RIFF");dv.setUint32(4,36+n*2,true);wstr(8,"WAVEfmt ");dv.setUint32(16,16,true);
+  dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,rate,true);
+  dv.setUint32(28,rate*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);
+  wstr(36,"data");dv.setUint32(40,n*2,true);
+  for(var i=0;i<n;i++){var s=Math.max(-1,Math.min(1,samples[i]));
+   dv.setInt16(44+i*2,Math.round(s*32767),true)}
+  return wav;
+ }
+ function stSynthesize(text,voice){
+  /* Serialised: one utterance at a time (WASM single thread). */
+  var run=function(){return stLoad().then(function(S){
+   var ort=S.ort,style=stStyles[voice||stVoice()];
+   var t="<ko>"+clean(text).normalize("NFKD")+"</ko>";
+   if(!/[.!?…]$/.test(clean(text)))t="<ko>"+clean(text).normalize("NFKD")+".</ko>";
+   var ids=[];
+   for(var ch of t){var cp=ch.codePointAt(0);
+    var id=cp<65536?stIndexer[cp]:-1;ids.push(id>=0?id:stIndexer[32])}
+   var textIds=new ort.Tensor("int64",BigInt64Array.from(ids.map(BigInt)),[1,ids.length]);
+   var textMask=new ort.Tensor("float32",new Float32Array(ids.length).fill(1),[1,1,ids.length]);
+   var styleDp=new ort.Tensor("float32",style.dp,[1,8,16]);
+   var styleTtl=new ort.Tensor("float32",style.ttl,[1,50,256]);
+   return S.dp.run({text_ids:textIds,style_dp:styleDp,text_mask:textMask}).then(function(dpOut){
+    var dur=dpOut[Object.keys(dpOut)[0]].data[0]/1.05;
+    return S.enc.run({text_ids:textIds,style_ttl:styleTtl,text_mask:textMask}).then(function(encOut){
+     var textEmb=encOut[Object.keys(encOut)[0]];
+     var rate=44100,chunk=512*6,latentLen=Math.max(1,Math.ceil(dur*rate/chunk));
+     var latent=new Float32Array(144*latentLen);
+     for(var i=0;i<latent.length;i++)latent[i]=stGauss();
+     var latentMask=new ort.Tensor("float32",new Float32Array(latentLen).fill(1),[1,1,latentLen]);
+     var steps=8,chain=Promise.resolve(),xt=latent;
+     var stepFn=function(step){return function(){
+      return S.vec.run({
+       noisy_latent:new ort.Tensor("float32",xt,[1,144,latentLen]),
+       text_emb:textEmb,style_ttl:styleTtl,text_mask:textMask,latent_mask:latentMask,
+       current_step:new ort.Tensor("float32",Float32Array.of(step),[1]),
+       total_step:new ort.Tensor("float32",Float32Array.of(steps),[1])
+      }).then(function(out){xt=out[Object.keys(out)[0]].data})}};
+     for(var s2=0;s2<steps;s2++)chain=chain.then(stepFn(s2));
+     return chain.then(function(){
+      return S.voc.run({latent:new ort.Tensor("float32",xt,[1,144,latentLen])});
+     }).then(function(vocOut){
+      var wav=vocOut[Object.keys(vocOut)[0]].data;
+      var keep=Math.min(wav.length,Math.floor(dur*rate));
+      return{bytes:stWav(wav.subarray(0,keep),rate),mime:"audio/wav",duration:dur};
+     });
+    });
+   });
+  })};
+  var p=stGenChain.then(run,run);
+  stGenChain=p.catch(function(){});
+  return p;
+ }
+ function stGetClip(text){
+  var t=clean(text),k=stCacheKey(t);
+  return idbGet(k).then(function(hit){
+   if(validClip(hit)){cachedKeys.add(k);
+    return{bytes:clipBytes(hit),mime:hit.mime||"audio/wav",at:hit.at}}
+   return stSynthesize(t).then(function(p){
+    return idbPut(k,{bytes:p.bytes,mime:p.mime,at:Date.now(),model:"supertonic-3-int8",voice:stVoice()})
+     .then(function(){cachedKeys.add(k)},function(){})
+     .then(function(){return p});
+   });
   });
  }
  function playText(text,rate,opts){
   opts=opts||{};stop();var my=++token,t=clean(text);
   if(!t){if(opts.onMissing)opts.onMissing([],text);return Promise.resolve({ok:false,missing:[]})}
   var attemptOpts={rawRate:opts.rawRate};
-  var viaBuiltin=function(){return speakBuiltin(t,rate,attemptOpts,my)};
+  var viaSupertonic=function(){
+    return stGetClip(t).then(function(clip){
+     return playBytes(clip,t,rate,Object.assign({},attemptOpts,{engine:"supertonic"}),my)})};
   var viaGemini=function(genOpts){
     return enqueue(t,true,genOpts).then(function(clip){
      return playBytes(clip,t,rate,attemptOpts,my).then(function(res){
       if(!res.ok&&!res.stopped)idbDelete(cacheKey(t)).catch(function(){});
       return res})})};
-   var first=getEngine()==="gemini"?function(){return viaGemini()}:viaBuiltin;
-   /* Built-in mode: cached clip fallback; Gemini generation only when
-      there is no Korean voice at all (explicit Play, never autoplay).
-      Gemini mode may fall back to the built-in voice. */
-  var second=getEngine()==="gemini"?viaBuiltin:function(){
+   var first=getEngine()==="gemini"?function(){return viaGemini()}:viaSupertonic;
+   /* Supertonic is primary; Gemini (cached or key) is the only fallback,
+      and vice versa in Gemini mode. No device voice is ever used. */
+  var second=getEngine()==="gemini"?viaSupertonic:function(){
     return refreshCached().then(function(){
-     if(cachedKeys.has(cacheKey(t)))return viaGemini({noGenerate:builtinAvailable()});
-     if(!builtinAvailable()&&getKey()&&navigator.onLine!==false)return viaGemini();
-     throw new Error("built-in voice unavailable")})};
+     if(cachedKeys.has(cacheKey(t)))return viaGemini({noGenerate:true});
+     if(getKey()&&navigator.onLine!==false)return viaGemini();
+     throw new Error("Supertonic voice not downloaded yet — download it in Settings → Sound & motion")})};
   function succeed(res){
    if(res&&res.ok){if(opts.onEnd)opts.onEnd();return res}
    if(res&&res.stopped)return res;
@@ -384,11 +558,10 @@
    return second().then(function(res){
      var out=succeed(res);failed.delete(t);return out;
     }).catch(function(err2){
-     if(err&&err.message&&err2&&err2.message==="built-in voice unavailable")err2=err;
+     if(err&&err.message&&/not downloaded/.test(err2&&err2.message||""))err2=err;
     if(my!==token||(err2&&err2.cancelled))return{ok:false,stopped:true};
     /* Audio truly unavailable: onMissing so listening never counts wrong. */
-     var missing=!builtinAvailable()&&!cachedKeys.has(cacheKey(t))&&
-      (getEngine()!=="gemini"||!getKey());
+     var missing=!stReady()&&!cachedKeys.has(cacheKey(t))&&!cachedKeys.has(stCacheKey(t))&&!getKey();
      if(missing&&opts.onMissing)opts.onMissing([t],text);
      else if(opts.onError)opts.onError(err2);
      else if(opts.onMissing)opts.onMissing([t],text);
@@ -409,8 +582,9 @@
  /* Prepare visible Korean when a lesson/assignment screen opens. */
  var prepTimer=null,lastPrepSig="";
  function collectVisible(){
-  if(getEngine()==="builtin")return;
-  if(!getKey()||!global.document)return;
+  if(getEngine()==="supertonic"&&!stReady())return;
+  if(getEngine()==="gemini"&&!getKey())return;
+  if(!global.document)return;
   if(!document.querySelector(".course-wrap,.asg-wrap"))return; /* lesson/assignment open only */
   var texts=[];
   document.querySelectorAll('[lang="ko"],[data-speak],[data-asg-hear],[data-course-hear]').forEach(function(el){
@@ -427,7 +601,8 @@
   else document.addEventListener("DOMContentLoaded",function(){mo.observe(document.body,{childList:true,subtree:true})});
  }
  global.KoreanAudio={playText:playText,playClip:playClip,stop:stop,has:has,prepare:prepare,retryFailed:retryFailed,
-  enqueue:enqueue,cacheKeyFor:function(t){return cacheKey(t)},isCached:function(t){return cachedKeys.has(cacheKey(t))},
+  enqueue:enqueue,cacheKeyFor:function(t){return cacheKey(t)},
+  isCached:function(t){return cachedKeys.has(cacheKey(t))||cachedKeys.has(stCacheKey(t))},
   cacheList:idbList,cacheDelete:idbDelete,cacheClear:idbClear,cachePutMany:idbPutMany,
   cacheGet:function(k){return idbGet(k).then(function(v){return validClip(v)?{bytes:clipBytes(v),mime:v.mime||"audio/wav",at:v.at}:null})},
   refreshCached:refreshCached,parseCacheKey:parseCacheKey,validClip:validClip,
@@ -438,21 +613,18 @@
   getVoice:getVoice,setVoice:function(v){if(VOICES.indexOf(v)>=0){stop();lsSet(VOICE_LS,v);failed.clear();lastPrepSig="";refreshCached()}},
   status:function(){return Object.assign({},status)},
   test:function(){return playText("안녕하세요",0.9,{})},
-  testBuiltin:function(){stop();return speakBuiltin("안녕하세요",0.9,{},++token)},
+  testSupertonic:function(){stop();var my=++token;
+   return stGetClip("안녕하세요").then(function(clip){
+    return playBytes(clip,"안녕하세요",0.9,{engine:"supertonic"},my)})},
   testGemini:function(){stop();var my=++token;
    return enqueue("안녕하세요",true).then(function(clip){
     return playBytes(clip,"안녕하세요",0.9,{},my)})},
-  getEngine:getEngine,setEngine:setEngine,builtinAvailable:builtinAvailable,
-  builtinVoice:function(){var v=builtinVoice();return v?{name:v.name,lang:v.lang,voiceURI:v.voiceURI}:null},
-  builtinVoices:function(){var seen={},out=[];
-   koVoices().slice().sort(function(a,b){return voiceRank(b)-voiceRank(a)}).forEach(function(v){
-    var k=(v.voiceURI||"")+"|"+(v.name||"")+"|"+(v.lang||"");
-    if(seen[k])return;seen[k]=1;
-    out.push({name:v.name,lang:v.lang,voiceURI:v.voiceURI,localService:!!v.localService})});
-   return out},
-  getBuiltinVoice:function(){return lsGet(BVOICE_LS)},
-  setBuiltinVoice:function(id){stop();lsSet(BVOICE_LS,String(id||""))},
-  refreshVoices:refreshVoices,
+  getEngine:getEngine,setEngine:setEngine,
+  supertonicReady:stReady,supertonicStatus:function(){return Object.assign({},stState)},
+  supertonicVoice:stVoice,setSupertonicVoice:stSetVoice,
+  supertonicDownload:stDownload,supertonicCancel:stCancelDownload,
+  supertonicDelete:stDelete,supertonicCheck:stCheck,
+  supertonicSupported:stSupported,supertonicTotal:ST_TOTAL,
   get element(){return ensureAudio()}};
 })(typeof window!=="undefined"?window:globalThis);
 
@@ -1505,23 +1677,23 @@ function renderSettings(){
    ${segCtl("level",[["polite","Polite 해요"],["casual","Casual 반말"],["formal","Formal 합니다"]],st.level)}</div>
  </div>
  <div class="card setgroup"><h2>Sound & motion</h2>
-  <div class="setrow"><div class="sl"><b>Korean voice</b><small>Built-in uses your device's Korean voice — free, unlimited, works offline, no key. Gemini is an optional fallback (free tier is only about 10 generations a day); cached Gemini clips still play.</small></div>
+  <div class="setrow"><div class="sl"><b>Korean voice</b><small>Supertonic 3 runs on this device (voices F1/F5) after a one-time ~107 MB download, then works offline. Gemini is an optional fallback (free tier is only about 10 generations a day); cached clips still play. No device voice is used.</small></div>
    <div class="seg" role="group" aria-label="Korean voice engine">
-    <button type="button" data-engine="builtin" aria-pressed="${window.KoreanAudio&&KoreanAudio.getEngine()==="builtin"}">Built-in</button>
+    <button type="button" data-engine="supertonic" aria-pressed="${window.KoreanAudio&&KoreanAudio.getEngine()==="supertonic"}">Supertonic</button>
     <button type="button" data-engine="gemini" aria-pressed="${window.KoreanAudio&&KoreanAudio.getEngine()==="gemini"}">Gemini</button></div></div>
-  <div class="setrow"><div class="sl"><b>Built-in Korean voice</b><small>${window.KoreanAudio&&KoreanAudio.builtinAvailable()
-    ?"Found: "+esc(KoreanAudio.builtinVoice().name)+" ("+esc(KoreanAudio.builtinVoice().lang)+"). On Windows/Firefox the Microsoft Korean voice (Heami) is preferred automatically."
-    :"No Korean voice found on this device yet. Windows: Settings → Time &amp; language → Language &amp; region → add 한국어, then Speech → add Korean text-to-speech (Heami), and restart Firefox. Galaxy: Settings → General management → Text-to-speech → install Korean. Until then, Gemini/cached clips are used if available, and listening never counts as wrong."}</small></div>
-   <select id="builtinVoice" aria-label="Built-in Korean voice" ${window.KoreanAudio&&KoreanAudio.builtinVoices().length?"":"disabled"}>
-    <option value="">Auto (best Korean voice)</option>
-    ${window.KoreanAudio&&KoreanAudio.getBuiltinVoice()&&!KoreanAudio.builtinVoices().some(v=>(v.voiceURI||v.name)===KoreanAudio.getBuiltinVoice()||v.name===KoreanAudio.getBuiltinVoice())?'<option value="'+esc(KoreanAudio.getBuiltinVoice())+'" selected disabled>Saved voice unavailable on this device</option>':""}
-    ${(window.KoreanAudio?KoreanAudio.builtinVoices():[]).map(v=>`<option value="${esc(v.voiceURI||v.name)}"${window.KoreanAudio.getBuiltinVoice()===(v.voiceURI||v.name)?" selected":""}>${esc(v.name)} (${esc(v.lang)}${v.localService?", local":", online"})</option>`).join("")}
-   </select></div>
-  <div class="setrow"><div class="sl"><b>Korean voice speed</b><small>Applies to the built-in voice and Gemini clips. Slow buttons stay slower. 과제 YouTube speed is separate.</small></div>
+  <div class="setrow"><div class="sl"><b>Supertonic voice</b><small id="stStatus" role="status">${window.KoreanAudio&&KoreanAudio.supertonicReady()?"Downloaded — works offline.":"Not downloaded yet. Download once (~107 MB), then it works offline."}</small>
+   <small>Model: Supertonic 3 by Supertone Inc., int8 ONNX. Weights under the BigScience OpenRAIL-M licence — its use restrictions apply. Runtime: onnxruntime-web (MIT).</small></div>
+   <div class="seg" role="group" aria-label="Supertonic voice">
+    <button type="button" data-stvoice="F1" aria-pressed="${window.KoreanAudio&&KoreanAudio.supertonicVoice()==="F1"}">F1</button>
+    <button type="button" data-stvoice="F5" aria-pressed="${window.KoreanAudio&&KoreanAudio.supertonicVoice()==="F5"}">F5</button></div>
+   <button class="btn sm primary" id="stDownload" type="button">${window.KoreanAudio&&KoreanAudio.supertonicReady()?"Re-download":"Download voice"}</button>
+   <button class="btn sm ghost" id="stCancel" type="button" hidden>Cancel</button>
+   <button class="btn sm ghost danger" id="stDelete" type="button" ${window.KoreanAudio&&KoreanAudio.supertonicReady()?"":"hidden"}>Delete model</button></div>
+  <div class="setrow"><div class="sl"><b>Korean voice speed</b><small>Applies to Supertonic and Gemini clips. Slow buttons stay slower. 과제 YouTube speed is separate.</small></div>
    ${segCtl("audioSpeed",[[0.75,"0.75×"],[0.9,"0.9×"],[1,"1×"],[1.2,"1.2×"]],window.__ksbAudioSpeed())}</div>
   <div class="setrow"><div class="sl"><b>Gemini TTS voice (optional)</b><small>Model gemini-3.8-flash-tts. Only used in Gemini mode or as fallback. Generated clips are cached in this browser and keep working offline.</small></div>
    <select id="ttsVoice" aria-label="Gemini TTS voice">${(window.KoreanAudio?KoreanAudio.voices:["Kore"]).map(v=>`<option value="${v}"${window.KoreanAudio&&KoreanAudio.getVoice()===v?" selected":""}>${v}</option>`).join("")}</select></div>
-  <div class="setrow"><div class="sl"><b>Gemini API key (optional)</b><small>Stored only in this browser. Never included in backups, snapshots or the app itself. Not needed for the built-in voice. Without any available audio, listening questions do not count as wrong.</small></div>
+  <div class="setrow"><div class="sl"><b>Gemini API key (optional)</b><small>Stored only in this browser. Never included in backups, snapshots or the app itself. Not needed for Supertonic. Without any available audio, listening questions do not count as wrong.</small></div>
    <input type="password" id="ttsKey" autocomplete="off" placeholder="${window.KoreanAudio&&KoreanAudio.getKey()?"Key saved":"Paste key"}" aria-label="Gemini API key">
    <button class="btn sm" id="ttsKeySave" type="button">Save key</button>
    <button class="btn sm ghost" id="ttsKeyClear" type="button">Clear</button><button class="btn sm" id="ttsTest" type="button">Test audio</button><small id="ttsTestOut" role="status"></small></div>
@@ -1548,24 +1720,41 @@ function renderSettings(){
   <div class="setrow"><div class="sl"><b>Tour & shortcuts</b><small>Quick refresher, any time.</small></div>
    <button class="btn sm" id="setTour" type="button">Tour</button>
    <button class="btn sm" id="setHelp" type="button">Shortcuts</button></div>
-  <p class="hint">오늘의 문장 · your data stays in this browser; Korean audio uses your device's built-in voice by default (free, offline), with optional Gemini TTS as fallback. Listening uses a synthetic voice — not a human recording. Optional voice typing (🎤 Say it in Korean) uses your browser's speech service: in Chrome/Edge/Safari your audio is sent to Google/Microsoft/Apple to recognise, unless on-device Korean recognition is already available; it needs internet and the hosted app (https or localhost). This app records and stores nothing; typing stays offline.</p><details class="all"><summary>About the Korean voice</summary>
-  <p class="hint">By default Korean audio uses your device's built-in text-to-speech Korean voice (for example Microsoft Heami on Windows, Samsung/Google Korean on Galaxy) — unlimited and offline. Optional Gemini TTS (gemini-3.8-flash-tts) can be enabled in Settings as a fallback; its clips are cached in this browser (IndexedDB) and play offline.</p>
+  <p class="hint">오늘의 문장 · your data stays in this browser; Korean audio uses the downloadable Supertonic voice (offline after download), with optional Gemini TTS as fallback. Listening uses a synthetic voice — not a human recording. Optional voice typing (🎤 Say it in Korean) uses your browser's speech service: in Chrome/Edge/Safari your audio is sent to Google/Microsoft/Apple to recognise, unless on-device Korean recognition is already available; it needs internet and the hosted app (https or localhost). This app records and stores nothing; typing stays offline.</p><details class="all"><summary>About the Korean voice</summary>
+  <p class="hint">Korean audio uses Supertonic 3 (voices F1/F5), downloaded once (~107 MB) in Settings and then unlimited and offline. Weights by Supertone Inc. under the BigScience OpenRAIL-M licence. Optional Gemini TTS (gemini-3.8-flash-tts) can be enabled in Settings as a fallback; its clips are cached in this browser (IndexedDB) and play offline.</p>
   
-  <p class="hint">Voice: built-in device voice by default, chosen in Settings; Gemini TTS optional.</p></details>
+  <p class="hint">Voice: Supertonic F1/F5, chosen in Settings; Gemini TTS optional.</p></details>
    <details class="all"><summary>Sound effects credits</summary>
    <p class="hint">Correct tick: “Score tick, synth (Dice and Board Game UI Sounds)” by packsmithy (freesound.org/people/packsmithy/sounds/879252), CC BY 4.0. Level-up: “Level Up 03” by mokasza (freesound.org/people/mokasza/sounds/810755), CC BY 4.0. Wrong: “ui-mistake.wav” by StavSounds (Freesound 701703), CC0. XP bubble pop + tap keyboard click by Qvantor (Freesound 878245 / 878241), CC0. Combo points tick by BaggoNotes (Freesound 721514), CC0. Clips trimmed for UI use.</p></details>
  </div>`;
  const _tv=$id("ttsVoice");if(_tv)_tv.onchange=()=>{if(window.KoreanAudio)KoreanAudio.setVoice(_tv.value);toast("Gemini voice saved")};
  $id("settingsBox").querySelectorAll("[data-engine]").forEach(b=>b.onclick=()=>{
   if(window.KoreanAudio)KoreanAudio.setEngine(b.dataset.engine);
-  toast(b.dataset.engine==="gemini"?"Gemini voice (built-in stays as fallback)":"Built-in Korean voice");
+  toast(b.dataset.engine==="gemini"?"Gemini voice (Supertonic stays as fallback)":"Supertonic voice");
   renderSettings();});
- const _bv=$id("builtinVoice");if(_bv)_bv.onchange=async()=>{
-  if(!window.KoreanAudio)return;
-  KoreanAudio.setBuiltinVoice(_bv.value);
-  try{const r=await KoreanAudio.testBuiltin();
-   toast(r&&r.ok?"Built-in voice saved":"Built-in voice saved, but the test did not play");
-  }catch(e){toast("Built-in voice saved, but the test failed: "+String(e&&e.message||e))}};
+ $id("settingsBox").querySelectorAll("[data-stvoice]").forEach(b=>b.onclick=()=>{
+  if(window.KoreanAudio)KoreanAudio.setSupertonicVoice(b.dataset.stvoice);
+  toast("Supertonic voice "+b.dataset.stvoice);renderSettings();});
+ const _std=$id("stDownload"),_stc=$id("stCancel"),_stdel=$id("stDelete");
+ const paintSt=st=>{const o=$id("stStatus");if(!o)return;
+  if(st.state==="downloading"){o.textContent="Downloading voice… "+Math.round(st.done/1048576)+" / "+Math.round(st.total/1048576)+" MB ("+Math.round(100*st.done/st.total)+"%)";
+   if(_stc)_stc.hidden=false;if(_std)_std.disabled=true}
+  else if(st.state==="ready"){o.textContent="Downloaded — works offline.";
+   if(_stc)_stc.hidden=true;if(_std){_std.disabled=false;_std.textContent="Re-download"}
+   if(_stdel)_stdel.hidden=false}
+  else{o.textContent=st.error||"Not downloaded yet. Download once (~107 MB), then it works offline.";
+   if(_stc)_stc.hidden=true;if(_std)_std.disabled=false;if(_stdel)_stdel.hidden=true}};
+ if(window.KoreanAudio&&!window.__ksbStWired){window.__ksbStWired=true;
+  window.addEventListener("ksb-supertonic-status",e=>{if(window.__ksbPaintSt)window.__ksbPaintSt(e.detail)})}
+ window.__ksbPaintSt=paintSt;
+ if(_std)_std.onclick=async()=>{if(!window.KoreanAudio)return;
+  try{await KoreanAudio.supertonicDownload();toast("Supertonic voice downloaded — works offline now")}
+  catch(e){if(!(e&&e.cancelled))toast("Voice download failed: "+String(e&&e.message||e))}
+  renderSettings();};
+ if(_stc)_stc.onclick=()=>{if(window.KoreanAudio)KoreanAudio.supertonicCancel()};
+ if(_stdel)_stdel.onclick=async()=>{if(!window.KoreanAudio)return;
+  if(!confirm("Delete the downloaded Supertonic model (~107 MB)? Generated clips are kept. Korean audio will need Gemini or a re-download."))return;
+  await KoreanAudio.supertonicDelete();toast("Supertonic model deleted");renderSettings();};
  const _tk=$id("ttsKeySave");if(_tk)_tk.onclick=()=>{const v=$id("ttsKey").value.trim();
   if(!v){toast("Paste a Gemini key first");return}
   if(window.KoreanAudio){KoreanAudio.setKey(v);$id("ttsKey").value="";toast("Gemini key saved in this browser");renderSettings()}};
@@ -1575,8 +1764,8 @@ function renderSettings(){
   const paint=t=>{const o=$id("ttsTestOut");if(o)o.textContent=t};
   paint("Testing…");
   try{const r=await KoreanAudio.test();
-   if(r&&r.ok)paint(r.engine==="gemini"?"Audio OK — Gemini clip played."
-    :"Audio OK — built-in Korean voice played."+(eng==="gemini"?" (Gemini failed, built-in fallback used.)":""));
+   if(r&&r.ok)paint(r.engine==="gemini"?"Audio OK — Gemini clip played."+(eng==="supertonic"?" (Supertonic unavailable, Gemini fallback used.)":"")
+    :"Audio OK — Supertonic voice played."+(eng==="gemini"?" (Gemini failed, Supertonic fallback used.)":""));
    else paint("Audio did not play"+(r&&r.error?": "+r.error:"")+
     " — see the Korean voice hint above. Listening will not count as wrong.");
   }catch(e){paint(String((e&&e.friendly)||(e&&e.message)||e))}

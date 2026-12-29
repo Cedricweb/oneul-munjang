@@ -953,7 +953,7 @@ function speak(text,rate,opts){
   if(opts.onMissing)opts.onMissing();return Promise.resolve({ok:false})}
  return window.KoreanAudio.playText(text,rate==null?.9:rate,{
   onEnd:()=>{showAudioNote("");if(opts.onEnd)opts.onEnd()},
-  onMissing:()=>{showAudioNote("No Korean voice is available on this device yet — install one in Settings → Sound & motion, or add a Gemini key. Listening will not count as wrong.");
+  onMissing:()=>{showAudioNote("No Korean voice yet — download the Supertonic voice in Settings → Sound & motion, or add a Gemini key. Listening will not count as wrong.");
    if(opts.onMissing)opts.onMissing()},
   onError:e=>{showAudioNote("Korean audio couldn't play here"+(e&&e.message?": "+e.message:"")+" — tap Play to try again. Listening will not count as wrong.");
    if(opts.onError)opts.onError(e)}
@@ -2346,13 +2346,13 @@ function newListen(){
  if(ls)playListen(ls,lsRate());
 }
 function playListen(q,rate){
- /* Autoplay never burns Gemini quota: only cached clips or a built-in
+ /* Autoplay never burns Gemini quota: only cached clips or the Supertonic
     voice auto-play. Manual Play (force) may generate as fallback. */
  const ka=window.KoreanAudio;
  const autoOk=ka&&((ka.isCached&&ka.isCached(plainKo(q.ko)))||
-  (ka.getEngine&&ka.getEngine()==="builtin"&&ka.builtinAvailable&&ka.builtinAvailable()));
+  (ka.supertonicReady&&ka.supertonicReady()));
  if(rate&&rate.force!==true&&!autoOk){
-  if(q.audioUnavailable)showAudioNote("No Korean voice is available on this device yet — tap Play to try, or install one in Settings. This one will not count.");
+  if(q.audioUnavailable)showAudioNote("No Korean voice yet — download the Supertonic voice in Settings → Sound & motion. This one will not count.");
   else showAudioNote("Tap Play to hear it.");
   return;
  }

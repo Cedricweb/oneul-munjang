@@ -57,7 +57,7 @@ function playKo(text){
  }
  toastNoAudio();
 }
-function toastNoAudio(){if(window.toast)window.toast("No built-in audio for that yet — the linked lesson has recordings.")}
+function toastNoAudio(){if(window.toast)window.toast("No audio for that yet — the linked lesson has recordings.")}
 function hearBtn(text,label){return `<button class="btn sm" type="button" data-course-hear="${E(text)}">▶ ${E(label||"Hear it")}</button>`}
 
 /* ---------- progress helpers ---------- */

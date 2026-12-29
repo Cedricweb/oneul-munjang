@@ -2125,18 +2125,18 @@ function audioReady(ko){
 function audioFailNote(card,failed){
  var mod=card?currentMod(card):"";
  if(view==="session"&&card&&!revealed&&mod==="listening")
-  return (failed?"Audio failed to play":"No Korean voice on this device yet")+
+  return (failed?"Audio failed to play":"No Korean voice yet — download the Supertonic voice in Settings")+
    " — Show text will not count against you.";
  if(view==="session"&&card&&!revealed&&mod==="production")
-  return (failed?"Audio failed to play":"No Korean voice on this device yet")+
+  return (failed?"Audio failed to play":"No Korean voice yet — download the Supertonic voice in Settings")+
    " — hearing the answer would count as a hint, so unavailable audio does not cap this grade.";
  if(view==="session"&&card&&!revealed&&mod==="recognition")
-  return (failed?"Audio failed to play":"No Korean voice on this device yet")+
+  return (failed?"Audio failed to play":"No Korean voice yet — download the Supertonic voice in Settings")+
    " — you can still reveal and grade yourself.";
  if(view==="browse")
-  return (failed?"Audio failed to play":"No Korean voice on this device yet")+
+  return (failed?"Audio failed to play":"No Korean voice yet — download the Supertonic voice in Settings")+
    " — the word and meaning are shown in Browse.";
- return (failed?"Audio failed to play":"No Korean voice on this device yet")+
+ return (failed?"Audio failed to play":"No Korean voice yet — download the Supertonic voice in Settings")+
   " — everything else still works.";
 }
 function playKo(ko,rate,opts){
@@ -2172,8 +2172,8 @@ function maybeAutoplay(){
  try{
   var ka=window.KoreanAudio;if(!ka){audioUnavailable=true;audioNote=audioFailNote(card,false);render();return}
   var cached=ka.isCached&&ka.isCached(card.ko.replace(/[.!?]+$/,""));
-  var engine=ka.getEngine?ka.getEngine():"builtin";
-  if(!cached&&!(engine==="builtin"&&ka.builtinAvailable&&ka.builtinAvailable())){
+  var engine=ka.getEngine?ka.getEngine():"supertonic";
+  if(!cached&&!(ka.supertonicReady&&ka.supertonicReady())){
    audioUnavailable=true;
    audioNote="Tap Play to hear it. If there is no Korean voice, "+
     "use Show text instead — it will not count against you.";
@@ -2856,8 +2856,7 @@ function wire(){
     revealed=true;persistPresent();render();
     if(card&&window.KoreanAudio&&
      ((KoreanAudio.isCached&&KoreanAudio.isCached(card.ko.replace(/[.!?]+$/,"")))||
-      (KoreanAudio.getEngine&&KoreanAudio.getEngine()==="builtin"&&
-       KoreanAudio.builtinAvailable&&KoreanAudio.builtinAvailable())))
+      (KoreanAudio.supertonicReady&&KoreanAudio.supertonicReady())))
      playKo(card.ko,0.9);
     var g=b.querySelector("[data-vd-grade='3']:not(:disabled)")||
      b.querySelector("[data-vd-grade]:not(:disabled)");
@@ -3124,7 +3123,7 @@ document.addEventListener("keydown",function(e){
   if(window.KoreanAudio&&
    ((KoreanAudio.isCached&&KoreanAudio.isCached(card.ko.replace(/[.!?]+$/,"")))||
     (KoreanAudio.getEngine&&KoreanAudio.getEngine()==="builtin"&&
-     KoreanAudio.builtinAvailable&&KoreanAudio.builtinAvailable())))
+     KoreanAudio.supertonicReady&&KoreanAudio.supertonicReady())))
    playKo(card.ko,0.9);
   var g=pane().querySelector("[data-vd-grade='3']:not(:disabled)")||
    pane().querySelector("[data-vd-grade]:not(:disabled)");
@@ -3149,9 +3148,8 @@ document.addEventListener("keydown",function(e){
   undoGrade();
  }
 });
-window.addEventListener("ksb-voices-changed",function(){
- if(audioUnavailable&&window.KoreanAudio&&KoreanAudio.builtinAvailable&&
-  KoreanAudio.builtinAvailable()){
+window.addEventListener("ksb-supertonic-status",function(e){
+ if(audioUnavailable&&e.detail&&e.detail.state==="ready"){
   audioUnavailable=false;audioNote="";render()}});
 function openVocab(){
  var nav=document.querySelector('[data-screen="practice"]');

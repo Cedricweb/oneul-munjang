@@ -17,4 +17,7 @@ no build step: open `index.html` via any static host or GitHub Pages.
   with `?v=` hashes in index.html.
 - Progress lives in browser localStorage (per origin) and optional
   cloud sync; export a backup before switching origins/devices.
-- Korean audio uses the device built-in voice by default.
+- Korean audio: Supertonic 3 (F1/F5), optional ~107 MB in-browser download
+  (pinned Hugging Face int8 ONNX, SHA-256 verified, CacheStorage offline;
+  weights OpenRAIL-M by Supertone Inc.). Gemini TTS optional fallback.
+  No device voice is used; no model weights live in this repo.

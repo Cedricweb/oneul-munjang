@@ -3,7 +3,7 @@
      Grammar engine, vocabulary (187 words) and storage format preserved from
      korean_sentence_builder_a2_vocab_expanded.html so Saved/Mistakes/Progress
      and old backups carry over. Static files, offline-first: no web fonts,
-     no external requests; listening uses the device built-in Korean voice by default. -->
+     no external requests; listening uses the downloadable Supertonic Korean voice. -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -41,7 +41,7 @@
  <aside id="side" aria-label="Main">
   <div class="logo">
    <svg width="34" height="34" viewBox="0 0 48 48" aria-hidden="true"><path d="M6 10a6 6 0 0 1 6-6h16a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6H18l-8 7v-7H12a6 6 0 0 1-6-6z" fill="#cd2e3a"/><path d="M20 24a6 6 0 0 1 6-6h10a6 6 0 0 1 6 6v10a6 6 0 0 1-6 6h-3v6l-7-6h-6z" fill="#2f6fde" transform="translate(0,2)"/><path d="M27 27v6M32 25v10M37 27v6" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>
-   <span>오늘의 문장<small>Today's sentence · built-in voice</small></span>
+   <span>오늘의 문장<small>Today's sentence · Supertonic voice</small></span>
   </div>
   <nav id="sidenav" aria-label="Sections"></nav>
   <div class="side-h">Your data</div>
@@ -212,7 +212,7 @@
        <span class="pstats" id="chStats"></span></div>
      </div>
      <div role="tabpanel" id="pane-listen" aria-labelledby="tab-listen" hidden>
-      <p class="hint">Listen to a Korean sentence. Pick its meaning, or type what you heard. The Korean is hidden until you answer. Uses your device's built-in Korean voice by default (optional Gemini TTS in Settings) — a synthetic voice, not a human recording.</p>
+      <p class="hint">Listen to a Korean sentence. Pick its meaning, or type what you heard. The Korean is hidden until you answer. Uses the Supertonic Korean voice (download in Settings) by default (optional Gemini TTS in Settings) — a synthetic voice, not a human recording.</p>
       <div class="pbar"><label for="lsMode">Answer by</label><select id="lsMode"><option value="pick">Choosing the meaning</option><option value="type">Typing the Korean</option></select><span>Speed</span><span class="seg" role="group" aria-label="Listening speed"><button type="button" data-lspeed="0.85" aria-pressed="false">0.85×</button><button type="button" data-lspeed="1" aria-pressed="true">1.0×</button><button type="button" data-lspeed="1.2" aria-pressed="false">1.2×</button></span><span class="pstats" id="lsStats"></span></div>
       <div id="ls"></div>
      </div>
@@ -297,7 +297,7 @@
    <section class="screen" id="screen-settings" aria-label="Settings" tabindex="-1">
     <div class="scroll"><div class="pad">
      <h1 class="scr">Settings</h1>
-     <p class="sub">Simple, but yours. Everything applies instantly; the built-in Korean voice works offline with no key.</p>
+     <p class="sub">Simple, but yours. Everything applies instantly; the Supertonic Korean voice works offline after a one-time download.</p>
      <div id="settingsBox"></div>
     </div></div>
    </section>
@@ -346,8 +346,8 @@
   <button class="btn sm primary" id="tourNext" type="button">Next</button></div>
 </div>
 
-<script src="js/core.js?v=289f4f61"></script>
-<script src="js/app.js?v=3eaab8ca"></script>
+<script src="js/core.js?v=5b3c8e29"></script>
+<script src="js/app.js?v=d06890a7"></script>
 <script src="data/course-extra.js?v=8dd0226a"></script>
 <script src="data/course-lessons.js?v=acd201fb"></script>
 <script src="data/course-map.js?v=02a82a8e"></script>
@@ -359,11 +359,11 @@
 <script src="data/conversation-traps.js?v=a38200ab"></script>
 <script src="data/reading-1.js?v=7cff8ab1"></script>
 <script src="data/reading-2.js?v=af87e020"></script>
-<script src="js/learning.js?v=9ce99796"></script>
-<script src="js/grammar-schedule.js?v=9c5cda93"></script>
-<script src="js/b1-tools.js?v=1a83762d"></script>
-<script src="js/ui.js?v=3c8f414e"></script>
-<script src="js/vocab.js?v=65f3285f"></script>
+<script src="js/learning.js?v=e73ff45a"></script>
+<script src="js/grammar-schedule.js?v=a593fa31"></script>
+<script src="js/b1-tools.js?v=c861b1b3"></script>
+<script src="js/ui.js?v=140a564c"></script>
+<script src="js/vocab.js?v=f0a59caf"></script>
 
 
 

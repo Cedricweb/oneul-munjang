@@ -1709,10 +1709,10 @@ function panelHTML(){
  const uncached=plan?plan.lines.filter(t=>!(KA()&&KA().isCached(t))).length:0;
  const estMin=uncached?Math.max(1,Math.round(uncached*21/60)):0;
  const pct=pre.total?Math.round((pre.done+pre.cached+pre.failed)/pre.total*100):0;
- const _ka=KA(),_hasKey=!!(_ka&&_ka.getKey&&_ka.getKey()),_eng=_ka&&_ka.getEngine?_ka.getEngine():"builtin",_preBlocked=!_hasKey||_eng!=="gemini",_preReason=!_hasKey?"Add a Gemini API key above to pre-download.":"Built-in voice is selected and needs no cache — switch to Gemini above to pre-download fallback clips.";
+ const _ka=KA(),_hasKey=!!(_ka&&_ka.getKey&&_ka.getKey()),_eng=_ka&&_ka.getEngine?_ka.getEngine():"builtin",_preBlocked=!_hasKey||_eng!=="gemini",_preReason=!_hasKey?"Add a Gemini API key above to pre-download.":"Supertonic is selected — switch to Gemini above to pre-download fallback clips.";
  return `<div class="card setgroup" id="acmPanel"><h2>Audio cache</h2>
   <div class="setrow"><div class="sl"><b>Cached Gemini clips</b>
-   <small>Gemini fallback clips, stored in this browser only. The built-in voice needs no cache. Export moves clips to another device/origin (for example localhost to GitHub Pages). The API key is never exported.</small></div>
+   <small>Gemini fallback clips, stored in this browser only. Supertonic clips are cached here too. Export moves clips to another device/origin (for example localhost to GitHub Pages). The API key is never exported.</small></div>
    <span class="acm-sum" id="acmSum">${loaded?clips.length+" clips · "+fmtBytes(total)+(bad?" · "+bad+" corrupt":""):"Loading…"}</span></div>
   <div class="acm-row">
    <input class="acm-search" id="acmSearch" type="search" placeholder="Search cached lines" aria-label="Search cached lines" value="${esc(search)}">
@@ -1815,14 +1815,14 @@ function inject(){
 function init(){
  inject();
  let voiceTimer=null;
- window.addEventListener("ksb-voices-changed",()=>{
-  clearTimeout(voiceTimer);
-  voiceTimer=setTimeout(()=>{
-   const sel=document.getElementById("builtinVoice");
-   const screen=document.getElementById("screen-settings");
-   if(sel&&screen&&!screen.hidden&&window.__ksbRenderSettings&&
-      document.activeElement!==sel)window.__ksbRenderSettings();
-  },300);
+ window.addEventListener("ksb-supertonic-status",e=>{
+  if(e.detail&&e.detail.state==="ready"){
+   clearTimeout(voiceTimer);
+   voiceTimer=setTimeout(()=>{
+    const screen=document.getElementById("screen-settings");
+    if(screen&&!screen.hidden&&window.__ksbRenderSettings)window.__ksbRenderSettings();
+   },300);
+  }
  });
  const box=document.getElementById("settingsBox");
  if(box&&window.MutationObserver)new MutationObserver(()=>{try{inject()}catch(e){}}).observe(box,{childList:true});

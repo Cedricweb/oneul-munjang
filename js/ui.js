@@ -1283,7 +1283,7 @@ else init();
    - 5 short sentences a day, same set all day on every device
      (date-seeded), ~3 minutes. Missed days simply pass: no debt,
      no guilt, not part of the strict weekday schedule locks.
-   - Built-in voice by default (KoreanAudio), slow replay, gentle
+   - Supertonic voice (KoreanAudio), slow replay, gentle
      staged hints, explanation after each answer, mistakes saved
      via logMiss, XP + snapshot on finish (so cloud sync picks it up).
    - State: prog.meta.dictation {v,days,total,lastAt} — inside
@@ -1426,15 +1426,15 @@ function play(ko,rate){
  }catch(e){if(live()){item.audioUnavailable=true;render()}}
 }
 function autoplay(item){
- /* never burn Gemini quota automatically in built-in mode */
+ /* never burn Gemini quota automatically in Supertonic mode */
  try{
   var ka=window.KoreanAudio;if(!ka||!item||item.audioUnavailable)return;
   var cached=ka.isCached&&ka.isCached(item.bank.ko.replace(/[.?]$/,""));
-  var engine=ka.getEngine?ka.getEngine():"builtin";
-  if(!cached&&!(engine==="builtin"&&ka.builtinAvailable&&ka.builtinAvailable())){
+  var engine=ka.getEngine?ka.getEngine():"supertonic";
+  if(!cached&&!(ka.supertonicReady&&ka.supertonicReady())){
    item.retryMsg=ka.has&&ka.has(item.bank.ko.replace(/[.?]$/,""))
     ?"Tap Play to hear it."
-    :"No Korean voice is available in this browser, so this one will not count. Tap Play to retry.";
+    :"No Korean voice yet — download the Supertonic voice in Settings. This one will not count.";
    if(!ka.has||!ka.has(item.bank.ko.replace(/[.?]$/,"")))item.audioUnavailable=true;
    render();return}
  }catch(e){return}
@@ -1583,7 +1583,7 @@ function render(){
   box.innerHTML='<div class="qcard"><p class="rvlab">'+
    (run.kind==="daily"?"Today's dictation done":"Dictation done")+'</p>'+
    (run.counted===0
-    ?'<p class="rvbig">Not counted</p><p class="hint">No Korean voice was available, so today is not marked done. Fix the voice in Settings, then run it again.</p>'
+    ?'<p class="rvbig">Not counted</p><p class="hint">No Korean voice was available, so today is not marked done. Download the Supertonic voice in Settings, then run it again.</p>'
     :'<p class="rvbig">'+run.correct+" / "+run.counted+" correct</p>"+
      '<p class="hint">'+(run.xp?"+"+run.xp+" XP · ":"")+
      "Anything you missed is in Mistakes and will come back.</p>")+
@@ -1612,7 +1612,7 @@ function render(){
   (item.done?"":'<button class="btn ghost" id="dictHint" type="button">Hint</button>')+
   "</div>";
  if(item.audioUnavailable&&!item.done)
-  h+='<div class="fb bad dict-fb"><p>No Korean voice is available in this browser, '+
+  h+='<div class="fb bad dict-fb"><p>No Korean voice yet — download the Supertonic voice in Settings, '+
    "so this one will not count. Install a Korean voice (Settings → Sound &amp; motion), "+
    "or use the hint and type from the English.</p></div>";
  if(item.audioError&&!item.done)
@@ -2280,7 +2280,7 @@ function renderShadow(preset){
   shadow.lastPlayAt=now;
   var mine=shadow;
   speak(it.ko,rate,{
-   onMissing:function(){toast("No Korean voice on this device yet — shadowing reps only count when audio plays. Install one in Settings.")},
+   onMissing:function(){toast("No Korean voice yet — shadowing reps only count when audio plays. Download the Supertonic voice in Settings.")},
    onError:function(e){toast("Audio failed to play"+(e&&e.message?": "+e.message:"")+" — rep not counted.")}
   }).then(function(res){
    if(!res||!res.ok||shadow!==mine)return;
@@ -3616,17 +3616,17 @@ function paint(){
    if(!c.getAttribute("aria-label"))c.setAttribute("aria-label",c.textContent.replace(/\s+/g," ").trim()+" locked")}
  });
  /* voice rows dim inactive engine + test disabled when no builtin */
- var eng=window.KoreanAudio&&KoreanAudio.getEngine?KoreanAudio.getEngine():"builtin";
+ var eng=window.KoreanAudio&&KoreanAudio.getEngine?KoreanAudio.getEngine():"supertonic";
  document.querySelectorAll("#settingsBox .setrow").forEach(function(r){
   var t=r.textContent||"";
   if(/Gemini TTS voice|Gemini API key/.test(t))r.classList.toggle("engine-off",eng!=="gemini");
-  if(/Built-in Korean voice/.test(t)&&r.querySelector("#builtinVoice"))r.classList.toggle("engine-off",eng!=="builtin");
+  if(/Supertonic voice/.test(t))r.classList.toggle("engine-off",eng!=="supertonic");
  });
  var tt=document.getElementById("ttsTest");
  if(tt&&window.KoreanAudio){
   var canTest=KoreanAudio.has&&KoreanAudio.has("안녕하세요");
   if(tt.disabled===!!canTest)tt.disabled=!canTest;
-  var title=canTest?"":"No Korean voice or Gemini key on this device yet";
+  var title=canTest?"":"Download the Supertonic voice or add a Gemini key first";
   if(tt.title!==title)tt.title=title}
  document.querySelectorAll("#courseRoot .fixit-btn").forEach(function(b){if(!b.closest(".example"))b.remove()});
  /* duplicate Build ghost when Continue is Build */
