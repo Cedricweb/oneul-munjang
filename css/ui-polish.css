@@ -1233,3 +1233,33 @@ body.celadon .toast{background:var(--surface-3);color:var(--text);border-color:v
  #screen-home #dashGrid>.continue-card h2{font-size:1.35rem}
  #greetingSub{margin-bottom:12px}
 }
+
+/* ===== Animations (user picks 2026-12-30) =====
+   No lantern sway/glow pulsing. Fade transitions, card hover
+   lift, low glow on correct, streak/XP count-up (js/app.js).
+   All off under reduced motion. */
+@keyframes ksbFadeIn{from{opacity:0}to{opacity:1}}
+.screen.on,.step-panel,.fb,.q-fb,.asg-fb{animation:ksbFadeIn .22s ease both!important}
+@media (hover:hover) and (pointer:fine){
+ .card,.tile,.modecard{transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+ .card:hover,.tile:hover,.modecard:hover{transform:translateY(-2px);
+  box-shadow:0 8px 22px rgba(15,45,30,.13)}
+}
+@keyframes ksbCorrectGlow{
+ 0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 45%,transparent)}
+ 100%{box-shadow:0 0 0 12px color-mix(in srgb,var(--ok) 0%,transparent)}}
+.opt.right,.q-opt.right,.asg-opt.right,.rdg-opt.rdg-right{
+ animation:ksbCorrectGlow .65s ease-out both!important}
+.count-num{display:inline-block;min-width:1ch;text-align:center}
+@media (prefers-reduced-motion:reduce){
+ .screen.on,.step-panel,.fb,.q-fb,.asg-fb,
+ .opt.right,.q-opt.right,.asg-opt.right,.rdg-opt.rdg-right{animation:none!important}
+ .card,.tile,.modecard{transition:none!important}
+ .card:hover,.tile:hover,.modecard:hover{transform:none;box-shadow:none}}
+body.reducemotion .screen.on,body.reducemotion .step-panel,
+body.reducemotion .fb,body.reducemotion .q-fb,body.reducemotion .asg-fb,
+body.reducemotion .opt.right,body.reducemotion .q-opt.right,
+body.reducemotion .asg-opt.right,body.reducemotion .rdg-opt.rdg-right{animation:none!important}
+body.reducemotion .card,body.reducemotion .tile,body.reducemotion .modecard{transition:none!important}
+body.reducemotion .card:hover,body.reducemotion .tile:hover,
+body.reducemotion .modecard:hover{transform:none;box-shadow:none}

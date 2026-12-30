@@ -1031,20 +1031,41 @@ function streakDisplay(m){
  return (m.streak.last===tk||m.streak.last===yk)?(m.streak.cur||0):0;
 }
 window.__ksbStreakDisplay=streakDisplay;
+/* Streak/XP count-up: animates only when the value changes
+   (first paint counts from 0). Reduced motion = instant. */
+const _countLast={};
+function countNum(key,val){
+ const from=_countLast[key];_countLast[key]=val;
+ return `<span class="count-num" data-count-key="${key}" data-count-from="${from==null?0:from}" data-count-to="${val}">${val}</span>`;
+}
+function runCountUps(root){
+ const reduce=document.body.classList.contains("reducemotion")||(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
+ (root||document).querySelectorAll(".count-num[data-count-to]").forEach(el=>{
+  const to=+el.dataset.countTo,from=+el.dataset.countFrom;
+  delete el.dataset.countTo;
+  if(reduce||from===to||!isFinite(to)){el.textContent=to;return}
+  const t0=performance.now(),dur=650;
+  const tick=t=>{const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3);
+   el.textContent=Math.round(from+(to-from)*e);
+   if(k<1&&el.isConnected)requestAnimationFrame(tick);else el.textContent=to};
+  requestAnimationFrame(tick);
+ });
+}
+window.__ksbRunCountUps=runCountUps;
 function paintStats(){
  try{reconcileStreak()}catch(e){}
  const m=ensureMeta(),lv=levelOf(m.xp),doneToday=m.streak.last===todayKey();
- $id("streakPill").innerHTML=`<span class="flame${doneToday?"":" off"}">${ICONS.flame}</span>${streakDisplay(m)}`;
+ $id("streakPill").innerHTML=`<span class="flame${doneToday?"":" off"}">${ICONS.flame}</span>${countNum("streakPill",streakDisplay(m))}`;
  $id("streakPill").title=doneToday?"Daily streak — done today":"Daily streak — 10 answers or one finished activity today; weekends count";$id("streakPill").setAttribute("aria-label",$id("streakPill").title);
- $id("xpPill").innerHTML=`${ICONS.bolt}Lv ${lv.level}`;
+ $id("xpPill").innerHTML=`${ICONS.bolt}Lv ${countNum("xpLevel",lv.level)}`;
  $id("xpPill").title=`Level ${lv.level} · ${lv.into}/${lv.need} XP in this level · ${lv.need-lv.into} XP to Level ${lv.level+1}`;
  $id("xpPill").setAttribute("aria-label",$id("xpPill").title);
  const miss=(prog.miss||[]).length;
  ["navMissBadge","bnMissBadge"].forEach(id=>{const b=$id(id);if(b){const _l=window.__ksbSchedule&&!window.__ksbSchedule.allowed("mistakes");b.hidden=!miss||_l;b.textContent=miss}});
  const sc=$id("navSavedCount");if(sc)sc.textContent=saved.length||"";
- $id("sideXp").innerHTML=`<div class="lv">Level ${lv.level}</div>
+ $id("sideXp").innerHTML=`<div class="lv">Level ${countNum("sideLevel",lv.level)}</div>
   <div class="meter xp" role="progressbar" aria-label="XP progress" aria-valuemin="0" aria-valuemax="${lv.need}" aria-valuenow="${lv.into}"><i style="width:${Math.round(lv.into/lv.need*100)}%"></i></div>
-  <div class="cap">${lv.into}/${lv.need} XP in Level ${lv.level} · ${lv.need-lv.into} XP to Level ${lv.level+1} · daily streak ${streakDisplay(m)}</div>`;
+  <div class="cap">${countNum("sideXp",lv.into)}/${lv.need} XP in Level ${lv.level} · ${lv.need-lv.into} XP to Level ${lv.level+1} · daily streak ${countNum("sideStreak",streakDisplay(m))}</div>`;
  const lb=+store.get("ksb_lastbackup")||0;
  $id("backupWhen").textContent=lb?(window.__ksbAmsKey?window.__ksbAmsKey(lb):new Date(lb).toISOString().slice(0,10)).slice(5):"never";
  const _bb=$id("backupBtn");
@@ -1403,7 +1424,7 @@ function renderDashboard(){
   </div></div>
  <div class="card"><span class="eyebrow">Streak & XP</span><h2>XP Level ${lv.level}</h2>
   <div class="meter xp" role="progressbar" aria-label="XP progress" aria-valuemin="0" aria-valuemax="${lv.need}" aria-valuenow="${lv.into}"><i style="width:${Math.round(lv.into/lv.need*100)}%"></i></div>
-  <p>${lv.into}/${lv.need} XP in Level ${lv.level} · ${lv.need-lv.into} XP to Level ${lv.level+1} · Daily streak ${streakDisplay(m)} day${streakDisplay(m)===1?"":"s"} (best ${Math.max(m.streak.longest||0,m.streak.cur||0)}, any day)</p>
+  <p>${countNum("cardXp",lv.into)}/${lv.need} XP in Level ${lv.level} · ${lv.need-lv.into} XP to Level ${lv.level+1} · Daily streak ${countNum("cardStreak",streakDisplay(m))} day${streakDisplay(m)===1?"":"s"} (best ${Math.max(m.streak.longest||0,m.streak.cur||0)}, any day)</p>
   
   <p class="hint">Daily streak: 10 answers or finishing an activity, any day (weekends count). Weekday streak in Today queue is separate: Mon–Fri required work, weekends never break it.</p>
   ${contribGrid(26,true)}</div>
@@ -1423,6 +1444,7 @@ function renderDashboard(){
  const _b1d=$id("b1CardDismiss");if(_b1d)_b1d.onclick=()=>{ensureMeta().b1CardSeen=Date.now();saveProg();renderDashboard()};
  wireResumeRows();
  _keep.forEach(c=>_grid.appendChild(c));
+ runCountUps(document);
 }
 function dashGo(act){
  const _sch=window.__ksbSchedule;
