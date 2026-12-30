@@ -133,6 +133,8 @@
 .asg-q{font-size:1.12rem;font-weight:650;margin:10px 0;line-height:1.5}
 .asg-ko{font-size:1.55rem;font-weight:750;font-family:var(--font-ko);margin:12px 0;line-height:1.45}
 .asg-opts{display:grid;gap:10px;margin:16px 0}
+.asg-optlang{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 2px;color:var(--muted);font-size:.9rem}
+.asg-optlang .asg-chip{min-height:36px;padding:6px 12px;font-size:.9rem}
 .asg-opt{text-align:left;background:var(--surface);border:1.5px solid var(--border-strong);border-radius:var(--r-md);padding:15px 17px;color:var(--text);font:inherit;font-size:1.05rem;cursor:pointer}
 .asg-opt:hover:not(:disabled){border-color:var(--blue-fill)}
 .asg-opt.right{border-color:#1d9d55;background:rgba(29,157,85,.13)}
