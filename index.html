@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="css/base.css?v=ed3e39f8">
 <link rel="stylesheet" href="css/features.css?v=664f359d">
 <link rel="stylesheet" href="css/theme-panels.css?v=93e06d5c">
-<link rel="stylesheet" href="css/ui-polish.css?v=0a961f1e">
+<link rel="stylesheet" href="css/ui-polish.css?v=0fd6483d">
 
 
 </head>
@@ -193,6 +193,7 @@
        <button class="tab" role="tab" id="tab-clause" aria-controls="pane-clause" aria-selected="false" tabindex="-1" data-tab="clause" data-group="Grammar & Story" type="button">Clause Combiner</button>
        <button class="tab" role="tab" id="tab-modifier" aria-controls="pane-modifier" aria-selected="false" tabindex="-1" data-tab="modifier" data-group="Grammar & Story" type="button">Noun-Modifier</button>
        <button class="tab" role="tab" id="tab-story" aria-controls="pane-story" aria-selected="false" tabindex="-1" data-tab="story" data-group="Grammar & Story" type="button">Story Chain</button>
+       <button class="tab" role="tab" id="tab-a2b1" aria-controls="pane-a2b1" aria-selected="false" tabindex="-1" data-tab="a2b1" data-group="Grammar & Story" type="button">A2→B1</button>
        <button class="tab" role="tab" id="tab-fix" aria-controls="pane-fix" aria-selected="false" tabindex="-1" data-tab="fix" data-group="Grammar & Story" type="button">Fix it</button>
        <button class="tab" role="tab" id="tab-game" aria-controls="pane-game" aria-selected="false" tabindex="-1" data-tab="game" data-group="Extras" type="button">🏪 Game</button>
        <button class="tab" role="tab" id="tab-strengths" aria-controls="pane-strengths" aria-selected="false" tabindex="-1" data-tab="strengths" data-group="Extras" type="button">Strengths</button>
@@ -253,6 +254,10 @@
      <div role="tabpanel" id="pane-story" aria-labelledby="tab-story" hidden>
       <p class="hint">Story Chain: 배경 → 사건 → 결과/느낌. Connect a 3-sentence mini-story with -는데 · -아서/어서 · -다가 · -거든요 · -더라고요. Pick or build.</p>
       <div id="storyBox"></div>
+     </div>
+     <div role="tabpanel" id="pane-a2b1" aria-labelledby="tab-a2b1" hidden>
+      <p class="hint">A2 → B1 bridge: connectors, past/future narration, grammar contrast, and a 1-minute video retell.</p>
+      <div id="a2b1Box"></div>
      </div>
      <div role="tabpanel" id="pane-fix" aria-labelledby="tab-fix" hidden>
       <p class="hint">Each sentence has exactly one mistake: a wrong particle, a misplaced verb, or a wrong verb form. Tap the wrong word, then choose the fix.</p>
@@ -360,9 +365,10 @@
 <script src="data/reading-1.js?v=7cff8ab1"></script>
 <script src="data/reading-2.js?v=af87e020"></script>
 <script src="js/learning.js?v=76cc916b"></script>
-<script src="js/grammar-schedule.js?v=95123768"></script>
+<script src="js/grammar-schedule.js?v=7519cc64"></script>
 <script src="js/b1-tools.js?v=c861b1b3"></script>
-<script src="js/ui.js?v=b3bce925"></script>
+<script src="js/ui.js?v=64591921"></script>
+<script src="js/a2b1.js?v=bfb795cf"></script>
 <script src="js/vocab.js?v=2275dcc9"></script>
 
 

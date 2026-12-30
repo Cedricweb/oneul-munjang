@@ -1272,7 +1272,7 @@ const WEEK=[
  {day:5,name:"Friday",modes:["game","diary","mistakes"]}
 ];
 const DAYNAME=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-const ALWAYS_TABS=["strengths","progress","dictation","backup","vocab"];
+const ALWAYS_TABS=["strengths","progress","dictation","backup","vocab","a2b1"];
 const keyOf=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 /* Online date verification: if online, fetch real time for Europe/Amsterdam
    (timeapi.io, fallback worldtimeapi.org) and run the schedule/benchmark date
