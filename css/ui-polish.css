@@ -932,3 +932,304 @@ details:not([open])>*:not(summary){display:none!important}
 }
 /* added vocab row focus target */
 .vd-browse-row:focus-visible{outline:2px solid var(--focus,var(--blue));outline-offset:2px}
+/* ===== 오늘의 문장 — Lantern Light theme (DRAFT, Lane A) =====
+   Source: ui-mockups4-20261230/variant-5.html
+   Load LAST, after css/ui-polish.css (it must beat theme-panels.css's
+   flattened 6px GitHub look). Token remap + shell/card shape only:
+   no layout, spacing, or behaviour changes.
+   Palette: deep green #173d2a sidebar, cream #f7f2e2 light ground,
+   gold #c9a24b, arch-topped cards; dark = deep green-black.
+   Gold #c9a24b on cream is 2.1:1, so in light mode gold is fill/decor
+   only and text/focus use dark gold #8a6a1f (4.8:1 on paper).
+   11 Jan celadon: body.celadon vars in ui-polish.css out-specify the
+   token blocks below, and the celadon guard at the end hands the
+   sidebar/bottom-nav back to celadon surfaces for that day. */
+
+:root{
+ --lantern-deep:#173d2a;--lantern-deep-2:#0f2d1e;--lantern-moss:#2e6b4a;
+ --lantern-sage:#8fb996;--lantern-cream:#f7f2e2;--lantern-paper:#fdfaf0;
+ --lantern-sand:#ece2c8;--lantern-gold:#c9a24b;--lantern-glow:#f3d98b;
+ --lantern-side-text:#cfdcc9;
+ --r-sm:10px;--r-md:16px;--r-lg:22px;--r-xl:28px;
+ --font-serif:Georgia,"Times New Roman",Batang,"Noto Serif KR",serif;
+}
+
+/* ---------- tokens: light = cream paper ---------- */
+[data-theme="light"]{
+ --bg:#f7f2e2;--surface:#fdfaf0;--surface-2:#f3ecd7;--surface-3:#ece2c8;
+ --border:#ddd2b4;--border-strong:#c2b088;--text:#1e2b21;
+ --muted:#5f6d5a;--faint:#5f6d5a;
+ --red:#b03a2e;--red-fill:#a83a2c;
+ --blue:#2e6b4a;--blue-fill:#173d2a;--on-fill:#f7f2e2;
+ --ok:#2e6b4a;--warn:#8a5f00;--bad:#b03a2e;--focus:#8a6a1f;
+ --accent:#2e6b4a;--primary:#173d2a;--danger:#b03a2e;--purple:#6b3fa0;--green:#2e6b4a;
+ --shadow:0 12px 32px rgba(23,61,42,.16);--scrim:rgba(23,43,33,.48);
+ --role-s:#1f5f7a;--role-t:#8a6a1f;--role-p:#2e6b4a;--role-o:#6b3fa0;
+ --role-h:#0b6b62;--role-v:#b03a2e;--role-n:#9a4a00;
+ --tint:12%;color-scheme:light;
+}
+
+/* ---------- tokens: dark = deep green-black, lantern glow ---------- */
+[data-theme="dark"]{
+ --bg:#08150e;--surface:#122a1d;--surface-2:#173527;--surface-3:#1f4632;
+ --border:#244433;--border-strong:#35604a;--text:#f7f2e2;
+ --muted:#b9cbb2;--faint:#9db29a;
+ --red:#ff9a8a;--red-fill:#a83a2c;
+ --blue:#a8d5b5;--blue-fill:#c9a24b;--on-fill:#173d2a;
+ --ok:#8fd6a4;--warn:#f3d98b;--bad:#ff9a8a;--focus:#f3d98b;
+ --accent:#c9a24b;--primary:#c9a24b;--danger:#ff9a8a;--purple:#c9a7ff;--green:#8fd6a4;
+ --shadow:0 12px 36px rgba(0,0,0,.55);--scrim:rgba(2,10,6,.68);
+ --role-s:#7fc4e8;--role-t:#f3d98b;--role-p:#8fd6a4;--role-o:#c9a7ff;
+ --role-h:#6fe3d4;--role-v:#ff9a8a;--role-n:#ffb86b;
+ --tint:16%;color-scheme:dark;
+}
+
+/* lantern glow behind the main column (variant-5 bg-orbs, toned down) */
+#maincol{background:
+ radial-gradient(460px 460px at 108% 112%,rgba(201,162,75,.16),rgba(201,162,75,0) 68%),
+ radial-gradient(300px 300px at -6% 18%,rgba(143,185,150,.14),rgba(143,185,150,0) 68%),
+ var(--bg)}
+[data-theme="dark"] #maincol{background:
+ radial-gradient(460px 460px at 108% 112%,rgba(243,217,139,.13),rgba(243,217,139,0) 68%),
+ radial-gradient(300px 300px at -6% 18%,rgba(46,107,74,.22),rgba(46,107,74,0) 68%),
+ var(--bg)}
+
+/* serif display type (variant-5); body/UI and the big Korean sentence
+   stay in the readable UI/Korean sans */
+h1.scr,.card h2,.card h3,.logo,.cont-ko,.eyebrow{font-family:var(--font-serif)}
+.eyebrow{letter-spacing:.22em;color:var(--blue)}
+[data-theme="dark"] .eyebrow{color:var(--lantern-sage)}
+
+/* ---------- sidebar: deep green in both themes ---------- */
+#side{background:linear-gradient(180deg,var(--lantern-deep) 0%,var(--lantern-deep-2) 100%);
+ border-right:0;color:var(--lantern-cream)}
+#side .logo{color:var(--lantern-cream);border-bottom:1px solid rgba(247,242,226,.18);
+ position:relative;padding-bottom:18px}
+#side .logo::after{content:"";position:absolute;left:10px;bottom:-1px;width:44px;height:2px;
+ background:var(--lantern-gold)}
+#side .logo small{color:var(--lantern-sage);letter-spacing:.24em;text-transform:uppercase;
+ font-size:.64rem;font-family:var(--font-ui)}
+#side .navitem,#side .side-link{border-radius:var(--r-pill);color:var(--lantern-side-text)}
+#side .navitem svg,#side .side-link svg{color:inherit}
+#side .navitem:hover,#side .side-link:hover{background:rgba(247,242,226,.09);color:var(--lantern-cream)}
+#side .navitem.on,#side .side-link.on{background:var(--lantern-cream)!important;
+ color:var(--lantern-deep)!important;font-weight:650}
+#side .navitem.on svg,#side .side-link.on svg{color:var(--lantern-deep)}
+#side .navitem.on::before{display:none}
+#side .side-h{color:var(--lantern-sage);letter-spacing:.22em;text-transform:uppercase;font-size:.64rem}
+#side .side-link small{color:var(--lantern-sage)}
+#side .navcount{background:rgba(247,242,226,.12);color:var(--lantern-side-text);border:0}
+#side .navbadge,#bottomnav .navbadge,.tab .badge{background:var(--lantern-gold);color:var(--lantern-deep)}
+#side .side-xp{background:rgba(247,242,226,.07);border:1px solid rgba(247,242,226,.18);
+ border-radius:var(--r-lg);color:var(--lantern-side-text)}
+#side .side-xp .lv{color:var(--lantern-cream)}
+#side .side-xp .cap{color:var(--lantern-sage)}
+#side .side-xp .meter{background:rgba(247,242,226,.16)}
+#side .side-xp .meter>i{background:linear-gradient(90deg,var(--lantern-gold),var(--lantern-glow))}
+
+/* ---------- topbar ---------- */
+#topbar{background:transparent;border-bottom:1px solid var(--border)}
+#topbar::after{display:block!important;height:2px;opacity:1;
+ background:linear-gradient(90deg,var(--lantern-gold),rgba(201,162,75,0))!important}
+.searchpill,.pillstat{background:var(--surface);border-color:var(--border)}
+.pillstat .flame{color:var(--lantern-gold)}
+[data-theme="light"] .pillstat .flame{color:#8a6a1f}
+.pillstat .bolt{color:var(--warn)}
+
+/* ---------- arch cards ---------- */
+/* hero surfaces get the full lantern arch + inset sand ring */
+.continue-card,.hero-card,.qcard,.rvcard,.game-scene{
+ border-radius:clamp(56px,14vw,150px) clamp(56px,14vw,150px) var(--r-lg) var(--r-lg);
+ box-shadow:var(--shadow)}
+.continue-card::before,.hero-card::before,.game-scene::before{
+ content:"";display:block!important;position:absolute;inset:10px;height:auto;opacity:1;pointer-events:none;
+ border:1px solid var(--surface-3);background:none!important;
+ border-radius:clamp(48px,13vw,140px) clamp(48px,13vw,140px) 16px 16px}
+#sentenceBar{border-radius:64px 64px var(--r-xl) var(--r-xl);box-shadow:var(--shadow)}
+#sentenceBar::before{display:block!important;height:2px;opacity:1;left:64px;right:64px;
+ background:linear-gradient(90deg,transparent,var(--lantern-gold),transparent)!important}
+/* everyday cards: gentle arch; tiles echo variant-5 day cells */
+.card,.modecard,.pg-ring-card,.hubsheet-card,.vocab-card,.asg-card,.lesson-row,
+.course-wrap .card,.asg-wrap .card,#screen-home .card{
+ border-radius:30px 30px var(--r-lg) var(--r-lg);box-shadow:none}
+.tile{border-radius:56px 56px var(--r-lg) var(--r-lg)}
+.tile:hover,.modecard:hover,.pill:hover{border-color:var(--lantern-gold)}
+dialog,.searchbox,.tour-pop{border-radius:40px 40px var(--r-xl) var(--r-xl)}
+.weekdots i.done{background:var(--lantern-gold);color:var(--lantern-deep);
+ box-shadow:0 0 8px 2px rgba(243,217,139,.7)}
+.weekdots i.today{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--lantern-gold)}
+
+/* ---------- controls ---------- */
+.btn.primary{background:var(--blue-fill);border-color:transparent;color:var(--on-fill)}
+.btn.primary:hover:not(:disabled){background:var(--lantern-moss);filter:none;color:var(--lantern-cream)}
+[data-theme="dark"] .btn.primary:hover:not(:disabled){background:var(--lantern-glow);color:var(--lantern-deep)}
+.btn.speak{background:var(--red-fill);border-color:transparent;color:#fff}
+.btn.speak:hover:not(:disabled){background:var(--red-fill);filter:brightness(1.12)}
+.tab[aria-selected="true"]{background:var(--blue-fill);color:var(--on-fill)}
+.chip.sel,.pill.active{border-color:var(--lantern-gold);
+ background:color-mix(in srgb,var(--lantern-gold) var(--tint),var(--surface))}
+.tense.sel{border-color:var(--lantern-gold);
+ background:color-mix(in srgb,var(--lantern-gold) var(--tint),var(--surface))}
+.opt.right{border-color:var(--ok)}
+.meter>i{background:linear-gradient(90deg,var(--lantern-moss),var(--lantern-gold))}
+.meter.xp>i{background:linear-gradient(90deg,var(--lantern-gold),var(--lantern-glow))}
+.pg-ring .fg{stroke:var(--lantern-gold)}
+.switch[aria-checked="true"]{background:var(--blue-fill)}
+.switch[aria-checked="true"]::after{background:var(--on-fill)}
+input[type="range"]{accent-color:var(--lantern-gold)}
+a{color:var(--blue)}
+.toast{background:var(--lantern-deep);color:var(--lantern-cream);
+ border:1px solid var(--lantern-gold)}
+.toast button{color:var(--lantern-glow)}
+/* hard-coded #fff on --blue-fill elsewhere must follow --on-fill
+   (dark primary fill is gold, so white text would fail) */
+.skip,.hk button.on,.lesson-row.done .lesson-num,.course-steps button.on,
+.asg-steps span.on,.asg-chip.on,.abg-rate button[aria-pressed="true"]{
+ color:var(--on-fill)}
+
+/* ---------- phone bottom nav: same deep green as sidebar ---------- */
+#bottomnav{background:linear-gradient(180deg,var(--lantern-deep),var(--lantern-deep-2));
+ border-top:0}
+#bottomnav button{color:var(--lantern-side-text);border-radius:16px}
+#bottomnav button svg{color:inherit}
+#bottomnav button.on{background:rgba(247,242,226,.12);color:var(--lantern-cream);font-weight:650}
+#bottomnav button.on svg{color:var(--lantern-glow)}
+#bottomnav button.on::before{display:block;top:2px;left:50%;right:auto;transform:translateX(-50%);
+ width:26px;height:3px;border-radius:3px;background:var(--lantern-gold);box-shadow:none}
+
+@media(max-width:767px){
+ .continue-card,.hero-card,.qcard,.rvcard,.game-scene{
+  border-radius:64px 64px var(--r-lg) var(--r-lg)}
+ .continue-card::before,.hero-card::before,.game-scene::before{
+  border-radius:56px 56px 16px 16px}
+ #sentenceBar{border-radius:0} /* docked above bottom nav, as today */
+ #sentenceBar::before{left:16px;right:16px}
+}
+
+/* 11 Jan celadon keeps its own surfaces (arch shape may stay) */
+body.celadon #side,body.celadon #bottomnav{background:var(--surface);color:var(--text)}
+body.celadon #side .logo,body.celadon #side .navitem,body.celadon #side .side-link,
+body.celadon #bottomnav button{color:var(--muted)}
+body.celadon #side .navitem.on,body.celadon #side .side-link.on,
+body.celadon #bottomnav button.on{background:var(--surface-3)!important;color:var(--text)!important}
+body.celadon .toast{background:var(--surface-3);color:var(--text);border-color:var(--border-strong)}
+
+@media print{
+ #maincol{background:#fff}
+ .card{border-radius:6px;box-shadow:none}
+}
+/* ===== Lantern Home: desktop declutter (Lane B proposal) =====
+   Append at the END of css/ui-polish.css (last stylesheet loaded).
+   Desktop only (>=1024px): tablet (768-1023) and phone layouts,
+   incl. the portrait mini-pair + dock, are untouched.
+
+   Card order is NOT changed (no `order`, no DOM moves) — the single
+   order owner in js/ui.js assemble() still seats:
+     1 .continue-card  Continue
+     2 #schedToday     Weekday schedule
+     3 #dictHomeCard   Daily dictation
+     4 #opHomeCard     Today queue
+     5 #b1pHomeStudy   Study time
+     6 #homeProgress   A2 -> B1 progress
+     7 (no id)         Streak & XP
+     8 #abgBenchHome   Monthly benchmark
+   Nothing is hidden: no display:none / visibility / clipping here.
+   Existing declutter toggles (Show week, Adjust) keep working.
+
+   Idea: instead of 8 equal cards stretched across the 1560px cap
+   in 2 identical columns, narrow the reading column and give the
+   rows a hierarchy on a 6-track grid (visually still 2 cards per
+   row below Continue, just unequal widths):
+     Continue ............ 6  (wide arch hero, first)
+     Schedule 4 | Dictation 2   (dictation is a short card)
+     Today queue 3 | Study 3
+     A2->B1 2 | Streak & XP 4   (contribution grid gets the room)
+     Benchmark ........... 6  (quiet full-width strip; on the 1st
+                               the active benchmark needs width)
+   Unknown/extra cards default to span 3, so a future card lands
+   as a half row instead of breaking the grid.
+   !important is used only where ui-polish.css already forces
+   grid-template-columns / grid-column / gap with !important. */
+
+@media (min-width:1024px){
+ /* Narrower, centred column: fewer, calmer columns on wide PCs.
+    Greeting aligns with the cards instead of the old 1560px cap. */
+ #screen-home .pad{
+  max-width:1160px;margin-left:auto;margin-right:auto;
+  padding:20px 28px 32px}
+ #greeting{font-size:1.5rem;margin-bottom:2px}
+ #greetingSub{margin-bottom:18px}
+
+ #screen-home #dashGrid.dash{
+  grid-template-columns:repeat(6,minmax(0,1fr))!important;
+  gap:16px!important;
+  align-items:stretch!important}
+ /* default: half row (also the fallback for any extra card) */
+ #screen-home #dashGrid>*{grid-column:span 3!important}
+ #screen-home #dashGrid>.card{padding:18px 20px}
+
+ /* --- 1. Continue: wide arch hero --- */
+ #screen-home #dashGrid>.continue-card{
+  grid-column:1/-1!important;
+  /* arch: deep rounded shoulders, quieter base corners */
+  border-radius:64px 64px 20px 20px;
+  padding:30px 44px 24px;
+  text-align:center;align-items:center}
+ /* keep the arch's inner measure readable, not 1100px wide */
+ #screen-home #dashGrid>.continue-card>*{
+  width:min(720px,100%)}
+ #screen-home #dashGrid>.continue-card .hc-head{
+  justify-content:center}
+ #screen-home #dashGrid>.continue-card .hc-label{flex:0 1 auto}
+ #screen-home #dashGrid>.continue-card h2{
+  font-size:1.6rem;margin:10px 0 6px}
+ #screen-home #dashGrid>.continue-card .cont-ko{
+  font-size:1.9rem}
+ #screen-home #dashGrid>.continue-card>.actions{
+  justify-content:center;align-self:center;
+  margin-top:16px;padding-top:0}
+ #screen-home #dashGrid>.continue-card .actions .btn.speak,
+ #screen-home #dashGrid>.continue-card .actions .btn.primary{
+  font-size:1.08rem;padding:13px 34px;min-height:52px}
+ /* resume rows stay fully visible, just contained under the arch */
+ #screen-home #dashGrid>.continue-card .resume-list{
+  text-align:left;margin-top:14px}
+
+ /* --- 2/3. Schedule wide, dictation narrow --- */
+ #screen-home #dashGrid>#schedToday{grid-column:span 4!important}
+ #screen-home #dashGrid>#dictHomeCard{grid-column:span 2!important}
+ /* expanded week: 2 columns fit the wider schedule card again
+    (the >=1400px rule in ui-polish.css never fires at this cap) */
+ #screen-home #dashGrid>#schedToday .sched-week{
+  grid-template-columns:1fr 1fr}
+
+ /* --- 4/5. Today queue | Study time: equal halves (default) --- */
+
+ /* --- 6/7. A2->B1 narrow, Streak & XP wide ---
+    Streak has no id/class of its own; the order owner guarantees
+    it is child 7 when all 8 cards exist. If a card is ever
+    missing this rule simply misses and Streak falls back to the
+    default span 3 — layout stays valid, nothing breaks. */
+ #screen-home #dashGrid>#homeProgress{grid-column:span 2!important}
+ #screen-home #dashGrid>:nth-child(7){grid-column:span 4!important}
+
+ /* --- 8. Benchmark: full-width strip --- */
+ #screen-home #dashGrid>#abgBenchHome{grid-column:1/-1!important}
+
+ /* Secondary cards recede a step so Continue reads first:
+    same surface, softer border. Tokens only — light, dark and
+    celadon themes all follow automatically. */
+ #screen-home #dashGrid>.card:not(.continue-card){
+  border-color:var(--border)}
+ #screen-home #dashGrid>.continue-card{
+  border-color:var(--border-strong,var(--border))}
+}
+
+/* Short desktop windows: keep the arch, lose the tall padding so
+   Continue + schedule still fit without scrolling. */
+@media (min-width:1024px) and (max-height:700px){
+ #screen-home #dashGrid>.continue-card{
+  border-radius:44px 44px 18px 18px;padding:20px 36px 18px}
+ #screen-home #dashGrid>.continue-card h2{font-size:1.35rem}
+ #greetingSub{margin-bottom:12px}
+}
