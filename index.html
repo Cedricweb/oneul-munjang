@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="css/base.css?v=ed3e39f8">
 <link rel="stylesheet" href="css/features.css?v=664f359d">
 <link rel="stylesheet" href="css/theme-panels.css?v=93e06d5c">
-<link rel="stylesheet" href="css/ui-polish.css?v=0fd6483d">
+<link rel="stylesheet" href="css/ui-polish.css?v=56a1759c">
 
 
 </head>
@@ -183,6 +183,7 @@
        <button class="tab" role="tab" id="tab-read" aria-controls="pane-read" aria-selected="false" tabindex="-1" data-tab="read" data-group="Core Practice" type="button">Read</button>
        <button class="tab" role="tab" id="tab-type" aria-controls="pane-type" aria-selected="false" tabindex="-1" data-tab="type" data-group="Core Practice" type="button">Type</button>
        <button class="tab" role="tab" id="tab-speak" aria-controls="pane-speak" aria-selected="false" tabindex="-1" data-tab="speak" data-group="Core Practice" type="button">Speak</button>
+       <button class="tab" role="tab" id="tab-echo" aria-controls="pane-echo" aria-selected="false" tabindex="-1" data-tab="echo" data-group="Core Practice" type="button">Echo</button>
        <button class="tab" role="tab" id="tab-predict" aria-controls="pane-predict" aria-selected="false" tabindex="-1" data-tab="predict" data-group="Grammar & Story" type="button">Predict</button>
        <button class="tab" role="tab" id="tab-mistakes" aria-controls="pane-mistakes" aria-selected="false" tabindex="-1" data-tab="mistakes" data-group="Core Practice" type="button">Mistakes<span class="badge" id="missBadge" hidden></span></button>
        <button class="tab" role="tab" id="tab-diary" aria-controls="pane-diary" aria-selected="false" tabindex="-1" data-tab="diary" data-group="Writing" type="button">일기 Diary</button>
@@ -231,6 +232,10 @@
      </div>
      <div role="tabpanel" id="pane-type" aria-labelledby="tab-type" hidden><div id="typeBox"></div></div>
      <div role="tabpanel" id="pane-speak" aria-labelledby="tab-speak" hidden><div id="speakBox"></div></div>
+     <div role="tabpanel" id="pane-echo" aria-labelledby="tab-echo" hidden>
+      <p class="hint">Echo: audio-only shadowing. Listen to a line, repeat it in the same tone until it flows, then reveal the text.</p>
+      <div id="echoBox"></div>
+     </div>
      <div role="tabpanel" id="pane-diary" aria-labelledby="tab-diary" hidden><div id="diaryBox"></div></div>
       <div role="tabpanel" id="pane-game" aria-labelledby="tab-game" hidden><div id="gameBox"></div></div>
      <div role="tabpanel" id="pane-review" aria-labelledby="tab-review" hidden><div id="rv"></div></div>
@@ -359,16 +364,17 @@
 <script src="data/assignments-1.js?v=4ee58485"></script>
 <script src="data/assignments-2.js?v=c3435dc8"></script>
 <script src="data/assignments-3.js?v=ff31c2ee"></script>
-<script src="data/assignments-4.js?v=79f0e9e8"></script>
+<script src="data/assignments-4.js?v=1182d27f"></script>
 <script src="data/conversation-scenarios.js?v=04aa3c08"></script>
 <script src="data/conversation-traps.js?v=a38200ab"></script>
 <script src="data/reading-1.js?v=7cff8ab1"></script>
 <script src="data/reading-2.js?v=af87e020"></script>
-<script src="js/learning.js?v=76cc916b"></script>
-<script src="js/grammar-schedule.js?v=7519cc64"></script>
+<script src="js/learning.js?v=b09946f5"></script>
+<script src="js/grammar-schedule.js?v=902428f6"></script>
 <script src="js/b1-tools.js?v=c861b1b3"></script>
-<script src="js/ui.js?v=64591921"></script>
-<script src="js/a2b1.js?v=bfb795cf"></script>
+<script src="js/ui.js?v=3dcadebf"></script>
+<script src="js/a2b1.js?v=b72948b5"></script>
+<script src="js/echo.js?v=54f6efb1"></script>
 <script src="js/vocab.js?v=2275dcc9"></script>
 
 

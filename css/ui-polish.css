@@ -1292,3 +1292,11 @@ body.reducemotion .modecard:hover{transform:none;box-shadow:none}
 .a2b1-mine{font-size:1.2rem;line-height:1.6}
 @media (prefers-reduced-motion:reduce){.a2b1-card:hover,.a2b1-opt:hover{transform:none}.a2b1-bar i{transition:none}}
 body.reducemotion .a2b1-card:hover,body.reducemotion .a2b1-opt:hover{transform:none}
+
+/* Echo shadowing */
+.echo-ko{font-size:1.5rem;font-weight:700;color:var(--accent,#2e7d5b);margin:.3em 0}
+.echo-speed{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:14px 0;color:var(--muted)}
+.echo-stage{text-align:center;padding:34px 16px;margin:14px 0;border:1px solid var(--border);border-radius:18px 18px 18px 6px;background:var(--surface)}
+.echo-hidden{font-size:2.2rem;letter-spacing:.35em;color:var(--muted);margin:.2em 0}
+.echo-line{font-size:1.9rem;line-height:1.55;font-weight:650;margin:.2em 0}
+.echo-rate{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:16px 0;padding-top:14px;border-top:1px solid var(--border);color:var(--muted)}

@@ -53,7 +53,7 @@ function init(){
   /* 단어 second so it is on-screen at phone width, not buried in scroll */
   var ordered=visibleTabs().map(function(t,i){return{t:t,i:i}})
    .sort(function(a,b){
-    var _canon=["session","translate","listen","dictation","vocab","read","type","speak","predict","mistakes","diary","review","clause","modifier","story","a2b1","fix","game","strengths","progress","backup"];var pa=a.t.dataset.tab==="session"?0:a.t.dataset.tab==="vocab"?1:_canon.indexOf(a.t.dataset.tab)+2;
+    var _canon=["session","translate","listen","dictation","vocab","read","type","speak","echo","predict","mistakes","diary","review","clause","modifier","story","a2b1","fix","game","strengths","progress","backup"];var pa=a.t.dataset.tab==="session"?0:a.t.dataset.tab==="vocab"?1:_canon.indexOf(a.t.dataset.tab)+2;
     var pb=b.t.dataset.tab==="session"?0:b.t.dataset.tab==="vocab"?1:_canon.indexOf(b.t.dataset.tab)+2;
     return pa-pb});
   ordered.forEach(function(o){chips.appendChild(makeChip(o.t));});
@@ -77,7 +77,7 @@ function init(){
    _seenG.forEach(function(gname){
     var items=visibleTabs().filter(function(t){
      return (t.dataset.group||"Core Practice")===gname;});
-   var _canon=["session","translate","listen","dictation","vocab","read","type","speak","predict","mistakes","diary","review","clause","modifier","story","a2b1","fix","game","strengths","progress","backup"];
+   var _canon=["session","translate","listen","dictation","vocab","read","type","speak","echo","predict","mistakes","diary","review","clause","modifier","story","a2b1","fix","game","strengths","progress","backup"];
    items.sort(function(a,b){
     return _canon.indexOf(a.dataset.tab)-_canon.indexOf(b.dataset.tab)});
    items.forEach(function(t){
@@ -637,7 +637,7 @@ else init();
    tabs so schedule locks, B1 gating, badges and panes are untouched.
    Mobile chip bar reads the same tabs and is unaffected (More UI is
    display:none below desktop widths). */
-var PRIMARY=["session","translate","listen","read","speak","predict",
+var PRIMARY=["session","translate","listen","read","speak","echo","predict",
              "mistakes"];
 /* deduped: single desktop entry elsewhere (Saved / Translate pane) */
 var ELSEWHERE=["review","type"];
@@ -691,7 +691,7 @@ function init(){
   /* strict weekday only: B1-locked tabs alone must not promote all */
   var anyLocked=tabs.some(function(t){
    return t.classList.contains("sched-locked")&&
-    ["translate","listen","read","speak","predict"].indexOf(t.dataset.tab)>=0;});
+    ["translate","listen","read","speak","echo","predict"].indexOf(t.dataset.tab)>=0;});
   var shown={},hiddenCount=0,aggBadge=0;
   tabs.forEach(function(t){
    var name=t.dataset.tab;
@@ -748,7 +748,7 @@ function init(){
    lab.textContent=gname;
    menu.appendChild(lab);
    var grid=document.createElement("div");grid.className="dp-grid";
-   var _canon=["session","translate","listen","dictation","vocab","read","type","speak","predict","mistakes","diary","review","clause","modifier","story","a2b1","fix","game","strengths","progress","backup"];
+   var _canon=["session","translate","listen","dictation","vocab","read","type","speak","echo","predict","mistakes","diary","review","clause","modifier","story","a2b1","fix","game","strengths","progress","backup"];
    items.sort(function(a,b){return _canon.indexOf(a.dataset.tab)-_canon.indexOf(b.dataset.tab)});
    items.forEach(function(t){
     var b=document.createElement("button");b.type="button";

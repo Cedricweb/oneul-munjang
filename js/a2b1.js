@@ -6,7 +6,7 @@ const E=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;","
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const app=()=>window.__ksbApp||{};
 function meta(){const a=app();const p=a.prog||{};p.meta=p.meta||{};const m=p.meta.a2b1&&typeof p.meta.a2b1==="object"?p.meta.a2b1:(p.meta.a2b1={});
- ["conn","narr","contrast","retell"].forEach(k=>{if(!m[k]||typeof m[k]!=="object")m[k]={done:0,correct:0,total:0,lastAt:0}});
+ ["conn","narr","contrast","retell","opinion","refuse","gist","readinf","diary"].forEach(k=>{if(!m[k]||typeof m[k]!=="object")m[k]={done:0,correct:0,total:0,lastAt:0}});
  if(!Array.isArray(m.retellLog))m.retellLog=[];m.retellLog=m.retellLog.filter(x=>x&&typeof x==="object").slice(0,30);
  return m}
 function save(){try{app().saveProg&&app().saveProg()}catch(e){}}
@@ -92,10 +92,85 @@ const CONTRAST=[
  {pair:"-는데 vs -지만",q:"값은 비싸지만 ___ 좋아요.",opts:["품질이","품질인데","품질이어서","품질이면"],ans:0,why:"비싸지만 품질이 좋아요: -지만 joins the contrast in one sentence."}
 ];
 
+/* ---- Opinion ladder: soft -> strong opinion + reason ---- */
+const OPINION=[
+ {q:"You mildly like a cafe. Pick the softest opinion.",opts:["이 카페가 제일 좋아요.","이 카페가 괜찮은 것 같아요.","이 카페가 최고예요.","이 카페만 가야 해요."],ans:1,why:"괜찮은 것 같아요 = I think it's okay — soft and hedged with -은 것 같아요."},
+ {q:"Add a reason: 저는 아침 운동이 좋아요. ___",opts:["왜냐하면 하루가 가벼워지기 때문이에요.","그래서 하루가 가벼워요.","하지만 하루가 가벼워요.","그러면 하루가 가벼워요."],ans:0,why:"왜냐하면 … 때문이에요 gives the reason after an opinion."},
+ {q:"Strongest agreement?",opts:["그런 것 같아요.","맞아요, 저도 그렇게 생각해요.","글쎄요.","아닐 수도 있어요."],ans:1,why:"저도 그렇게 생각해요 = I think so too — clear agreement. 글쎄요 hedges."},
+ {q:"Politely disagree about a film.",opts:["그 영화는 재미없어요.","저는 조금 다르게 생각해요.","그 영화 보지 마세요.","왜 그 영화를 좋아해요?"],ans:1,why:"조금 다르게 생각해요 softens disagreement instead of a flat negative."},
+ {q:"Opinion + reason in one sentence.",opts:["한국어가 재미있어요. 그래서 공부해요.","한국어가 재미있어서 계속 공부하고 싶어요.","한국어가 재미있지만 공부해요.","한국어가 재미있으면 공부해요."],ans:1,why:"-아서 links the feeling to the wish: fun, so I want to keep studying."},
+ {q:"Which is a guess, not a fact?",opts:["내일 비가 와요.","내일 비가 올 것 같아요.","내일 비가 왔어요.","내일 비가 오지 않아요."],ans:1,why:"-을 것 같아요 marks a guess about the future."},
+ {q:"Recommend with a reason.",opts:["이 책을 읽어 보세요. 이야기가 재미있거든요.","이 책을 읽어 보세요. 그래서 재미있어요.","이 책을 읽으면 재미있어요.","이 책은 재미있지만 읽어 보세요."],ans:0,why:"-거든요 adds a friendly reason after a suggestion."},
+ {q:"Soft negative opinion about food.",opts:["맛이 없어요.","저한테는 조금 매운 것 같아요.","먹지 마세요.","왜 이렇게 매워요?"],ans:1,why:"저한테는 … 것 같아요 makes it personal and soft, not absolute."},
+ {q:"Rank: which says 'I really think so'?",opts:["그럴 수도 있어요.","정말 그렇게 생각해요.","글쎄요, 잘 모르겠어요.","아마 그럴 거예요."],ans:1,why:"정말 그렇게 생각해요 is the firmest opinion here."},
+ {q:"Opinion about studying daily.",opts:["매일 조금씩 공부하는 게 좋은 것 같아요.","매일 공부하면 안 돼요.","공부는 매일 해요.","공부하는 게 좋아요?"],ans:0,why:"-는 게 좋은 것 같아요 = I think doing X is good — a B1 opinion frame."},
+ {q:"Give opinion then example.",opts:["예를 들면 김치찌개가 맛있어요.","한국 음식이 맛있어요. 예를 들면 김치찌개요.","김치찌개 때문에 한국 음식이 맛있어요.","한국 음식이 맛있으면 김치찌개요."],ans:1,why:"Opinion first, then 예를 들면 adds the example."},
+ {q:"Hedge: you're not sure.",opts:["확실해요.","잘 모르겠지만 그런 것 같아요.","맞아요.","틀렸어요."],ans:1,why:"잘 모르겠지만 … 것 같아요 hedges both ways — classic B1 softener."}
+];
+/* ---- Polite refusal / request roleplay ---- */
+const REFUSE=[
+ {q:"Friend invites you tonight, you're tired. Polite refusal?",opts:["안 가요.","오늘은 좀 피곤해서 다음에 같이 가요.","왜 가요?","혼자 가세요."],ans:1,why:"Reason + 다음에 같이 가요 keeps the door open politely."},
+ {q:"Coworker asks for help, you're busy.",opts:["바빠요.","지금은 일이 많아서 조금 이따가 도와드릴게요.","도와줄 수 없어요.","다른 사람한테 물어보세요."],ans:1,why:"-아/어 드릴게요 + a later time softens a no at work."},
+ {q:"Decline more food at a host's home.",opts:["배불러요.","정말 맛있었어요. 배가 불러서 더는 못 먹겠어요.","안 먹어요.","맛이 없어요."],ans:1,why:"Praise first, then 배가 불러서 — the polite Korean refusal order."},
+ {q:"Someone offers a drink you don't want.",opts:["싫어요.","괜찮아요, 저는 물이면 돼요.","왜 줘요?","안 마셔요."],ans:1,why:"괜찮아요 + alternative (물이면 돼요) declines without friction."},
+ {q:"Ask a stranger to move a little.",opts:["비키세요.","죄송한데 조금만 비켜 주시겠어요?","여기 서 있지 마세요.","빨리 가세요."],ans:1,why:"죄송한데 + -아/어 주시겠어요? is the polite request frame."},
+ {q:"Refuse a sales pitch in a shop.",opts:["안 사요.","괜찮아요, 구경만 할게요.","비싸요.","왜 팔아요?"],ans:1,why:"구경만 할게요 = I'm just looking — standard polite exit."},
+ {q:"Friend asks to borrow money, you can't.",opts:["돈 없어요.","미안해요, 지금은 저도 여유가 없어요.","왜 빌려요?","다른 친구한테 빌리세요."],ans:1,why:"미안해요 + 여유가 없어요 explains without a hard no."},
+ {q:"Decline a meeting time, suggest another.",opts:["그 시간은 안 돼요.","그 시간은 어려울 것 같아요. 내일은 어때요?","회의 하지 마세요.","몰라요."],ans:1,why:"어려울 것 같아요 + alternative time = polite reschedule."},
+ {q:"Ask for the bill politely.",opts:["계산해요.","계산해 주시겠어요?","돈 내세요.","얼마예요? 빨리요."],ans:1,why:"-아/어 주시겠어요? turns a demand into a request."},
+ {q:"Refuse overtime tonight.",opts:["오늘은 못 해요.","오늘은 약속이 있어서 먼저 가 보겠습니다.","왜 해야 해요?","내일 하세요."],ans:1,why:"약속이 있어서 + 가 보겠습니다 is formal-polite for work."},
+ {q:"Someone apologises for being late. Warm reply?",opts:["늦었어요.","괜찮아요, 저도 방금 왔어요.","왜 늦었어요?","다음에는 오지 마세요."],ans:1,why:"괜찮아요 + 저도 방금 왔어요 removes the guilt."},
+ {q:"Decline a second helping of coffee.",opts:["커피 싫어요.","감사해요, 한 잔이면 충분해요.","안 마셔요.","왜 또 줘요?"],ans:1,why:"감사해요 + 충분해요 declines with thanks."}
+];
+/* ---- Listening gist ladder: audio first, gist then detail ---- */
+const GIST=[
+ {ko:"오늘은 날씨가 좋아서 공원에서 산책을 했어요. 사람들이 많았지만 기분이 좋았어요.",q:"What is the gist?",opts:["She walked in a park on a nice day","She stayed home because of rain","She met friends at a cafe","She exercised at a gym"],ans:0,why:"날씨가 좋아서 공원에서 산책을 했어요 — park walk, nice weather."},
+ {ko:"어제 시장에 가서 사과랑 빵을 샀어요. 사과가 싸서 많이 샀어요.",q:"Why did she buy a lot of apples?",opts:["They were expensive","They were cheap","They were sweet","They were big"],ans:1,why:"사과가 싸서 많이 샀어요 — cheap, so she bought many."},
+ {ko:"내일 친구 생일이라서 케이크를 만들 거예요. 처음 만들어서 조금 걱정돼요.",q:"How does she feel about making the cake?",opts:["Confident","A bit worried","Angry","Bored"],ans:1,why:"처음 만들어서 조금 걱정돼요 — first time, a bit worried."},
+ {ko:"저는 아침마다 커피를 마셔요. 커피를 안 마시면 졸려요.",q:"What happens without coffee?",opts:["She gets hungry","She gets sleepy","She gets a headache","She feels happy"],ans:1,why:"커피를 안 마시면 졸려요 — sleepy without it."},
+ {ko:"주말에 부산에 다녀왔어요. 바다를 보고 회도 먹었어요.",q:"What did she do in 부산?",opts:["Saw the sea and ate raw fish","Climbed a mountain","Visited a museum","Went shopping only"],ans:0,why:"바다를 보고 회도 먹었어요."},
+ {ko:"한국어 공부가 어려워서 가끔 포기하고 싶어요. 그래도 재미있어서 계속해요.",q:"Why does she keep studying?",opts:["It is easy","It is fun","Her friend studies too","She needs it for work"],ans:1,why:"그래도 재미있어서 계속해요 — still, it's fun."},
+ {ko:"비가 많이 와서 버스가 늦었어요. 그래서 회의에 조금 늦었어요.",q:"Why was she late?",opts:["She woke up late","Traffic was slow","The bus was late in the rain","The meeting moved"],ans:2,why:"비가 많이 와서 버스가 늦었어요."},
+ {ko:"새로 산 신발이 편해서 매일 신어요. 색깔도 마음에 들어요.",q:"Why does she wear the shoes daily?",opts:["They were a gift","They are comfortable","They were cheap","They are new"],ans:1,why:"편해서 매일 신어요 — comfortable."},
+ {ko:"오늘은 집에서 한국 드라마를 봤어요. 이야기가 슬퍼서 울었어요.",q:"Why did she cry?",opts:["She was tired","The story was sad","She was happy","Her eyes hurt"],ans:1,why:"이야기가 슬퍼서 울었어요."},
+ {ko:"친구가 한국에 가서 선물을 사 왔어요. 예쁜 컵을 받았어요.",q:"What gift did she get?",opts:["A pretty cup","A book","Clothes","Snacks"],ans:0,why:"예쁜 컵을 받았어요."}
+];
+/* ---- 읽기 inference: short passage, infer ---- */
+const READINF=[
+ {pass:"민수는 매일 아침 여섯 시에 일어나요. 운동을 하고 샤워를 해요. 그리고 회사에 가요.",q:"What can you infer about 민수?",opts:["He dislikes mornings","He has a regular morning routine","He works at home","He exercises at night"],ans:1,why:"매일 같은 순서 — a fixed routine."},
+ {pass:"오늘 카페에 사람이 너무 많았어요. 자리가 없어서 그냥 집에 왔어요.",q:"Why did she go home?",opts:["The cafe was closed","There was no seat","Coffee was expensive","It was raining"],ans:1,why:"자리가 없어서 그냥 집에 왔어요."},
+ {pass:"지영은 한국어를 2년 공부했어요. 지금은 한국 친구와 전화로 이야기할 수 있어요.",q:"What does this suggest?",opts:["She just started","Her Korean improved a lot","She dislikes phone calls","She lives in Korea"],ans:1,why:"2년 + 전화로 이야기할 수 있어요 — real progress."},
+ {pass:"비가 와서 우산을 썼는데도 옷이 젖었어요. 바람이 너무 강했어요.",q:"Why did her clothes get wet despite the umbrella?",opts:["The umbrella broke","The wind was strong","She forgot the umbrella","It snowed"],ans:1,why:"바람이 너무 강했어요."},
+ {pass:"이 식당은 작지만 항상 사람이 많아요. 음식이 맛있고 가격도 싸요.",q:"Why is it always busy?",opts:["It is big","Food is good and cheap","It is near a station","It is new"],ans:1,why:"맛있고 가격도 싸요 — both reasons given."},
+ {pass:"준호는 어제 늦게까지 일했어요. 오늘은 커피를 세 잔이나 마셨어요.",q:"Why three coffees today?",opts:["He loves coffee","He is probably tired","Coffee was free","He met friends"],ans:1,why:"늦게까지 일했어요 → tired today. Inference, not stated."},
+ {pass:"할머니는 매일 시장에 가요. 가게 사람들이 할머니를 다 알아요.",q:"What can you infer?",opts:["She is a regular there","She works at the market","She lives far away","She dislikes shopping"],ans:0,why:"가게 사람들이 다 알아요 — she's a regular."},
+ {pass:"시험이 끝나서 친구들과 영화를 봤어요. 오랜만에 웃었어요.",q:"How did she feel before?",opts:["Relaxed","Probably stressed","Hungry","Sleepy only"],ans:1,why:"오랜만에 웃었어요 suggests she hadn't laughed in a while — exam stress."},
+ {pass:"새 휴대폰은 사진이 정말 잘 나와요. 그래서 요즘 사진을 많이 찍어요.",q:"Why more photos lately?",opts:["More free time","The camera is good","Friends ask for photos","She travels more"],ans:1,why:"사진이 잘 나와요 → 그래서 많이 찍어요."},
+ {pass:"겨울에는 해가 일찍 져요. 다섯 시인데 벌써 어두워요.",q:"What is implied?",opts:["Winter days are short","It is cloudy today","She wakes up late","The clock is wrong"],ans:0,why:"해가 일찍 져요 — short winter days."}
+];
+/* ---- Diary chunk reuse: reuse the chunk in a new sentence ---- */
+const DIARY=[
+ {chunk:"-아서/어서 기분이 좋았어요",q:"Reuse it: 친구 ___ 기분이 좋았어요.",opts:["만나서","만나면","만나지만","만나려고"],ans:0,why:"만나서 기분이 좋았어요 reuses the chunk with a new verb."},
+ {chunk:"생각보다 재미있었어요",q:"Which diary line reuses the chunk correctly?",opts:["영화가 생각보다 재미있었어요.","영화가 생각보다 재미있으면요.","생각보다 영화 재미있어요?","영화는 생각보다 재미있지만요."],ans:0,why:"생각보다 + past adjective — same frame, new topic."},
+ {chunk:"오랜만에 친구를 만났어요",q:"Reuse 오랜만에 with family.",opts:["오랜만에 가족과 밥을 먹었어요.","가족과 오랜만에면 밥을 먹었어요.","오랜만에 가족 밥 먹으면요.","가족이 오랜만에 밥을 먹지만요."],ans:0,why:"오랜만에 + past action — chunk intact."},
+ {chunk:"-기 위해서 공부해요",q:"Reuse: 건강___ 운동해요.",opts:["하기 위해서","하면 위해서","하지만 위해서","하려고 위해서"],ans:0,why:"건강하기 위해서 — verb stem + 기 위해서."},
+ {chunk:"처음에는 어려웠는데 익숙해졌어요",q:"Reuse for cooking.",opts:["요리가 처음에는 어려웠는데 익숙해졌어요.","요리는 처음에 어렵면 익숙해졌어요.","처음에는 요리 어렵지만 익숙해요?","요리가 어려운데 처음에는 익숙해졌어요."],ans:0,why:"Same 처음에는 …는데 …졌어요 arc, new subject."},
+ {chunk:"덕분에 즐거웠어요",q:"Reuse: 친구 ___ 즐거웠어요.",opts:["덕분에","때문에","위해서","대신에"],ans:0,why:"덕분에 is for positive thanks — 친구 덕분에."},
+ {chunk:"-는 동안 음악을 들었어요",q:"Reuse: 기다리___ 책을 읽었어요.",opts:["는 동안","면 동안","지만 동안","려고 동안"],ans:0,why:"기다리는 동안 — while waiting."},
+ {chunk:"마음에 들어서 자주 입어요",q:"Reuse for shoes.",opts:["신발이 마음에 들어서 자주 신어요.","신발이 마음에 들면 자주 신어요.","마음에 신발 들어서 신어요.","신발을 마음에 들어서 입어요."],ans:0,why:"마음에 들어서 + 자주, verb changed to 신어요 for shoes."},
+ {chunk:"피곤해서 일찍 잤어요",q:"Reuse with a different reason.",opts:["머리가 아파서 일찍 잤어요.","머리가 아프면 일찍 잤어요.","머리가 아프지만 일찍 잤어요.","머리가 아프려고 일찍 잤어요."],ans:0,why:"-아서 cause frame reused: 아파서 일찍 잤어요."},
+ {chunk:"다음에는 더 잘하고 싶어요",q:"Which keeps the chunk natural?",opts:["다음에는 한국어로 더 잘 말하고 싶어요.","다음에는 더 잘하면 싶어요.","다음에 더 잘하고 싶지만요.","더 잘하고 다음에는 싶어요."],ans:0,why:"다음에는 … 더 잘 …고 싶어요 — frame preserved."}
+];
+
 const MODES={
  conn:{title:"Connector drills",ko:"그래서 · 그런데 · 하지만 · 그러면",desc:"Pick the connector that fits the logic between two sentences."},
  narr:{title:"Past → future narration",ko:"어제 · 오늘 · 내일",desc:"Tell it in the right tense: yesterday, today, tomorrow."},
  contrast:{title:"Grammar contrast",ko:"-아서 vs -(으)니까",desc:"Near-twins, different jobs. Pick the one that fits."},
+ opinion:{title:"Opinion ladder",ko:"제 생각에는 · 왜냐하면",desc:"Soft to strong opinions, with reasons."},
+ refuse:{title:"Polite refusal",ko:"죄송한데 · 다음에 같이 가요",desc:"Say no politely, request politely."},
+ gist:{title:"Listening gist ladder",ko:"듣고 · 무슨 이야기예요?",desc:"Listen first, catch the gist, then the detail."},
+ readinf:{title:"읽기 inference",ko:"읽고 · 왜 그럴까요?",desc:"Short passage, infer what is not said."},
+ diary:{title:"Diary chunk reuse",ko:"일기 · 덩어리 다시 쓰기",desc:"Reuse yesterday\u2019s chunks in new diary lines."},
  retell:{title:"1-minute retell",ko:"처음에 · 그다음에 · 마지막에",desc:"Watch a short 과제 segment, then retell it in 60 seconds."}
 };
 
@@ -112,8 +187,8 @@ function home(){
 function start(mode){ if(mode==="retell")return retellHome(); quiz(mode); }
 
 function quiz(mode){
- const bank=mode==="conn"?CONN:mode==="narr"?NARR:CONTRAST;
- const items=shuffle(bank).slice(0,8);
+ const bank={conn:CONN,narr:NARR,contrast:CONTRAST,opinion:OPINION,refuse:REFUSE,gist:GIST,readinf:READINF,diary:DIARY}[mode];
+ const items=shuffle(bank).slice(0,mode==="gist"?5:8);
  state={mode,items,i:0,correct:0,answered:false,hintUsed:false};
  renderQ();
 }
@@ -123,7 +198,11 @@ function renderQ(){
  if(s.mode==="conn"){prompt='<p class="a2b1-ko-big">'+E(it.a)+'</p><p class="a2b1-ko-big">___ '+E(it.b)+'</p><p class="hint">'+E(it.en)+'</p>';
   opts=shuffle([it.ans].concat(shuffle(CONN_OPTS.filter(o=>o!==it.ans)).slice(0,3)));}
  else if(s.mode==="narr"){prompt='<p class="a2b1-en-big">'+E(it.en)+'</p>';opts=shuffle(it.opts);}
- else{prompt='<p class="a2b1-pair">'+E(it.pair)+'</p><p class="a2b1-ko-big">'+E(it.q)+'</p>';opts=shuffle(it.opts);}
+ else if(s.mode==="contrast"){prompt='<p class="a2b1-pair">'+E(it.pair)+'</p><p class="a2b1-ko-big">'+E(it.q)+'</p>';opts=shuffle(it.opts);}
+ else if(s.mode==="gist"){prompt='<p class="a2b1-en-big">'+E(it.q)+'</p><div class="a2b1-actions"><button type="button" class="btn primary" data-a2b1-listen>▶ Listen</button><span class="hint">Text stays hidden — gist first.</span></div>';opts=shuffle(it.opts);}
+ else if(s.mode==="readinf"){prompt='<p class="a2b1-ko-big" lang="ko">'+E(it.pass)+'</p><p class="a2b1-en-big">'+E(it.q)+'</p>';opts=shuffle(it.opts);}
+ else if(s.mode==="diary"){prompt='<p class="a2b1-pair" lang="ko">'+E(it.chunk)+'</p><p class="a2b1-ko-big">'+E(it.q)+'</p>';opts=shuffle(it.opts);}
+ else{prompt='<p class="a2b1-en-big">'+E(it.q)+'</p>';opts=shuffle(it.opts);}
  const ansText=s.mode==="conn"?it.ans:it.opts[it.ans];
  s.ansText=ansText;s.answered=false;s.hintUsed=false;
  root.innerHTML=
@@ -136,9 +215,15 @@ function renderQ(){
  root.querySelector("[data-a2b1-home]").addEventListener("click",home);
  root.querySelector("[data-a2b1-hint]").addEventListener("click",e=>{
    s.hintUsed=true;
-   const hint=s.mode==="conn"?"Think: result, contrast, condition, or just adding?":s.mode==="narr"?"Check the time words first: 어제/지난주 past, 내일/다음 주 future.":"One of the pair is blocked here — commands, past tense, or noun vs verb?";
+   const hint={conn:"Think: result, contrast, condition, or just adding?",narr:"Check the time words first: 어제/지난주 past, 내일/다음 주 future.",contrast:"One of the pair is blocked here — commands, past tense, or noun vs verb?",opinion:"How strong is the opinion? -은 것 같아요 softens.",refuse:"Reason first, alternative after — never a flat no.",gist:"Listen for the main action and the reason word -아서/어서.",readinf:"The answer is implied — look for the clue sentence.",diary:"Keep the chunk frame, change only the content words."}[s.mode]||"";
    root.querySelector("[data-a2b1-hinttext]").textContent=hint;e.currentTarget.disabled=true;});
  root.querySelectorAll("[data-a2b1-opt]").forEach(b=>b.addEventListener("click",()=>answer(b)));
+ const lb=root.querySelector("[data-a2b1-listen]");
+ if(lb)lb.addEventListener("click",()=>{
+  const ka=window.KoreanAudio;
+  if(ka&&ka.playText)ka.playText(it.ko.replace(/[.!?]+$/,""),1,{onMissing:()=>{lb.textContent="No voice — Settings → Sound & motion → Download voice"},onError:()=>{lb.textContent="No voice — Settings → Sound & motion → Download voice"}});
+  else lb.textContent="No voice — Settings → Sound & motion → Download voice";
+ });
 }
 function answer(btn){
  const s=state;if(!s||s.answered)return;s.answered=true;
