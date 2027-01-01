@@ -1045,11 +1045,21 @@ function benchVals(b){
  return{dur:b.retellSec?Math.round(b.retellSec)+"s":"—",
   ease:b.ease?b.ease+"/5":"—",pct:pct!=null?pct+"%":"—"};
 }
+function benchTrendHTML(sorted,currentPct){
+ const pts=(sorted||[]).filter(b=>benchPctOf(b)!=null).slice(-12);
+ const vals=pts.map(b=>Math.max(0,Math.min(100,+benchPctOf(b)||0)));
+ if(currentPct!=null&&!pts.length)vals.push(currentPct);
+ if(!vals.length)return `<p class="abg-en">Trend appears after your first score.</p>`;
+ const first=vals[0],last=vals[vals.length-1],delta=last-first;
+ const bars=vals.map((v,i)=>`<div class="abg-bar" style="height:${Math.max(8,v)}%" title="${E(pts[i]?pts[i].month:"This month")} · ${v}%"><span>${v}%</span></div>`).join("");
+ const label=vals.length<2?"First score — trend starts next month":`${delta>0?"+":""}${delta} points since ${pts[0].month}`;
+ return `<div class="abg-bars" role="img" aria-label="Benchmark score trend: ${vals.join(", ")} percent">${bars}</div>
+ <p class="abg-en">${E(label)} · ${vals.map(v=>v+"%").join(" → ")}</p>`;
+}
 function benchCompareHTML(prevLabel,prev,thisLabel,thisVals){
- const pv=benchVals(prev);
- return `<div class="abg-compare">
-  <div><h4>${E(prevLabel)}</h4><p>🎙️ ${E(pv.dur)}</p><p>Ease ${E(pv.ease)}</p><p>Understood ${E(pv.pct)}</p></div>
-  <div><h4>${E(thisLabel)}</h4><p>🎙️ <span id="benchCmpDur">${E(thisVals.dur)}</span></p><p>Ease <span id="benchCmpEase">${E(thisVals.ease)}</span></p><p>Understood <span id="benchCmpPct">${E(thisVals.pct)}</span></p></div>
+ return `<div class="abg-compare" style="grid-template-columns:1fr">
+  <div><h4>Score</h4><p style="font-size:1.6rem;font-weight:700"><span id="benchCmpPct">${E(thisVals.pct)}</span></p>
+  <p class="abg-en">${prev?E(prevLabel)+" · "+E(benchVals(prev).pct):"No previous score"}</p></div>
  </div>`;
 }
 function benchHomeHTML(){
@@ -1058,8 +1068,8 @@ function benchHomeHTML(){
   const last=info.last,before=last?info.sorted.filter(b=>b.month<last.month).pop()||null:null;
   return `<div class="card abg-home-bench" id="abgBenchHome" data-bench-sig="${benchSig(info)}">
    <span class="eyebrow">📅 Monthly benchmark</span>
-   ${last?`<h2 style="font-size:1.25rem;margin:6px 0">${E(last.month)} · understood ${E(benchVals(last).pct)}</h2>
-   ${benchCompareHTML(before?before.month:"Month before",before,last.month,benchVals(last))}`
+   ${last?`<h2 style="font-size:1.25rem;margin:6px 0">${E(last.month)} · score ${E(benchVals(last).pct)}</h2>
+   ${benchTrendHTML(info.sorted)}`
    :`<h2 style="font-size:1.25rem;margin:6px 0">No benchmark yet</h2>
    <p class="abg-en">Same retell prompt + same listening clip, once a month. Completion counts, perfection does not.</p>`}
    <p class="abg-note">Next benchmark: <b>${fmtFullDate(info.next)}</b>. Nothing to do until then — no pressure.</p>
@@ -1084,17 +1094,19 @@ function benchHomeHTML(){
   <input class="abg-range" id="benchPctRange" type="range" min="0" max="100" step="5" value="0" aria-label="Understood percent">
   <p class="abg-note">Understood: <b id="benchPctOut">—</b> (move the slider after watching)</p>
   ${benchCompareHTML(info.prev?info.prev.month:"Last month",info.prev,"This month",{dur:"—",ease:"—",pct:"—"})}
+  ${benchTrendHTML(info.sorted)}
   <div class="actions"><button class="btn" id="benchSave" type="button">Save this month's benchmark</button></div>
   <p class="abg-note">Recording is playback-only here; audio is not stored. Saved: duration, ease, understood %.</p>
  </div>`;
 }
 function benchHistoryHTML(){
  const info=benchInfo();
- const rows=info.sorted.slice(-6).map(b=>{const v=benchVals(b);return `<tr><td>${E(b.month)}</td><td>${E(v.dur)} retell</td><td>ease ${E(v.ease)}</td><td>understood ${E(v.pct)}</td></tr>`}).join("");
+ const rows=info.sorted.slice(-6).map(b=>{const v=benchVals(b);return `<tr><td>${E(b.month)}</td><td>score ${E(v.pct)}</td></tr>`}).join("");
  return `<div class="abg-card" id="abgBenchHistory">
   <h3>📅 Monthly benchmark history</h3>
   <p class="abg-en">The benchmark itself lives on Home and only updates on the 1st of the month. Next: ${fmtFullDate(info.next)}.</p>
-  ${rows?`<table class="abg-table"><tr><th>Month</th><th>Retell</th><th>Ease</th><th>Listening</th></tr>${rows}</table>`:`<p class="abg-en">No benchmarks yet.</p>`}
+  ${benchTrendHTML(info.sorted)}
+  ${rows?`<table class="abg-table"><tr><th>Month</th><th>Score</th></tr>${rows}</table>`:`<p class="abg-en">No benchmarks yet.</p>`}
  </div>`;
 }
 function benchSig(info){
@@ -1229,7 +1241,7 @@ setInterval(()=>{try{seedUnderstood()}catch(e){}},20000);
 /* Home benchmark card: re-inject after dashboard re-renders (observer) and
    when the date rolls over to/from the 1st while the app stays open. */
 setInterval(()=>{try{injectHomeBenchmark(false)}catch(e){}},60000);
-window.__ksbABG={renderDiary,correctSentence,splitSentences,seedUnderstood,ladderStage,softDemotion,reuseChunk7,chunkReused,state,injectProgress,injectHomeBenchmark,benchInfo,benchHomeHTML,benchHistoryHTML,setDraft(t){if(!composer)composer=app().makeComposer();composer.set(t);const o=$id("diaryOut");if(o)o.innerHTML=app().typeOutHTML(composer,"Write your diary sentences here…")}};
+window.__ksbABG={renderDiary,correctSentence,splitSentences,seedUnderstood,ladderStage,softDemotion,reuseChunk7,chunkReused,state,injectProgress,injectHomeBenchmark,benchInfo,benchHomeHTML,benchHistoryHTML,benchTrendHTML,setDraft(t){if(!composer)composer=app().makeComposer();composer.set(t);const o=$id("diaryOut");if(o)o.innerHTML=app().typeOutHTML(composer,"Write your diary sentences here…")}};
 })();
 
 
